@@ -74,7 +74,12 @@ import {
           <h2 id="routine-title">{{ i18n.t('academic.batchRoutine') }}</h2>
           <p class="description">{{ i18n.t('academic.routineDescription') }}</p>
         </div>
-        @if (selectedRoutineBatch(); as batch) { <span class="tag">{{ batch.name }}</span> }
+      <div class="routine-actions">
+        @if (selectedRoutineBatch(); as batch) {
+          <button class="secondary" type="button" (click)="printRoutine()" [disabled]="!canPrintRoutine()" [attr.aria-label]="i18n.t('academic.printRoutineAria', { batchName: batch.name })" [attr.title]="canPrintRoutine() ? i18n.t('academic.printRoutine') : i18n.t('academic.printUnavailable')"><span aria-hidden="true">⎙</span>{{ i18n.t('academic.printRoutine') }}</button>
+          <span class="tag">{{ batch.name }}</span>
+        }
+      </div>
       </header>
 
       @if (!batches().length) {
@@ -236,6 +241,9 @@ export class AcademicPageComponent implements OnInit {
   readonly currentSummary = computed(() => this.classSummaryFor(this.selectedClassLevel()));
   readonly selectedRoutineBatch = computed(() => this.batches()
     .find((batch) => batch.id === this.selectedRoutineBatchId()) ?? null);
+  readonly canPrintRoutine = computed(() => !!this.selectedRoutineBatch()
+    && !this.routineLoading()
+    && this.routineEntries().length > 0);
   readonly subjectForm = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(120)]],
     code: ['', [Validators.required, Validators.maxLength(32), Validators.pattern(/^[A-Za-z0-9_-]+$/)]],
@@ -557,6 +565,38 @@ export class AcademicPageComponent implements OnInit {
     });
   }
 
+  printRoutine(): void {
+    const batch = this.selectedRoutineBatch();
+    if (!batch || !this.canPrintRoutine() || typeof window === 'undefined') {
+      return;
+    }
+
+    const printWindow = window.open('', '_blank', 'popup=yes,width=1280,height=900');
+    if (!printWindow) {
+      this.clearFeedback();
+      this.error.set(this.i18n.t('academic.error.unableOpenPrint'));
+      return;
+    }
+
+    try {
+      printWindow.opener = null;
+      printWindow.document.open();
+      printWindow.document.write(this.routinePrintDocument(batch, new Date()));
+      printWindow.document.close();
+      printWindow.onafterprint = () => printWindow.close();
+      window.setTimeout(() => {
+        if (!printWindow.closed) {
+          printWindow.focus();
+          printWindow.print();
+        }
+      }, 120);
+    } catch {
+      printWindow.close();
+      this.clearFeedback();
+      this.error.set(this.i18n.t('academic.error.unableOpenPrint'));
+    }
+  }
+
   slotsForDay(dayOfWeek: number): AcademicRoutineSlot[] {
     return this.routineEntries().filter((slot) => slot.dayOfWeek === dayOfWeek);
   }
@@ -602,6 +642,89 @@ export class AcademicPageComponent implements OnInit {
       batchCount: this.pendingBatches().length,
       classLabel: this.classLabel(this.selectedClassLevel()),
     });
+  }
+
+  private routinePrintDocument(batch: AcademicBatch, printedAt: Date): string {
+    const text = (key: string, params?: Record<string, string | number>) => escapeHtml(this.i18n.t(key, params));
+    const lessonCount = (count: number) => text(count === 1 ? 'academic.lessonOne' : 'academic.lessonOther', { count });
+    const dayCards = this.routineDays.map((day) => {
+      const slots = [...this.slotsForDay(day.value)]
+        .sort((left, right) => left.startTime.localeCompare(right.startTime));
+      const slotsMarkup = slots.length
+        ? slots.map((slot) => `
+          <article class="slot">
+            <p class="slot-time">${escapeHtml(this.formatRoutineTime(slot.startTime))} – ${escapeHtml(this.formatRoutineTime(slot.endTime))}</p>
+            <h3>${escapeHtml(slot.subjectName)}</h3>
+            <p class="slot-code">${escapeHtml(slot.subjectCode)}</p>
+            <dl>
+              <div><dt>${text('academic.printRoom')}</dt><dd>${escapeHtml(slot.roomCode)}</dd></div>
+              <div><dt>${text('academic.printTeacher')}</dt><dd>${escapeHtml(slot.teacherName || this.i18n.t('common.notAvailable'))}</dd></div>
+            </dl>
+          </article>`).join('')
+        : `<p class="empty-day">${text('academic.printNoLessons')}</p>`;
+
+      return `
+        <section class="day-card">
+          <header><h2>${escapeHtml(this.routineDayLabel(day.value))}</h2><span>${lessonCount(slots.length)}</span></header>
+          <div class="day-content">${slotsMarkup}</div>
+        </section>`;
+    }).join('');
+
+    const title = `${this.i18n.t('app.name')} — ${this.i18n.t('academic.printTitle')} — ${batch.name}`;
+    const language = this.i18n.language();
+    const printedAtLabel = this.i18n.formatDate(printedAt, { dateStyle: 'medium', timeStyle: 'short' });
+
+    return `<!doctype html>
+<html lang="${escapeHtml(language)}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { color: #1d2b44; font-family: Inter, "Noto Sans Bengali", "Segoe UI", sans-serif; font-size: 10pt; margin: 0; }
+    .print-header { align-items: flex-start; border-bottom: 2px solid #6259e9; display: flex; gap: 18mm; justify-content: space-between; margin-bottom: 7mm; padding-bottom: 5mm; }
+    .brand { color: #6259e9; font-size: 9pt; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    h1 { color: #172943; font-size: 21pt; letter-spacing: -.04em; margin: 2mm 0 0; }
+    .metadata { display: grid; gap: 2mm; margin: 0; min-width: 65mm; }
+    .metadata div { align-items: baseline; display: grid; gap: 4mm; grid-template-columns: 28mm 1fr; }
+    .metadata dt { color: #64748b; font-size: 8pt; font-weight: 700; }
+    .metadata dd { color: #273b59; font-size: 9pt; font-weight: 800; margin: 0; }
+    .week { display: grid; gap: 3mm; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .day-card { border: 1px solid #dce3ef; border-radius: 3mm; break-inside: avoid; min-height: 105mm; overflow: hidden; }
+    .day-card > header { align-items: baseline; background: #f0efff; color: #5149bd; display: flex; gap: 2mm; justify-content: space-between; padding: 3.5mm; }
+    .day-card h2 { font-size: 9pt; margin: 0; }
+    .day-card header span { font-size: 7.5pt; font-weight: 700; text-align: right; }
+    .day-content { display: grid; gap: 2.5mm; padding: 2.5mm; }
+    .slot { border: 1px solid #e0e6f1; border-left: 2.5mm solid #6b63e8; border-radius: 2mm; break-inside: avoid; padding: 2.5mm; }
+    .slot-time { color: #5d56c8; font-size: 7.5pt; font-weight: 800; margin: 0 0 1.5mm; }
+    .slot h3 { color: #263954; font-size: 8.5pt; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+    .slot-code { color: #73839c; font-size: 7pt; font-weight: 700; margin: 1.5mm 0 2mm; overflow-wrap: anywhere; }
+    .slot dl { display: grid; gap: 1.5mm; margin: 0; }
+    .slot dl div { display: grid; gap: .5mm; }
+    .slot dt { color: #8795a9; font-size: 6.4pt; font-weight: 700; }
+    .slot dd { color: #40536e; font-size: 7.2pt; font-weight: 700; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
+    .empty-day { color: #8b98ab; font-size: 8pt; line-height: 1.4; margin: 4mm 2.5mm; text-align: center; }
+    .print-footer { border-top: 1px solid #e3e7ef; color: #7c8aa0; display: flex; font-size: 7pt; justify-content: space-between; margin-top: 6mm; padding-top: 3mm; }
+    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="print-header">
+      <div><div class="brand">${text('app.name')}</div><h1>${text('academic.printTitle')}</h1></div>
+      <dl class="metadata">
+        <div><dt>${text('academic.printClass')}</dt><dd>${escapeHtml(this.classLabel(this.selectedClassLevel()))}</dd></div>
+        <div><dt>${text('academic.printBatch')}</dt><dd>${escapeHtml(batch.name)}</dd></div>
+        <div><dt>${text('academic.printGeneratedOn')}</dt><dd>${escapeHtml(printedAtLabel)}</dd></div>
+      </dl>
+    </header>
+    <section class="week">${dayCards}</section>
+    <footer class="print-footer"><span>${text('academic.printFooter')}</span><span>${text('app.name')}</span></footer>
+  </main>
+</body>
+</html>`;
   }
 
   routineInvalid(name: 'subjectId' | 'dayOfWeek' | 'startTime' | 'endTime' | 'roomCode' | 'teacherName'): boolean {
@@ -702,6 +825,16 @@ const ROUTINE_DAY_KEYS: Readonly<Record<number, string>> = {
   6: 'academic.day.saturday',
   7: 'academic.day.sunday',
 };
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character]!);
+}
 
 function readApiError(error: unknown, fallback: string, unavailable: string): string {
   if (!(error instanceof HttpErrorResponse)) {
