@@ -156,7 +156,7 @@ import {
             </div>
             <div class="field">
               <label for="classLevel">{{ i18n.t('students.classLevel') }}</label>
-              <select id="classLevel" formControlName="classLevel" (change)="onCreateClassChanged($any($event.target).value)" [class.invalid]="isInvalid('classLevel')">
+              <select id="classLevel" formControlName="classLevel" (change)="onCreateClassChanged($any($event.target).selectedIndex)" [class.invalid]="isInvalid('classLevel')">
                 <option [ngValue]="0" disabled>{{ i18n.t('students.chooseClass') }}</option>
                 @for (level of classLevels; track level) { <option [ngValue]="level">{{ i18n.t('students.classLabel', { level: level }) }}</option> }
               </select>
@@ -235,7 +235,7 @@ import {
             </div>
             <div class="field">
               <label for="edit-classLevel">{{ i18n.t('students.classLevel') }}</label>
-              <select id="edit-classLevel" formControlName="classLevel" (change)="onEditClassChanged($any($event.target).value)" [class.invalid]="isEditInvalid('classLevel')">
+              <select id="edit-classLevel" formControlName="classLevel" (change)="onEditClassChanged($any($event.target).selectedIndex)" [class.invalid]="isEditInvalid('classLevel')">
                 <option [ngValue]="0" disabled>{{ i18n.t('students.chooseClass') }}</option>
                 @for (level of classLevels; track level) { <option [ngValue]="level">{{ i18n.t('students.classLabel', { level: level }) }}</option> }
               </select>
