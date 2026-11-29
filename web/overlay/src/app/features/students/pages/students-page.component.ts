@@ -4,6 +4,8 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { I18nService } from '../../../core/i18n/i18n.service';
+import { AcademicApi } from '../../academic/data/academic.api';
+import { AcademicBatch } from '../../academic/data/academic.models';
 import { StudentPhotoUrls } from '../data/student-photo-urls.service';
 import { Student } from '../data/student.models';
 import { StudentsActions } from '../store/students.actions';
@@ -85,13 +87,14 @@ import {
           <p class="empty">{{ i18n.t('students.loading') }}</p>
         } @else if (filteredStudents().length) {
           <table>
-            <thead><tr><th>{{ i18n.t('students.student') }}</th><th>{{ i18n.t('students.studentNumber') }}</th><th>{{ i18n.t('students.class') }}</th><th>{{ i18n.t('students.guardianPhone') }}</th><th>{{ i18n.t('students.deviceIdentity') }}</th><th>{{ i18n.t(isActiveDirectory() ? 'students.added' : 'students.inactivated') }}</th><th>{{ i18n.t('students.actions') }}</th></tr></thead>
+            <thead><tr><th>{{ i18n.t('students.student') }}</th><th>{{ i18n.t('students.studentNumber') }}</th><th>{{ i18n.t('students.class') }}</th><th>{{ i18n.t('students.batch') }}</th><th>{{ i18n.t('students.guardianPhone') }}</th><th>{{ i18n.t('students.deviceIdentity') }}</th><th>{{ i18n.t(isActiveDirectory() ? 'students.added' : 'students.inactivated') }}</th><th>{{ i18n.t('students.actions') }}</th></tr></thead>
             <tbody>
               @for (student of filteredStudents(); track student.id) {
                 <tr>
                   <td class="student-name"><div class="student-identity">@if (photoUrl(student.id); as imageUrl) { <span class="avatar photo-avatar" tabindex="0" role="img" [attr.aria-label]="i18n.t('students.previewPhoto', { name: student.fullName })" [attr.title]="i18n.t('students.previewPhotoTitle')" (mouseenter)="showPhotoPreview(student, imageUrl, $event)" (mouseleave)="hidePhotoPreview()" (focus)="showPhotoPreview(student, imageUrl, $event)" (blur)="hidePhotoPreview()" (keydown.escape)="hidePhotoPreview()"><img [src]="imageUrl" alt="" /></span> } @else { <span class="avatar" aria-hidden="true">{{ initials(student.fullName) }}</span> }<span>{{ student.fullName }}</span></div></td>
                   <td class="student-number">{{ student.studentNo }}</td>
                   <td>{{ i18n.t('students.classLabel', { level: student.classLevel }) }}</td>
+                  <td>@if (student.batchName) { {{ student.batchName }} } @else { <span class="muted">{{ i18n.t('students.notAssigned') }}</span> }</td>
                   <td>{{ student.guardianPhone }}</td>
                   <td>@if (student.deviceUserId) { <span class="device">{{ student.deviceUserId }}</span> } @else { <span class="muted">{{ i18n.t('students.notAssigned') }}</span> }</td>
                   <td class="muted">@if (isActiveDirectory()) { {{ displayDate(student.createdAt) }} } @else if (student.deactivatedAt) { {{ displayDate(student.deactivatedAt) }} } @else { {{ i18n.t('students.notRecorded') }} }</td>
@@ -153,11 +156,19 @@ import {
             </div>
             <div class="field">
               <label for="classLevel">{{ i18n.t('students.classLevel') }}</label>
-              <select id="classLevel" formControlName="classLevel" [class.invalid]="isInvalid('classLevel')">
+              <select id="classLevel" formControlName="classLevel" (change)="onCreateClassChanged($any($event.target).value)" [class.invalid]="isInvalid('classLevel')">
                 <option [ngValue]="0" disabled>{{ i18n.t('students.chooseClass') }}</option>
                 @for (level of classLevels; track level) { <option [ngValue]="level">{{ i18n.t('students.classLabel', { level: level }) }}</option> }
               </select>
               @if (isInvalid('classLevel')) { <p class="field-error">{{ i18n.t('students.classLevelError') }}</p> }
+            </div>
+            <div class="field">
+              <label for="batchId">{{ i18n.t('students.batch') }}</label>
+              <select id="batchId" formControlName="batchId" [disabled]="createBatchesLoading() || !studentForm.controls.classLevel.value" [class.invalid]="isInvalid('batchId')">
+                <option value="" disabled>{{ createBatchesLoading() ? i18n.t('students.loadingBatches') : i18n.t('students.chooseBatch') }}</option>
+                @for (batch of createBatches(); track batch.id) { <option [value]="batch.id">{{ batch.name }}</option> }
+              </select>
+              @if (createBatchesFailed()) { <p class="field-error">{{ i18n.t('students.batchLoadError') }}</p> } @else if (!createBatchesLoading() && studentForm.controls.classLevel.value && !createBatches().length) { <p class="field-error">{{ i18n.t('students.noBatches') }}</p> } @else if (isInvalid('batchId')) { <p class="field-error">{{ i18n.t('students.batchError') }}</p> }
             </div>
             <div class="field">
               <label for="guardianPhone">{{ i18n.t('students.guardianPhoneLabel') }}</label>
@@ -224,11 +235,19 @@ import {
             </div>
             <div class="field">
               <label for="edit-classLevel">{{ i18n.t('students.classLevel') }}</label>
-              <select id="edit-classLevel" formControlName="classLevel" [class.invalid]="isEditInvalid('classLevel')">
+              <select id="edit-classLevel" formControlName="classLevel" (change)="onEditClassChanged($any($event.target).value)" [class.invalid]="isEditInvalid('classLevel')">
                 <option [ngValue]="0" disabled>{{ i18n.t('students.chooseClass') }}</option>
                 @for (level of classLevels; track level) { <option [ngValue]="level">{{ i18n.t('students.classLabel', { level: level }) }}</option> }
               </select>
               @if (isEditInvalid('classLevel')) { <p class="field-error">{{ i18n.t('students.classLevelError') }}</p> }
+            </div>
+            <div class="field">
+              <label for="edit-batchId">{{ i18n.t('students.batch') }}</label>
+              <select id="edit-batchId" formControlName="batchId" [disabled]="editBatchesLoading() || !editStudentForm.controls.classLevel.value" [class.invalid]="isEditInvalid('batchId')">
+                <option value="" disabled>{{ editBatchesLoading() ? i18n.t('students.loadingBatches') : i18n.t('students.chooseBatch') }}</option>
+                @for (batch of editBatches(); track batch.id) { <option [value]="batch.id">{{ batch.name }}</option> }
+              </select>
+              @if (editBatchesFailed()) { <p class="field-error">{{ i18n.t('students.batchLoadError') }}</p> } @else if (!editBatchesLoading() && editStudentForm.controls.classLevel.value && !editBatches().length) { <p class="field-error">{{ i18n.t('students.noBatches') }}</p> } @else if (isEditInvalid('batchId')) { <p class="field-error">{{ i18n.t('students.batchError') }}</p> }
             </div>
             <div class="field">
               <label for="edit-guardianPhone">{{ i18n.t('students.guardianPhoneLabel') }}</label>
@@ -294,6 +313,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder);
   private readonly photoUrlService = inject(StudentPhotoUrls);
+  private readonly academicApi = inject(AcademicApi);
 
   readonly students = this.store.selectSignal(selectStudents);
   readonly loading = this.store.selectSignal(selectLoading);
@@ -323,6 +343,12 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   readonly editPhotoError = signal<string | null>(null);
   readonly editPhotoDropActive = signal(false);
   readonly editPhotoUploadStudentId = signal<string | null>(null);
+  readonly createBatches = signal<AcademicBatch[]>([]);
+  readonly editBatches = signal<AcademicBatch[]>([]);
+  readonly createBatchesLoading = signal(false);
+  readonly editBatchesLoading = signal(false);
+  readonly createBatchesFailed = signal(false);
+  readonly editBatchesFailed = signal(false);
   readonly classLevels = Array.from({ length: 12 }, (_, index) => index + 1);
   readonly pageSizes = [10, 25, 50];
   readonly filteredStudents = computed(() => filterStudents(this.students(), this.query()));
@@ -363,6 +389,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
     studentNo: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(64), Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9 -]*$/)]],
     fullName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(256)]],
     classLevel: [0, [Validators.required, Validators.min(1), Validators.max(12)]],
+    batchId: ['', [Validators.required]],
     guardianPhone: ['', [Validators.required, Validators.maxLength(64), Validators.pattern(/^(?=(?:.*\d){6})\+?[0-9][0-9 ()-]*$/)]],
     deviceUserId: ['', [Validators.maxLength(128)]],
   });
@@ -370,9 +397,13 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
     studentNo: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(64), Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9 -]*$/)]],
     fullName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(256)]],
     classLevel: [0, [Validators.required, Validators.min(1), Validators.max(12)]],
+    batchId: ['', [Validators.required]],
     guardianPhone: ['', [Validators.required, Validators.maxLength(64), Validators.pattern(/^(?=(?:.*\d){6})\+?[0-9][0-9 ()-]*$/)]],
     deviceUserId: ['', [Validators.maxLength(128)]],
   });
+
+  private createBatchesLoadVersion = 0;
+  private editBatchesLoadVersion = 0;
 
   constructor() {
     this.actions$.pipe(
@@ -412,6 +443,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
           studentNo: student.studentNo,
           fullName: student.fullName,
           classLevel: student.classLevel,
+          batchId: student.batchId ?? '',
           guardianPhone: student.guardianPhone,
           deviceUserId: student.deviceUserId ?? '',
         });
@@ -470,10 +502,12 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
       studentNo: student.studentNo,
       fullName: student.fullName,
       classLevel: student.classLevel,
+      batchId: student.batchId ?? '',
       guardianPhone: student.guardianPhone,
       deviceUserId: student.deviceUserId ?? '',
     });
     this.editingStudent.set(student);
+    this.loadEditBatches(student.classLevel);
     if (student.hasPhoto && !this.photoUrl(student.id)) {
       this.store.dispatch(StudentsActions.loadPhoto({ studentId: student.id }));
     }
@@ -589,12 +623,26 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
     this.query.set(value);
   }
 
-  isInvalid(name: 'studentNo' | 'fullName' | 'classLevel' | 'guardianPhone' | 'deviceUserId'): boolean {
+  onCreateClassChanged(value: string | number): void {
+    const classLevel = Number(value);
+    this.studentForm.controls.classLevel.setValue(classLevel, { emitEvent: false });
+    this.studentForm.controls.batchId.setValue('');
+    this.loadCreateBatches(classLevel);
+  }
+
+  onEditClassChanged(value: string | number): void {
+    const classLevel = Number(value);
+    this.editStudentForm.controls.classLevel.setValue(classLevel, { emitEvent: false });
+    this.editStudentForm.controls.batchId.setValue('');
+    this.loadEditBatches(classLevel);
+  }
+
+  isInvalid(name: 'studentNo' | 'fullName' | 'classLevel' | 'batchId' | 'guardianPhone' | 'deviceUserId'): boolean {
     const control = this.studentForm.controls[name];
     return control.invalid && (control.touched || control.dirty);
   }
 
-  isEditInvalid(name: 'studentNo' | 'fullName' | 'classLevel' | 'guardianPhone' | 'deviceUserId'): boolean {
+  isEditInvalid(name: 'studentNo' | 'fullName' | 'classLevel' | 'batchId' | 'guardianPhone' | 'deviceUserId'): boolean {
     const control = this.editStudentForm.controls[name];
     return control.invalid && (control.touched || control.dirty);
   }
@@ -621,11 +669,19 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
     }
 
     const value = this.studentForm.getRawValue();
+    const batch = this.findBatch(this.createBatches(), value.classLevel, value.batchId);
+    if (!batch) {
+      this.studentForm.controls.batchId.setErrors({ required: true });
+      this.studentForm.controls.batchId.markAsTouched();
+      return;
+    }
     this.store.dispatch(StudentsActions.create({
       request: {
         studentNo: value.studentNo.trim(),
         fullName: value.fullName.trim(),
         classLevel: value.classLevel,
+        batchId: batch.id,
+        batchName: batch.name,
         guardianPhone: value.guardianPhone.trim(),
         deviceUserId: value.deviceUserId.trim() || null,
       },
@@ -656,12 +712,20 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
     }
 
     const value = this.editStudentForm.getRawValue();
+    const batch = this.findBatch(this.editBatches(), value.classLevel, value.batchId);
+    if (!batch) {
+      this.editStudentForm.controls.batchId.setErrors({ required: true });
+      this.editStudentForm.controls.batchId.markAsTouched();
+      return;
+    }
     this.store.dispatch(StudentsActions.update({
       studentId: student.id,
       request: {
         studentNo: value.studentNo.trim(),
         fullName: value.fullName.trim(),
         classLevel: value.classLevel,
+        batchId: batch.id,
+        batchName: batch.name,
         guardianPhone: value.guardianPhone.trim(),
         deviceUserId: value.deviceUserId.trim() || null,
       },
@@ -934,9 +998,81 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
     this.resetCreateForm();
   }
 
+  private loadCreateBatches(classLevel: number): void {
+    const version = ++this.createBatchesLoadVersion;
+    if (!isClassLevel(classLevel)) {
+      this.createBatches.set([]);
+      this.createBatchesLoading.set(false);
+      this.createBatchesFailed.set(false);
+      return;
+    }
+
+    this.createBatchesLoading.set(true);
+    this.createBatchesFailed.set(false);
+    this.academicApi.batches(classLevel).subscribe({
+      next: (batches) => {
+        if (version !== this.createBatchesLoadVersion || this.studentForm.controls.classLevel.value !== classLevel) {
+          return;
+        }
+        this.createBatches.set(batches);
+        this.createBatchesLoading.set(false);
+        if (!batches.some((batch) => batch.id === this.studentForm.controls.batchId.value)) {
+          this.studentForm.controls.batchId.setValue('', { emitEvent: false });
+        }
+      },
+      error: () => {
+        if (version !== this.createBatchesLoadVersion || this.studentForm.controls.classLevel.value !== classLevel) {
+          return;
+        }
+        this.createBatches.set([]);
+        this.createBatchesLoading.set(false);
+        this.createBatchesFailed.set(true);
+      },
+    });
+  }
+
+  private loadEditBatches(classLevel: number): void {
+    const version = ++this.editBatchesLoadVersion;
+    if (!isClassLevel(classLevel)) {
+      this.editBatches.set([]);
+      this.editBatchesLoading.set(false);
+      this.editBatchesFailed.set(false);
+      return;
+    }
+
+    this.editBatchesLoading.set(true);
+    this.editBatchesFailed.set(false);
+    this.academicApi.batches(classLevel).subscribe({
+      next: (batches) => {
+        if (version !== this.editBatchesLoadVersion || this.editStudentForm.controls.classLevel.value !== classLevel) {
+          return;
+        }
+        this.editBatches.set(batches);
+        this.editBatchesLoading.set(false);
+        if (!batches.some((batch) => batch.id === this.editStudentForm.controls.batchId.value)) {
+          this.editStudentForm.controls.batchId.setValue('', { emitEvent: false });
+        }
+      },
+      error: () => {
+        if (version !== this.editBatchesLoadVersion || this.editStudentForm.controls.classLevel.value !== classLevel) {
+          return;
+        }
+        this.editBatches.set([]);
+        this.editBatchesLoading.set(false);
+        this.editBatchesFailed.set(true);
+      },
+    });
+  }
+
+  private findBatch(batches: AcademicBatch[], classLevel: number, batchId: string): AcademicBatch | null {
+    return batches.find((batch) => batch.id === batchId && batch.classLevel === classLevel) ?? null;
+  }
+
   private completeStudentEdit(): void {
     this.editingStudent.set(null);
-    this.editStudentForm.reset({ studentNo: '', fullName: '', classLevel: 0, guardianPhone: '', deviceUserId: '' });
+    this.editStudentForm.reset({ studentNo: '', fullName: '', classLevel: 0, batchId: '', guardianPhone: '', deviceUserId: '' });
+    this.editBatches.set([]);
+    this.editBatchesFailed.set(false);
     this.clearEditSelectedPhoto();
   }
 
@@ -951,12 +1087,14 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   private resetCreateForm(): void {
-    this.studentForm.reset({ studentNo: '', fullName: '', classLevel: 0, guardianPhone: '', deviceUserId: '' });
+    this.studentForm.reset({ studentNo: '', fullName: '', classLevel: 0, batchId: '', guardianPhone: '', deviceUserId: '' });
+    this.createBatches.set([]);
+    this.createBatchesFailed.set(false);
     this.createdStudentId.set(null);
     this.clearSelectedPhoto();
   }
 }
-function filterStudents<T extends { studentNo: string; fullName: string; classLevel: number; guardianPhone: string; deviceUserId: string | null }>(students: T[], query: string): T[] {
+function filterStudents<T extends { studentNo: string; fullName: string; classLevel: number; batchName: string | null; guardianPhone: string; deviceUserId: string | null }>(students: T[], query: string): T[] {
   const term = query.trim().toLocaleLowerCase();
   if (!term) {
     return students;
@@ -966,7 +1104,12 @@ function filterStudents<T extends { studentNo: string; fullName: string; classLe
     student.studentNo,
     student.fullName,
     String(student.classLevel),
+    student.batchName ?? '',
     student.guardianPhone,
     student.deviceUserId ?? '',
   ].some((value) => value.toLocaleLowerCase().includes(term)));
+}
+
+function isClassLevel(value: number): boolean {
+  return Number.isInteger(value) && value >= 1 && value <= 12;
 }

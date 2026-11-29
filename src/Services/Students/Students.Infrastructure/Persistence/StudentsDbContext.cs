@@ -15,7 +15,9 @@ public class StudentsDbContext(DbContextOptions<StudentsDbContext> options) : Db
         {
             e.HasIndex(x => x.StudentNo).IsUnique();
             e.HasIndex(x => x.DeviceUserId).IsUnique();
+            e.HasIndex(x => x.BatchId);
             e.Property(x => x.IsActive).HasDefaultValue(true);
+            e.Property(x => x.BatchName).HasMaxLength(100);
         });
         b.Entity<StudentPhoto>(e =>
         {
@@ -32,6 +34,7 @@ public class StudentsDbContext(DbContextOptions<StudentsDbContext> options) : Db
             e.HasKey(x => x.Id);
             e.Property(x => x.FullName).HasMaxLength(256);
             e.Property(x => x.GuardianPhone).HasMaxLength(64);
+            e.Property(x => x.BatchName).HasMaxLength(100);
             e.Property(x => x.LastError).HasMaxLength(1000);
             e.HasIndex(x => new { x.PublishedAt, x.NextAttemptAt, x.OccurredAt });
         });

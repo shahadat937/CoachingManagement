@@ -4,6 +4,8 @@ export interface Student {
   studentNo: string;
   fullName: string;
   classLevel: number;
+  batchId: string | null;
+  batchName: string | null;
   guardianPhone: string;
   deviceUserId: string | null;
   isActive: boolean;
@@ -24,6 +26,8 @@ export interface CreateStudentRequest {
   studentNo: string;
   fullName: string;
   classLevel: number;
+  batchId: string | null;
+  batchName: string | null;
   guardianPhone: string;
   deviceUserId?: string | null;
 }
@@ -32,6 +36,8 @@ export interface UpdateStudentRequest {
   studentNo: string;
   fullName: string;
   classLevel: number;
+  batchId: string | null;
+  batchName: string | null;
   guardianPhone: string;
   deviceUserId?: string | null;
 }

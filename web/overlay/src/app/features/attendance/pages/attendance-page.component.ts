@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { AcademicApi } from '../../academic/data/academic.api';
-import { AcademicSubject } from '../../academic/data/academic.models';
+import { AcademicBatch, AcademicSubject } from '../../academic/data/academic.models';
 import { AttendanceApi } from '../data/attendance.api';
 import {
   AttendanceRegister,
@@ -52,7 +52,7 @@ import {
     <section class="class-panel" aria-labelledby="attendance-class-title">
       <header class="section-head">
         <div><h2 id="attendance-class-title">{{ i18n.t('attendance.chooseClass') }}</h2><p>{{ i18n.t('attendance.classDescription') }}</p></div>
-        @if (subjectsLoading() || sessionsLoading()) { <span class="loading"><i></i>{{ i18n.t('attendance.refreshing') }}</span> }
+        @if (subjectsLoading() || batchesLoading() || sessionsLoading()) { <span class="loading"><i></i>{{ i18n.t('attendance.refreshing') }}</span> }
       </header>
       <div class="class-grid" role="list" [attr.aria-label]="i18n.t('attendance.classLevels')">
         @for (level of classLevels; track level) {
@@ -76,6 +76,14 @@ import {
             </select>
           </div>
           @if (!subjectsLoading() && !subjects().length) { <p class="form-hint warning">{{ i18n.t('attendance.noSubjects') }}</p> }
+          <div class="field">
+            <label for="attendance-batch">{{ i18n.t('attendance.batch') }}</label>
+            <select id="attendance-batch" [ngModel]="selectedBatchId" (ngModelChange)="selectedBatchId = $event" [disabled]="batchesLoading() || creating() || !batches().length">
+              <option value="">{{ i18n.t('attendance.chooseBatch') }}</option>
+              @for (batch of batches(); track batch.id) { <option [value]="batch.id">{{ batch.name }}</option> }
+            </select>
+          </div>
+          @if (!batchesLoading() && !batches().length) { <p class="form-hint warning">{{ i18n.t('attendance.noBatches') }}</p> }
           <div class="field-grid">
             <div class="field"><label for="attendance-room">{{ i18n.t('attendance.room') }}</label><input id="attendance-room" type="text" [ngModel]="roomCode" (ngModelChange)="roomCode = $event" [placeholder]="i18n.t('attendance.roomPlaceholder')" [disabled]="creating()" /></div>
             <div class="field"><label for="attendance-late-after">{{ i18n.t('attendance.lateAfter') }}</label><input id="attendance-late-after" type="text" [value]="i18n.t('attendance.lateAfterDefault')" disabled /></div>
@@ -85,14 +93,17 @@ import {
             <div class="field"><label for="attendance-end">{{ i18n.t('attendance.endTime') }}</label><input id="attendance-end" type="time" [ngModel]="endTime" (ngModelChange)="endTime = $event" [disabled]="creating()" /></div>
           </div>
           <p class="form-hint">{{ i18n.t('attendance.sessionHint') }}</p>
-          <button class="primary" type="button" (click)="createSession()" [disabled]="creating() || subjectsLoading() || !subjects().length">{{ creating() ? i18n.t('attendance.creatingSession') : i18n.t('attendance.createSession') }}</button>
+          <button class="primary" type="button" (click)="createSession()" [disabled]="creating() || subjectsLoading() || batchesLoading() || !subjects().length || !batches().length">{{ creating() ? i18n.t('attendance.creatingSession') : i18n.t('attendance.createSession') }}</button>
         </div>
       </section>
 
       <section class="panel" aria-labelledby="sessions-title">
         <header class="panel-head">
           <div><h2 id="sessions-title">{{ i18n.t('attendance.sessionsForDay') }}</h2><p>{{ dateLabel(selectedDate()) }}</p></div>
-          <button class="secondary" type="button" (click)="reloadSessions()" [disabled]="sessionsLoading()">{{ i18n.t('attendance.refresh') }}</button>
+          <div class="head-actions">
+            <div class="date-control"><label for="attendance-session-batch-filter">{{ i18n.t('attendance.sessionBatchFilter') }}</label><select id="attendance-session-batch-filter" [ngModel]="sessionListBatchId" (ngModelChange)="selectSessionBatchFilter($event)" [disabled]="batchesLoading()"><option value="">{{ i18n.t('attendance.allBatches') }}</option>@for (batch of batches(); track batch.id) { <option [value]="batch.id">{{ batch.name }}</option> }</select></div>
+            <button class="secondary" type="button" (click)="reloadSessions()" [disabled]="sessionsLoading()">{{ i18n.t('attendance.refresh') }}</button>
+          </div>
         </header>
         @if (sessionsLoading()) {
           <p class="empty"><span class="loading"><i></i>{{ i18n.t('attendance.loadingSessions') }}</span></p>
@@ -100,7 +111,7 @@ import {
           <ul class="sessions">
             @for (session of sessions(); track session.id) {
               <li class="session"><button type="button" [class.selected]="selectedSessionId() === session.id" (click)="selectSession(session.id)" [attr.aria-pressed]="selectedSessionId() === session.id">
-                <span class="session-top"><strong>{{ session.subjectName }}</strong><span class="tag">{{ classLabel(session.classLevel) }}</span></span>
+                <span class="session-top"><strong>{{ session.subjectName }}</strong><span class="tag">{{ classLabel(session.classLevel) }} / {{ batchLabel(session.batchName) }}</span></span>
                 <span class="session-time">{{ formatTime(session.startsAt) }} – {{ formatTime(session.endsAt) }}</span>
                 <span class="session-room">{{ i18n.t('attendance.room') }}: {{ session.roomCode }}</span>
               </button></li>
@@ -117,6 +128,7 @@ import {
             <p class="eyebrow">{{ i18n.t('attendance.liveRegister') }}</p>
             <h2 id="register-title">{{ session.subjectName }}</h2>
             <p class="register-meta">{{ classLabel(session.classLevel) }} · {{ session.roomCode }} · {{ formatDateTime(session.startsAt) }} – {{ formatTime(session.endsAt) }}</p>
+            <p class="register-meta">{{ i18n.t('attendance.batch') }}: {{ batchLabel(session.batchName) }}</p>
           </div>
           <span class="tag">{{ session.lateAfterMinutes }} {{ i18n.t('attendance.minutesLate') }}</span>
         </header>
@@ -180,11 +192,13 @@ export class AttendancePageComponent implements OnInit {
   readonly selectedClassLevel = signal(1);
   readonly selectedDate = signal(localDateInput());
   readonly subjects = signal<AcademicSubject[]>([]);
+  readonly batches = signal<AcademicBatch[]>([]);
   readonly sessions = signal<AttendanceSession[]>([]);
   readonly selectedSessionId = signal<string | null>(null);
   readonly register = signal<AttendanceRegister | null>(null);
   readonly drafts = signal<Record<string, AttendanceStatus>>({});
   readonly subjectsLoading = signal(false);
+  readonly batchesLoading = signal(false);
   readonly sessionsLoading = signal(false);
   readonly registerLoading = signal(false);
   readonly creating = signal(false);
@@ -193,11 +207,14 @@ export class AttendancePageComponent implements OnInit {
   readonly success = signal<string | null>(null);
 
   selectedSubjectId = '';
+  selectedBatchId = '';
+  sessionListBatchId = '';
   roomCode = '';
   startTime = '09:00';
   endTime = '10:00';
 
   private sessionsLoadVersion = 0;
+  private batchesLoadVersion = 0;
   private registerLoadVersion = 0;
 
   readonly selectedSession = computed(() => this.register()?.session
@@ -231,6 +248,8 @@ export class AttendancePageComponent implements OnInit {
 
     this.selectedClassLevel.set(classLevel);
     this.selectedSubjectId = '';
+    this.selectedBatchId = '';
+    this.sessionListBatchId = '';
     this.resetSelectedSession();
     this.clearFeedback();
     this.loadClassContext();
@@ -252,6 +271,17 @@ export class AttendancePageComponent implements OnInit {
     this.loadSessions(this.selectedSessionId());
   }
 
+  selectSessionBatchFilter(batchId: string): void {
+    if (batchId === this.sessionListBatchId) {
+      return;
+    }
+
+    this.sessionListBatchId = batchId;
+    this.resetSelectedSession();
+    this.clearFeedback();
+    this.loadSessions();
+  }
+
   selectSession(sessionId: string): void {
     if (sessionId === this.selectedSessionId() && this.register() && !this.registerLoading()) {
       return;
@@ -270,11 +300,16 @@ export class AttendancePageComponent implements OnInit {
     }
 
     const subject = this.subjects().find((candidate) => candidate.id === this.selectedSubjectId);
+    const batch = this.batches().find((candidate) => candidate.id === this.selectedBatchId);
     const roomCode = normalize(this.roomCode);
     const startsAt = localDateTime(this.selectedDate(), this.startTime);
     const endsAt = localDateTime(this.selectedDate(), this.endTime);
     if (!subject) {
       this.showError('attendance.error.chooseSubject');
+      return;
+    }
+    if (!batch) {
+      this.showError('attendance.error.chooseBatch');
       return;
     }
     if (!roomCode) {
@@ -290,6 +325,8 @@ export class AttendancePageComponent implements OnInit {
     this.clearFeedback();
     this.attendanceApi.createSession({
       classLevel: this.selectedClassLevel(),
+      batchId: batch.id,
+      batchName: batch.name,
       subjectId: subject.id,
       subjectName: subject.name,
       roomCode,
@@ -299,6 +336,7 @@ export class AttendancePageComponent implements OnInit {
       next: ({ id }) => {
         this.creating.set(false);
         this.success.set(this.i18n.t('attendance.success.sessionCreated', { subjectName: subject.name }));
+        this.sessionListBatchId = batch.id;
         this.loadSessions(id);
       },
       error: (error: unknown) => {
@@ -406,6 +444,10 @@ export class AttendancePageComponent implements OnInit {
     return this.i18n.t('attendance.classLabel', { classLevel });
   }
 
+  batchLabel(batchName: string | null): string {
+    return batchName || this.i18n.t('attendance.unassignedBatch');
+  }
+
   dateLabel(value: string): string {
     const date = localDate(value);
     return date ? this.i18n.formatDate(date, { dateStyle: 'full' }) : value;
@@ -429,6 +471,7 @@ export class AttendancePageComponent implements OnInit {
 
   private loadClassContext(): void {
     this.loadSubjects();
+    this.loadBatches();
     this.loadSessions();
   }
 
@@ -457,13 +500,46 @@ export class AttendancePageComponent implements OnInit {
     });
   }
 
+  private loadBatches(): void {
+    const classLevel = this.selectedClassLevel();
+    const version = ++this.batchesLoadVersion;
+    this.batchesLoading.set(true);
+    this.academicApi.batches(classLevel).subscribe({
+      next: (batches) => {
+        if (version !== this.batchesLoadVersion || classLevel !== this.selectedClassLevel()) {
+          return;
+        }
+        this.batches.set(batches);
+        this.batchesLoading.set(false);
+        if (!batches.some((batch) => batch.id === this.selectedBatchId)) {
+          this.selectedBatchId = '';
+        }
+        if (this.sessionListBatchId && !batches.some((batch) => batch.id === this.sessionListBatchId)) {
+          this.sessionListBatchId = '';
+          this.loadSessions();
+        }
+      },
+      error: (error: unknown) => {
+        if (version !== this.batchesLoadVersion || classLevel !== this.selectedClassLevel()) {
+          return;
+        }
+        this.batches.set([]);
+        this.batchesLoading.set(false);
+        this.selectedBatchId = '';
+        this.sessionListBatchId = '';
+        this.error.set(this.apiError(error, 'attendance.error.unableLoadBatches'));
+      },
+    });
+  }
+
   private loadSessions(selectAfterLoad: string | null = null): void {
     const classLevel = this.selectedClassLevel();
     const date = this.selectedDate();
+    const batchId = this.sessionListBatchId || undefined;
     const { startsFrom, startsTo } = dayRange(date);
     const version = ++this.sessionsLoadVersion;
     this.sessionsLoading.set(true);
-    this.attendanceApi.sessions(classLevel, startsFrom, startsTo).subscribe({
+    this.attendanceApi.sessions(classLevel, startsFrom, startsTo, batchId).subscribe({
       next: (sessions) => {
         if (version !== this.sessionsLoadVersion
           || classLevel !== this.selectedClassLevel()
@@ -471,10 +547,13 @@ export class AttendancePageComponent implements OnInit {
           return;
         }
 
-        this.sessions.set(sessions);
+        const visibleSessions = batchId
+          ? sessions.filter((session) => session.batchId === batchId)
+          : sessions;
+        this.sessions.set(visibleSessions);
         this.sessionsLoading.set(false);
         const selectedId = selectAfterLoad ?? this.selectedSessionId();
-        if (selectedId && sessions.some((session) => session.id === selectedId)) {
+        if (selectedId && visibleSessions.some((session) => session.id === selectedId)) {
           this.selectSession(selectedId);
         }
       },

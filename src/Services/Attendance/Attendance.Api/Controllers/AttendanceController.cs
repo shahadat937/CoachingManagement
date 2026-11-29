@@ -31,13 +31,14 @@ public class AttendanceController(ISender sender) : ControllerBase
     [HttpGet("sessions")]
     public async Task<IActionResult> Sessions(
         [FromQuery] int? classLevel,
+        [FromQuery] Guid? batchId,
         [FromQuery] DateTimeOffset? startsFrom,
         [FromQuery] DateTimeOffset? startsTo,
         CancellationToken ct)
     {
         try
         {
-            return Ok(await sender.Send(new ListAttendanceSessionsQuery(classLevel, startsFrom, startsTo), ct));
+            return Ok(await sender.Send(new ListAttendanceSessionsQuery(classLevel, startsFrom, startsTo, batchId), ct));
         }
         catch (AttendanceInputException exception)
         {
@@ -83,12 +84,13 @@ public class AttendanceController(ISender sender) : ControllerBase
     public async Task<IActionResult> Students(
         [FromQuery] string? search,
         [FromQuery] int? classLevel,
+        [FromQuery] Guid? batchId,
         [FromQuery] int? limit,
         CancellationToken ct)
     {
         try
         {
-            return Ok(await sender.Send(new SearchAttendanceStudentsQuery(search, classLevel, limit), ct));
+            return Ok(await sender.Send(new SearchAttendanceStudentsQuery(search, classLevel, batchId, limit), ct));
         }
         catch (AttendanceInputException exception)
         {

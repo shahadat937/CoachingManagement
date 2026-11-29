@@ -10,6 +10,7 @@ public class AttendanceStore(AttendanceDbContext db) : IAttendanceStore
 
     public async Task<IReadOnlyList<ClassSession>> ListSessionsAsync(
         int? classLevel,
+        Guid? batchId,
         DateTimeOffset? startsFrom,
         DateTimeOffset? startsTo,
         CancellationToken ct)
@@ -17,6 +18,8 @@ public class AttendanceStore(AttendanceDbContext db) : IAttendanceStore
         var query = db.Sessions.AsNoTracking();
         if (classLevel is not null)
             query = query.Where(session => session.ClassLevel == classLevel);
+        if (batchId is not null)
+            query = query.Where(session => session.BatchId == batchId);
         if (startsFrom is not null)
             query = query.Where(session => session.StartsAt >= startsFrom);
         if (startsTo is not null)
@@ -29,10 +32,34 @@ public class AttendanceStore(AttendanceDbContext db) : IAttendanceStore
             .ToListAsync(ct);
     }
 
-    public Task<ClassSession?> FindOpenSessionAsync(int classLevel, string roomCode, DateTimeOffset at, CancellationToken ct) =>
-        db.Sessions.Where(x => x.ClassLevel == classLevel && x.RoomCode == roomCode
-                            && x.StartsAt <= at.AddMinutes(15) && x.EndsAt >= at)
-                   .OrderBy(x => x.StartsAt).FirstOrDefaultAsync(ct);
+    public async Task<ClassSession?> FindOpenSessionAsync(
+        int classLevel,
+        Guid? batchId,
+        string roomCode,
+        DateTimeOffset at,
+        CancellationToken ct)
+    {
+        var candidates = db.Sessions.Where(x => x.ClassLevel == classLevel && x.RoomCode == roomCode
+                                              && x.StartsAt <= at.AddMinutes(15) && x.EndsAt >= at);
+
+        // When a class has overlapping batch sessions in the same room, a device
+        // punch belongs to the learner's exact batch. Legacy class-wide sessions
+        // remain a fallback for students without a matching batch session.
+        if (batchId is not null)
+        {
+            var batchSession = await candidates
+                .Where(session => session.BatchId == batchId)
+                .OrderBy(session => session.StartsAt)
+                .FirstOrDefaultAsync(ct);
+            if (batchSession is not null)
+                return batchSession;
+        }
+
+        return await candidates
+            .Where(session => session.BatchId == null)
+            .OrderBy(session => session.StartsAt)
+            .FirstOrDefaultAsync(ct);
+    }
 
     public async Task AddSessionAsync(ClassSession s, CancellationToken ct) => await db.Sessions.AddAsync(s, ct);
     public Task<AttendanceRecord?> GetRecordAsync(Guid sessionId, Guid studentId, CancellationToken ct) =>
@@ -44,22 +71,29 @@ public class AttendanceStore(AttendanceDbContext db) : IAttendanceStore
     public Task<StudentRef?> GetStudentRefAsync(Guid studentId, CancellationToken ct) =>
         db.Students.AsNoTracking().FirstOrDefaultAsync(student => student.StudentId == studentId, ct);
 
-    public async Task<IReadOnlyList<StudentRef>> ListStudentsByClassLevelAsync(int classLevel, CancellationToken ct) =>
+    public async Task<IReadOnlyList<StudentRef>> ListStudentsByClassLevelAsync(
+        int classLevel,
+        Guid? batchId,
+        CancellationToken ct) =>
         await db.Students
             .AsNoTracking()
             .Where(student => student.ClassLevel == classLevel)
+            .Where(student => batchId == null || student.BatchId == batchId)
             .OrderBy(student => student.FullName)
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<StudentRef>> SearchStudentsAsync(
         string? search,
         int? classLevel,
+        Guid? batchId,
         int limit,
         CancellationToken ct)
     {
         var query = db.Students.AsNoTracking();
         if (classLevel is not null)
             query = query.Where(student => student.ClassLevel == classLevel.Value);
+        if (batchId is not null)
+            query = query.Where(student => student.BatchId == batchId);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -80,6 +114,7 @@ public class AttendanceStore(AttendanceDbContext db) : IAttendanceStore
     public async Task<IReadOnlyList<StudentAttendanceSession>> ListStudentAttendanceSessionsAsync(
         Guid studentId,
         int currentClassLevel,
+        Guid? currentBatchId,
         DateTimeOffset startsFrom,
         DateTimeOffset startsTo,
         CancellationToken ct)
@@ -91,7 +126,8 @@ public class AttendanceStore(AttendanceDbContext db) : IAttendanceStore
             .Where(session =>
                 session.StartsAt >= startsFrom
                 && session.StartsAt < startsTo
-                && (session.ClassLevel == currentClassLevel
+                && ((session.ClassLevel == currentClassLevel
+                    && (session.BatchId == null || session.BatchId == currentBatchId))
                     || db.Records.Any(record => record.SessionId == session.Id && record.StudentId == studentId)))
             .OrderByDescending(session => session.StartsAt)
             .ThenBy(session => session.RoomCode)
@@ -124,6 +160,8 @@ public class AttendanceStore(AttendanceDbContext db) : IAttendanceStore
         {
             e.FullName = s.FullName;
             e.ClassLevel = s.ClassLevel;
+            e.BatchId = s.BatchId;
+            e.BatchName = s.BatchName;
             e.DeviceUserId = s.DeviceUserId;
             e.IsActive = s.IsActive;
         }

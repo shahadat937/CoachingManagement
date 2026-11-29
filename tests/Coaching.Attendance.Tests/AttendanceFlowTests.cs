@@ -168,6 +168,24 @@ public class AttendanceFlowTests
     }
 
     [Fact]
+    public async Task Session_directory_accepts_Bangladesh_offset_filters_and_normalizes_them_to_utc()
+    {
+        var matching = CreateSession();
+        var store = new InMemoryAttendanceStore();
+        store.Sessions.Add(matching);
+        var bangladeshDayStart = new DateTimeOffset(2026, 11, 23, 0, 0, 0, TimeSpan.FromHours(6));
+
+        var sessions = await new ListAttendanceSessionsHandler(store).Handle(
+            new ListAttendanceSessionsQuery(
+                ClassLevel: 8,
+                StartsFrom: bangladeshDayStart,
+                StartsTo: bangladeshDayStart.AddDays(1)),
+            CancellationToken.None);
+
+        Assert.Equal(matching.Id, Assert.Single(sessions).Id);
+    }
+
+    [Fact]
     public async Task Register_merges_the_active_class_roster_with_existing_marks()
     {
         var session = CreateSession();
@@ -417,6 +435,120 @@ public class AttendanceFlowTests
         Assert.Equal(1, report.TotalSessions);
     }
 
+    [Fact]
+    public async Task Register_filters_active_roster_to_the_session_batch_and_keeps_historical_marks()
+    {
+        var morningBatch = Guid.NewGuid();
+        var eveningBatch = Guid.NewGuid();
+        var session = CreateBatchSession(morningBatch, "Morning");
+        var inBatch = new StudentRef
+        {
+            StudentId = Guid.NewGuid(), FullName = "Morning Learner", ClassLevel = 8, BatchId = morningBatch, BatchName = "Morning",
+        };
+        var otherBatchWithHistoricMark = new StudentRef
+        {
+            StudentId = Guid.NewGuid(), FullName = "Evening Learner", ClassLevel = 8, BatchId = eveningBatch, BatchName = "Evening",
+        };
+        var otherBatchUnmarked = new StudentRef
+        {
+            StudentId = Guid.NewGuid(), FullName = "Unmarked Evening Learner", ClassLevel = 8, BatchId = eveningBatch, BatchName = "Evening",
+        };
+        var store = new InMemoryAttendanceStore { Session = session };
+        store.StudentRefs.AddRange([inBatch, otherBatchWithHistoricMark, otherBatchUnmarked]);
+        await store.AddRecordAsync(new AttendanceRecord(
+            session.Id,
+            otherBatchWithHistoricMark.StudentId,
+            AttendanceStatus.Present,
+            AttendanceSource.Manual,
+            SessionStart), CancellationToken.None);
+
+        var register = await new GetSessionRegisterHandler(store).Handle(
+            new GetSessionRegisterQuery(session.Id), CancellationToken.None);
+
+        Assert.Contains(register.Rows, row => row.StudentId == inBatch.StudentId && row.Status is null);
+        Assert.Contains(register.Rows, row => row.StudentId == otherBatchWithHistoricMark.StudentId && row.Status == "Present");
+        Assert.DoesNotContain(register.Rows, row => row.StudentId == otherBatchUnmarked.StudentId);
+    }
+
+    [Fact]
+    public async Task Manual_mark_rejects_a_same_class_student_from_another_or_missing_batch()
+    {
+        var batchId = Guid.NewGuid();
+        var session = CreateBatchSession(batchId, "Morning");
+        var differentBatch = new StudentRef
+        {
+            StudentId = Guid.NewGuid(), FullName = "Evening Learner", ClassLevel = 8, BatchId = Guid.NewGuid(),
+        };
+        var unassigned = new StudentRef
+        {
+            StudentId = Guid.NewGuid(), FullName = "Unassigned Learner", ClassLevel = 8,
+        };
+        var store = new InMemoryAttendanceStore { Session = session };
+        store.StudentRefs.AddRange([differentBatch, unassigned]);
+        var handler = new MarkAttendanceHandler(store);
+
+        var wrongBatch = await Assert.ThrowsAsync<AttendanceInputException>(() => handler.Handle(
+            new MarkAttendanceCommand(session.Id, differentBatch.StudentId, AttendanceStatus.Present), CancellationToken.None));
+        var missingBatch = await Assert.ThrowsAsync<AttendanceInputException>(() => handler.Handle(
+            new MarkAttendanceCommand(session.Id, unassigned.StudentId, AttendanceStatus.Present), CancellationToken.None));
+
+        Assert.Equal("studentId", wrongBatch.Field);
+        Assert.Equal("studentId", missingBatch.Field);
+        Assert.Empty(store.Records);
+    }
+
+    [Fact]
+    public async Task Device_punch_prefers_the_learners_batch_session_over_a_class_wide_fallback()
+    {
+        var batchId = Guid.NewGuid();
+        var classWide = CreateSession();
+        var batchSession = CreateBatchSession(batchId, "Morning");
+        var student = new StudentRef
+        {
+            StudentId = Guid.NewGuid(), FullName = "Amina Rahman", ClassLevel = 8,
+            BatchId = batchId, BatchName = "Morning", DeviceUserId = "batch-device",
+        };
+        var store = new InMemoryAttendanceStore { Student = student };
+        store.Sessions.AddRange([classWide, batchSession]);
+        var handler = new RecordDevicePunchHandler(store, new RecordingEventBus());
+
+        var accepted = await handler.Handle(
+            new RecordDevicePunchCommand("batch-device", "A-101", SessionStart.AddMinutes(5), "DEV-01"),
+            CancellationToken.None);
+
+        Assert.True(accepted);
+        Assert.Equal(batchSession.Id, Assert.Single(store.Records).SessionId);
+    }
+
+    [Fact]
+    public async Task Monthly_history_includes_class_wide_and_own_batch_sessions_but_excludes_other_batches()
+    {
+        var batchId = Guid.NewGuid();
+        var otherBatchId = Guid.NewGuid();
+        var student = new StudentRef
+        {
+            StudentId = Guid.NewGuid(), FullName = "Amina Rahman", ClassLevel = 8, BatchId = batchId, BatchName = "Morning",
+        };
+        var classWide = CreateSession();
+        var ownBatch = CreateBatchSession(batchId, "Morning", SessionStart.AddDays(1));
+        var otherBatch = CreateBatchSession(otherBatchId, "Evening", SessionStart.AddDays(2));
+        var historicalOtherBatch = CreateBatchSession(otherBatchId, "Evening", SessionStart.AddDays(3));
+        var store = new InMemoryAttendanceStore();
+        store.StudentRefs.Add(student);
+        store.Sessions.AddRange([classWide, ownBatch, otherBatch, historicalOtherBatch]);
+        await store.AddRecordAsync(new AttendanceRecord(
+            historicalOtherBatch.Id, student.StudentId, AttendanceStatus.Present, AttendanceSource.Manual, historicalOtherBatch.StartsAt), CancellationToken.None);
+
+        var report = await new GetStudentMonthlyAttendanceHandler(store).Handle(
+            new GetStudentMonthlyAttendanceQuery(student.StudentId, "2026-11"), CancellationToken.None);
+
+        Assert.Equal(3, report.TotalSessions);
+        Assert.Contains(report.Entries, entry => entry.SessionId == classWide.Id);
+        Assert.Contains(report.Entries, entry => entry.SessionId == ownBatch.Id);
+        Assert.DoesNotContain(report.Entries, entry => entry.SessionId == otherBatch.Id);
+        Assert.Contains(report.Entries, entry => entry.SessionId == historicalOtherBatch.Id && entry.Status == "Present");
+    }
+
     private static ClassSession CreateSession() => new(
         classLevel: 8,
         subjectId: Guid.NewGuid(),
@@ -432,6 +564,16 @@ public class AttendanceFlowTests
         roomCode: $"A-{startsAt.Day:00}",
         startsAt: startsAt,
         endsAt: startsAt.AddHours(1));
+
+    private static ClassSession CreateBatchSession(Guid batchId, string batchName, DateTimeOffset? startsAt = null) => new(
+        classLevel: 8,
+        subjectId: Guid.NewGuid(),
+        subjectName: "Mathematics",
+        roomCode: "A-101",
+        startsAt: startsAt ?? SessionStart,
+        endsAt: (startsAt ?? SessionStart).AddHours(1),
+        batchId: batchId,
+        batchName: batchName);
 
     private sealed class InMemoryAttendanceStore : IAttendanceStore
     {
@@ -457,12 +599,14 @@ public class AttendanceFlowTests
 
         public Task<IReadOnlyList<ClassSession>> ListSessionsAsync(
             int? classLevel,
+            Guid? batchId,
             DateTimeOffset? startsFrom,
             DateTimeOffset? startsTo,
             CancellationToken ct)
         {
             var sessions = AllSessions
                 .Where(session => classLevel is null || session.ClassLevel == classLevel)
+                .Where(session => batchId is null || session.BatchId == batchId)
                 .Where(session => startsFrom is null || session.StartsAt >= startsFrom)
                 .Where(session => startsTo is null || session.StartsAt < startsTo)
                 .OrderByDescending(session => session.StartsAt)
@@ -470,11 +614,22 @@ public class AttendanceFlowTests
             return Task.FromResult<IReadOnlyList<ClassSession>>(sessions);
         }
 
-        public Task<ClassSession?> FindOpenSessionAsync(int classLevel, string roomCode, DateTimeOffset at, CancellationToken ct) =>
-            Task.FromResult(AllSessions.FirstOrDefault(session =>
+        public Task<ClassSession?> FindOpenSessionAsync(
+            int classLevel,
+            Guid? batchId,
+            string roomCode,
+            DateTimeOffset at,
+            CancellationToken ct)
+        {
+            var candidates = AllSessions.Where(session =>
                 session.ClassLevel == classLevel
                 && session.RoomCode == roomCode
-                && session.AcceptsPunchAt(at)));
+                && session.AcceptsPunchAt(at));
+            var matchingBatch = batchId is null
+                ? null
+                : candidates.FirstOrDefault(session => session.BatchId == batchId);
+            return Task.FromResult(matchingBatch ?? candidates.FirstOrDefault(session => session.BatchId is null));
+        }
 
         public Task AddSessionAsync(ClassSession session, CancellationToken ct)
         {
@@ -497,20 +652,26 @@ public class AttendanceFlowTests
         public Task<StudentRef?> GetStudentRefAsync(Guid studentId, CancellationToken ct) =>
             Task.FromResult(AllStudents.FirstOrDefault(student => student.StudentId == studentId));
 
-        public Task<IReadOnlyList<StudentRef>> ListStudentsByClassLevelAsync(int classLevel, CancellationToken ct) =>
+        public Task<IReadOnlyList<StudentRef>> ListStudentsByClassLevelAsync(
+            int classLevel,
+            Guid? batchId,
+            CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<StudentRef>>(AllStudents
                 .Where(student => student.ClassLevel == classLevel)
+                .Where(student => batchId is null || student.BatchId == batchId)
                 .OrderBy(student => student.FullName)
                 .ToArray());
 
         public Task<IReadOnlyList<StudentRef>> SearchStudentsAsync(
             string? search,
             int? classLevel,
+            Guid? batchId,
             int limit,
             CancellationToken ct)
         {
             var students = AllStudents
                 .Where(student => classLevel is null || student.ClassLevel == classLevel.Value)
+                .Where(student => batchId is null || student.BatchId == batchId)
                 .Where(student => string.IsNullOrWhiteSpace(search)
                     || student.FullName.Contains(search, StringComparison.OrdinalIgnoreCase)
                     || (student.DeviceUserId?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false))
@@ -525,13 +686,15 @@ public class AttendanceFlowTests
         public Task<IReadOnlyList<StudentAttendanceSession>> ListStudentAttendanceSessionsAsync(
             Guid studentId,
             int currentClassLevel,
+            Guid? currentBatchId,
             DateTimeOffset startsFrom,
             DateTimeOffset startsTo,
             CancellationToken ct)
         {
             var sessions = AllSessions
                 .Where(session => session.StartsAt >= startsFrom && session.StartsAt < startsTo)
-                .Where(session => session.ClassLevel == currentClassLevel
+                .Where(session => (session.ClassLevel == currentClassLevel
+                                  && (session.BatchId is null || session.BatchId == currentBatchId))
                     || _records.Any(record => record.SessionId == session.Id && record.StudentId == studentId))
                 .OrderByDescending(session => session.StartsAt)
                 .ThenBy(session => session.RoomCode)

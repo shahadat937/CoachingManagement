@@ -9,6 +9,12 @@ public enum AttendanceSource { Device = 1, Manual = 2 }
 public class ClassSession : Entity
 {
     public int ClassLevel { get; private set; }
+    /// <summary>
+    /// The teaching batch this session is for. A null value represents a legacy
+    /// class-wide session created before batch attendance was introduced.
+    /// </summary>
+    public Guid? BatchId { get; private set; }
+    public string? BatchName { get; private set; }
     public Guid SubjectId { get; private set; }
     public string SubjectName { get; private set; } = default!;
     public string RoomCode { get; private set; } = default!;
@@ -19,11 +25,12 @@ public class ClassSession : Entity
     private ClassSession() { }
 
     public ClassSession(int classLevel, Guid subjectId, string subjectName, string roomCode,
-        DateTimeOffset startsAt, DateTimeOffset endsAt, int lateAfterMinutes = 10)
+        DateTimeOffset startsAt, DateTimeOffset endsAt, int lateAfterMinutes = 10,
+        Guid? batchId = null, string? batchName = null)
     {
         if (classLevel is < 1 or > 12) throw new ArgumentOutOfRangeException(nameof(classLevel), "Class must be 1-12");
         if (endsAt <= startsAt) throw new ArgumentException("Session must end after it starts");
-        ClassLevel = classLevel; SubjectId = subjectId; SubjectName = subjectName; RoomCode = roomCode;
+        ClassLevel = classLevel; BatchId = batchId; BatchName = batchName; SubjectId = subjectId; SubjectName = subjectName; RoomCode = roomCode;
         StartsAt = startsAt; EndsAt = endsAt; LateAfterMinutes = lateAfterMinutes;
     }
 
@@ -64,6 +71,12 @@ public class StudentRef
     public Guid StudentId { get; set; }
     public string FullName { get; set; } = default!;
     public int ClassLevel { get; set; }
+    /// <summary>
+    /// A cross-service reference to the learner's Academic batch. There is no
+    /// database foreign key because Academic owns the batch aggregate.
+    /// </summary>
+    public Guid? BatchId { get; set; }
+    public string? BatchName { get; set; }
     public string? DeviceUserId { get; set; }
     public bool IsActive { get; set; } = true;
 }

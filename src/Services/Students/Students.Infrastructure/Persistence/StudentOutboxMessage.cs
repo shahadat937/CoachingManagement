@@ -13,6 +13,8 @@ public class StudentOutboxMessage
     public string? DeviceUserId { get; set; }
     public string GuardianPhone { get; set; } = default!;
     public bool IsActive { get; set; } = true;
+    public Guid? BatchId { get; set; }
+    public string? BatchName { get; set; }
     public DateTimeOffset OccurredAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? PublishedAt { get; set; }
     public int Attempts { get; set; }

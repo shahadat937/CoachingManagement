@@ -9,6 +9,13 @@ public class Student : Entity
     public int ClassLevel { get; set; } // 1..12
     public string GuardianPhone { get; set; } = default!;
     public string? DeviceUserId { get; set; } // id enrolled on the fingerprint / RFID / face device
+    /// <summary>
+    /// Cross-service reference to the Academic batch this learner currently belongs to.
+    /// It intentionally is not a database foreign key because Academic owns batches.
+    /// </summary>
+    public Guid? BatchId { get; set; }
+    /// <summary>Readable batch snapshot supplied from Academic during assignment.</summary>
+    public string? BatchName { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset? DeactivatedAt { get; set; }
 }

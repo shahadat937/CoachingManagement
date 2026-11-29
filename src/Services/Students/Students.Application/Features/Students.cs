@@ -15,7 +15,9 @@ public sealed record StudentResponse(
     bool IsActive,
     DateTimeOffset? DeactivatedAt,
     bool HasPhoto,
-    DateTimeOffset? PhotoUpdatedAt)
+    DateTimeOffset? PhotoUpdatedAt,
+    Guid? BatchId,
+    string? BatchName)
 {
     public static StudentResponse From(Student student, StudentPhotoMetadata? photo = null) => new(
         student.Id,
@@ -28,7 +30,9 @@ public sealed record StudentResponse(
         student.IsActive,
         student.DeactivatedAt,
         photo is not null,
-        photo?.UpdatedAt);
+        photo?.UpdatedAt,
+        student.BatchId,
+        student.BatchName);
 }
 
 public sealed class StudentInputException(string field, string message) : Exception(message)
@@ -149,7 +153,9 @@ public record CreateStudentCommand(
     string? FullName,
     int ClassLevel,
     string? GuardianPhone,
-    string? DeviceUserId) : IRequest<StudentResponse>;
+    string? DeviceUserId,
+    Guid? BatchId = null,
+    string? BatchName = null) : IRequest<StudentResponse>;
 
 public class CreateStudentHandler(IStudentStore store, IStudentEventOutbox outbox) : IRequestHandler<CreateStudentCommand, StudentResponse>
 {
@@ -160,7 +166,9 @@ public class CreateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
             command.FullName,
             command.ClassLevel,
             command.GuardianPhone,
-            command.DeviceUserId);
+            command.DeviceUserId,
+            command.BatchId,
+            command.BatchName);
 
         if (await store.FindByStudentNoAsync(input.StudentNo, ct) is not null)
             throw new StudentConflictException("studentNo", "A student with this student number already exists.");
@@ -175,6 +183,8 @@ public class CreateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
             ClassLevel = input.ClassLevel,
             GuardianPhone = input.GuardianPhone,
             DeviceUserId = input.DeviceUserId,
+            BatchId = input.BatchId,
+            BatchName = input.BatchName,
         };
 
         await store.AddAsync(student, ct);
@@ -184,7 +194,9 @@ public class CreateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
             student.ClassLevel,
             student.DeviceUserId,
             student.GuardianPhone,
-            student.IsActive), ct);
+            student.IsActive,
+            student.BatchId,
+            student.BatchName), ct);
         await store.SaveChangesAsync(ct);
         return StudentResponse.From(student);
     }
@@ -196,7 +208,9 @@ public record UpdateStudentCommand(
     string? FullName,
     int ClassLevel,
     string? GuardianPhone,
-    string? DeviceUserId) : IRequest<StudentResponse?>;
+    string? DeviceUserId,
+    Guid? BatchId = null,
+    string? BatchName = null) : IRequest<StudentResponse?>;
 
 public class UpdateStudentHandler(IStudentStore store, IStudentEventOutbox outbox) : IRequestHandler<UpdateStudentCommand, StudentResponse?>
 {
@@ -207,7 +221,9 @@ public class UpdateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
             command.FullName,
             command.ClassLevel,
             command.GuardianPhone,
-            command.DeviceUserId);
+            command.DeviceUserId,
+            command.BatchId,
+            command.BatchName);
 
         var student = await store.GetByIdForUpdateAsync(command.Id, ct);
         if (student is null)
@@ -231,6 +247,8 @@ public class UpdateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
         student.ClassLevel = input.ClassLevel;
         student.GuardianPhone = input.GuardianPhone;
         student.DeviceUserId = input.DeviceUserId;
+        student.BatchId = input.BatchId;
+        student.BatchName = input.BatchName;
 
         await outbox.EnqueueAsync(new StudentEnrolled(
             student.Id,
@@ -238,7 +256,9 @@ public class UpdateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
             student.ClassLevel,
             student.DeviceUserId,
             student.GuardianPhone,
-            student.IsActive), ct);
+            student.IsActive,
+            student.BatchId,
+            student.BatchName), ct);
         await store.SaveChangesAsync(ct);
 
         return StudentResponse.From(student, await store.GetPhotoMetadataAsync(student.Id, ct));
@@ -270,7 +290,9 @@ public class DeactivateStudentHandler(IStudentStore store, IStudentEventOutbox o
             student.ClassLevel,
             student.DeviceUserId,
             student.GuardianPhone,
-            student.IsActive), ct);
+            student.IsActive,
+            student.BatchId,
+            student.BatchName), ct);
         await store.SaveChangesAsync(ct);
 
         return new DeactivateStudentResult(true);
@@ -302,7 +324,9 @@ public class ActivateStudentHandler(IStudentStore store, IStudentEventOutbox out
             student.ClassLevel,
             student.DeviceUserId,
             student.GuardianPhone,
-            student.IsActive), ct);
+            student.IsActive,
+            student.BatchId,
+            student.BatchName), ct);
         await store.SaveChangesAsync(ct);
 
         return new ActivateStudentResult(true);
@@ -314,7 +338,9 @@ internal sealed record ValidatedStudentInput(
     string FullName,
     int ClassLevel,
     string GuardianPhone,
-    string? DeviceUserId);
+    string? DeviceUserId,
+    Guid? BatchId,
+    string? BatchName);
 
 internal static class StudentInputValidation
 {
@@ -323,12 +349,15 @@ internal static class StudentInputValidation
         string? fullName,
         int classLevel,
         string? guardianPhone,
-        string? deviceUserId)
+        string? deviceUserId,
+        Guid? batchId = null,
+        string? batchName = null)
     {
         var normalizedStudentNo = NormalizeStudentNo(studentNo);
         var normalizedFullName = NormalizeRequired(fullName, "fullName", "Full name", 256);
         var normalizedGuardianPhone = NormalizeGuardianPhone(guardianPhone);
         var normalizedDeviceUserId = NormalizeOptional(deviceUserId, "deviceUserId", "Device user ID", 128);
+        var batch = NormalizeBatch(batchId, batchName);
 
         if (classLevel is < 1 or > 12)
             throw new StudentInputException("classLevel", "Class level must be between 1 and 12.");
@@ -338,7 +367,9 @@ internal static class StudentInputValidation
             normalizedFullName,
             classLevel,
             normalizedGuardianPhone,
-            normalizedDeviceUserId);
+            normalizedDeviceUserId,
+            batch.BatchId,
+            batch.BatchName);
     }
 
     private static string NormalizeStudentNo(string? value) =>
@@ -379,4 +410,24 @@ internal static class StudentInputValidation
 
         return normalized;
     }
+
+    private static ValidatedBatchAssignment NormalizeBatch(Guid? batchId, string? batchName)
+    {
+        if (batchId is null)
+        {
+            if (!string.IsNullOrWhiteSpace(batchName))
+                throw new StudentInputException("batchId", "Batch ID is required when a batch name is supplied.");
+
+            return new ValidatedBatchAssignment(null, null);
+        }
+
+        if (batchId == Guid.Empty)
+            throw new StudentInputException("batchId", "Batch is invalid.");
+
+        return new ValidatedBatchAssignment(
+            batchId,
+            NormalizeRequired(batchName, "batchName", "Batch name", 100));
+    }
+
+    private sealed record ValidatedBatchAssignment(Guid? BatchId, string? BatchName);
 }

@@ -11,7 +11,12 @@ public class AttendanceDbContext(DbContextOptions<AttendanceDbContext> options) 
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        b.Entity<ClassSession>(e => { e.HasIndex(x => new { x.ClassLevel, x.RoomCode, x.StartsAt }); });
+        b.Entity<ClassSession>(e =>
+        {
+            e.HasIndex(x => new { x.ClassLevel, x.RoomCode, x.StartsAt });
+            e.HasIndex(x => new { x.ClassLevel, x.BatchId, x.RoomCode, x.StartsAt });
+            e.Property(x => x.BatchName).HasMaxLength(100);
+        });
         b.Entity<AttendanceRecord>(e =>
         {
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
@@ -22,6 +27,8 @@ public class AttendanceDbContext(DbContextOptions<AttendanceDbContext> options) 
         {
             e.HasKey(x => x.StudentId);
             e.HasIndex(x => x.DeviceUserId);
+            e.HasIndex(x => new { x.ClassLevel, x.BatchId });
+            e.Property(x => x.BatchName).HasMaxLength(100);
             e.Property(x => x.IsActive).HasDefaultValue(true);
         });
     }

@@ -19,5 +19,29 @@ public static class AttendanceStudentRefSchemaInitializer
             ALTER TABLE "Students"
             ADD COLUMN IF NOT EXISTS "IsActive" boolean NOT NULL DEFAULT TRUE;
             """);
+        db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "Students"
+            ADD COLUMN IF NOT EXISTS "BatchId" uuid NULL;
+            """);
+        db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "Students"
+            ADD COLUMN IF NOT EXISTS "BatchName" character varying(100) NULL;
+            """);
+        db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "Sessions"
+            ADD COLUMN IF NOT EXISTS "BatchId" uuid NULL;
+            """);
+        db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "Sessions"
+            ADD COLUMN IF NOT EXISTS "BatchName" character varying(100) NULL;
+            """);
+        db.Database.ExecuteSqlRaw("""
+            CREATE INDEX IF NOT EXISTS "IX_Students_ClassLevel_BatchId"
+            ON "Students" ("ClassLevel", "BatchId");
+            """);
+        db.Database.ExecuteSqlRaw("""
+            CREATE INDEX IF NOT EXISTS "IX_Sessions_ClassLevel_BatchId_RoomCode_StartsAt"
+            ON "Sessions" ("ClassLevel", "BatchId", "RoomCode", "StartsAt");
+            """);
     }
 }

@@ -10,6 +10,8 @@ export interface AttendanceRow {
 
 export interface CreateSessionRequest {
   classLevel: number; // 1..12
+  batchId: string;
+  batchName: string;
   subjectId: string;
   subjectName: string;
   roomCode: string;
@@ -20,6 +22,8 @@ export interface CreateSessionRequest {
 export interface AttendanceSession {
   id: string;
   classLevel: number;
+  batchId: string | null;
+  batchName: string | null;
   subjectId: string;
   subjectName: string;
   roomCode: string;
@@ -49,6 +53,8 @@ export interface AttendanceStudent {
   studentId: string;
   fullName: string;
   classLevel: number;
+  batchId: string | null;
+  batchName: string | null;
   isActive: boolean;
 }
 

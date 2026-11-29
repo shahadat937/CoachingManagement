@@ -23,5 +23,17 @@ public static class StudentLifecycleSchemaInitializer
             ALTER TABLE "Students"
             ADD COLUMN IF NOT EXISTS "DeactivatedAt" timestamp with time zone NULL;
             """);
+        db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "Students"
+            ADD COLUMN IF NOT EXISTS "BatchId" uuid NULL;
+            """);
+        db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "Students"
+            ADD COLUMN IF NOT EXISTS "BatchName" character varying(100) NULL;
+            """);
+        db.Database.ExecuteSqlRaw("""
+            CREATE INDEX IF NOT EXISTS "IX_Students_BatchId"
+            ON "Students" ("BatchId");
+            """);
     }
 }

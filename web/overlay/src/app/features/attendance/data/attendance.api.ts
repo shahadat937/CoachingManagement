@@ -20,12 +20,17 @@ export class AttendanceApi {
     return this.http.post<{ id: string }>(`${this.base}/sessions`, req);
   }
 
-  sessions(classLevel: number, startsFrom: string, startsTo: string) {
+  sessions(classLevel: number, startsFrom: string, startsTo: string, batchId?: string) {
+    let params = new HttpParams()
+      .set('classLevel', String(classLevel))
+      .set('startsFrom', startsFrom)
+      .set('startsTo', startsTo);
+    if (batchId) {
+      params = params.set('batchId', batchId);
+    }
+
     return this.http.get<AttendanceSession[]>(`${this.base}/sessions`, {
-      params: new HttpParams()
-        .set('classLevel', String(classLevel))
-        .set('startsFrom', startsFrom)
-        .set('startsTo', startsTo),
+      params,
     });
   }
 

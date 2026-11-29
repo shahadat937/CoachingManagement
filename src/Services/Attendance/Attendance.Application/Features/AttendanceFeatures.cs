@@ -22,7 +22,9 @@ public sealed record AttendanceSessionResponse(
     string RoomCode,
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
-    int LateAfterMinutes)
+    int LateAfterMinutes,
+    Guid? BatchId,
+    string? BatchName)
 {
     public static AttendanceSessionResponse From(ClassSession session) => new(
         session.Id,
@@ -32,7 +34,9 @@ public sealed record AttendanceSessionResponse(
         session.RoomCode,
         session.StartsAt,
         session.EndsAt,
-        session.LateAfterMinutes);
+        session.LateAfterMinutes,
+        session.BatchId,
+        session.BatchName);
 }
 
 public sealed record AttendanceRegisterRow(
@@ -50,7 +54,9 @@ public sealed record AttendanceStudentResponse(
     Guid StudentId,
     string FullName,
     int ClassLevel,
-    bool IsActive);
+    bool IsActive,
+    Guid? BatchId,
+    string? BatchName);
 
 public sealed record MonthlyAttendanceEntry(
     Guid SessionId,
@@ -80,7 +86,7 @@ public sealed record StudentMonthlyAttendanceResponse(
 
 // ---- Create session ----
 public record CreateSessionCommand(int ClassLevel, Guid SubjectId, string SubjectName, string RoomCode,
-    DateTimeOffset StartsAt, DateTimeOffset EndsAt) : IRequest<Guid>;
+    DateTimeOffset StartsAt, DateTimeOffset EndsAt, Guid? BatchId = null, string? BatchName = null) : IRequest<Guid>;
 
 public class CreateSessionValidator : AbstractValidator<CreateSessionCommand>
 {
@@ -103,7 +109,9 @@ public class CreateSessionHandler(IAttendanceStore store) : IRequestHandler<Crea
             input.SubjectName,
             input.RoomCode,
             input.StartsAt,
-            input.EndsAt);
+            input.EndsAt,
+            batchId: input.BatchId,
+            batchName: input.BatchName);
         await store.AddSessionAsync(s, ct);
         await store.SaveChangesAsync(ct);
         return s.Id;
@@ -114,15 +122,20 @@ public class CreateSessionHandler(IAttendanceStore store) : IRequestHandler<Crea
 public record ListAttendanceSessionsQuery(
     int? ClassLevel = null,
     DateTimeOffset? StartsFrom = null,
-    DateTimeOffset? StartsTo = null) : IRequest<IReadOnlyList<AttendanceSessionResponse>>;
+    DateTimeOffset? StartsTo = null,
+    Guid? BatchId = null) : IRequest<IReadOnlyList<AttendanceSessionResponse>>;
 
 public class ListAttendanceSessionsHandler(IAttendanceStore store)
     : IRequestHandler<ListAttendanceSessionsQuery, IReadOnlyList<AttendanceSessionResponse>>
 {
     public async Task<IReadOnlyList<AttendanceSessionResponse>> Handle(ListAttendanceSessionsQuery query, CancellationToken ct)
     {
-        AttendanceInput.ValidateSessionFilter(query.ClassLevel, query.StartsFrom, query.StartsTo);
-        return (await store.ListSessionsAsync(query.ClassLevel, query.StartsFrom, query.StartsTo, ct))
+        var filter = AttendanceInput.ValidateSessionFilter(
+            query.ClassLevel,
+            query.StartsFrom,
+            query.StartsTo,
+            query.BatchId);
+        return (await store.ListSessionsAsync(query.ClassLevel, query.BatchId, filter.StartsFrom, filter.StartsTo, ct))
             .Select(AttendanceSessionResponse.From)
             .ToArray();
     }
@@ -211,7 +224,7 @@ public sealed class GetSessionRegisterHandler(IAttendanceStore store)
             ?? throw new AttendanceNotFoundException("Session was not found.");
         var records = (await store.ListRecordsAsync(session.Id, ct))
             .ToDictionary(record => record.StudentId);
-        var students = await store.ListStudentsByClassLevelAsync(session.ClassLevel, ct);
+        var students = await store.ListStudentsByClassLevelAsync(session.ClassLevel, session.BatchId, ct);
 
         var rows = students
             .Where(student => student.IsActive || records.ContainsKey(student.StudentId))
@@ -253,6 +266,7 @@ public sealed class GetSessionRegisterHandler(IAttendanceStore store)
 public sealed record SearchAttendanceStudentsQuery(
     string? Search = null,
     int? ClassLevel = null,
+    Guid? BatchId = null,
     int? Limit = null) : IRequest<IReadOnlyList<AttendanceStudentResponse>>;
 
 public sealed class SearchAttendanceStudentsHandler(IAttendanceStore store)
@@ -262,13 +276,15 @@ public sealed class SearchAttendanceStudentsHandler(IAttendanceStore store)
         SearchAttendanceStudentsQuery query,
         CancellationToken ct)
     {
-        var input = AttendanceInput.ValidateStudentSearch(query.Search, query.ClassLevel, query.Limit);
-        return (await store.SearchStudentsAsync(input.Search, input.ClassLevel, input.Limit, ct))
+        var input = AttendanceInput.ValidateStudentSearch(query.Search, query.ClassLevel, query.BatchId, query.Limit);
+        return (await store.SearchStudentsAsync(input.Search, input.ClassLevel, input.BatchId, input.Limit, ct))
             .Select(student => new AttendanceStudentResponse(
                 student.StudentId,
                 student.FullName,
                 student.ClassLevel,
-                student.IsActive))
+                student.IsActive,
+                student.BatchId,
+                student.BatchName))
             .ToArray();
     }
 }
@@ -292,6 +308,7 @@ public sealed class GetStudentMonthlyAttendanceHandler(IAttendanceStore store)
         var attendance = await store.ListStudentAttendanceSessionsAsync(
             student.StudentId,
             student.ClassLevel,
+            student.BatchId,
             month.StartsAt,
             month.EndsAt,
             ct);
@@ -345,7 +362,12 @@ public class RecordDevicePunchHandler(IAttendanceStore store, IEventBus bus) : I
         if (student is null || !student.IsActive) return false;               // unknown or inactive card/finger
 
         // The punch's room + time + the student's class decide WHICH SUBJECT session this belongs to.
-        var session = await store.FindOpenSessionAsync(student.ClassLevel, c.RoomCode, c.PunchedAt, ct);
+        var session = await store.FindOpenSessionAsync(
+            student.ClassLevel,
+            student.BatchId,
+            c.RoomCode,
+            c.PunchedAt,
+            ct);
         if (session is null || !session.AcceptsPunchAt(c.PunchedAt)) return false;
 
         if (await store.GetRecordAsync(session.Id, student.StudentId, ct) is not null) return false; // first punch wins
@@ -364,7 +386,9 @@ public record UpsertStudentRefCommand(
     string FullName,
     int ClassLevel,
     string? DeviceUserId,
-    bool IsActive = true) : IRequest;
+    bool IsActive = true,
+    Guid? BatchId = null,
+    string? BatchName = null) : IRequest;
 
 public class UpsertStudentRefHandler(IAttendanceStore store) : IRequestHandler<UpsertStudentRefCommand>
 {
@@ -377,6 +401,8 @@ public class UpsertStudentRefHandler(IAttendanceStore store) : IRequestHandler<U
             ClassLevel = c.ClassLevel,
             DeviceUserId = c.DeviceUserId,
             IsActive = c.IsActive,
+            BatchId = c.BatchId,
+            BatchName = c.BatchName,
         }, ct);
         await store.SaveChangesAsync(ct);
     }
@@ -406,12 +432,19 @@ internal sealed record ValidatedSessionInput(
     string SubjectName,
     string RoomCode,
     DateTimeOffset StartsAt,
-    DateTimeOffset EndsAt);
+    DateTimeOffset EndsAt,
+    Guid? BatchId,
+    string? BatchName);
 
 internal sealed record ValidatedStudentSearch(
     string? Search,
     int? ClassLevel,
+    Guid? BatchId,
     int Limit);
+
+internal sealed record ValidatedSessionFilter(
+    DateTimeOffset? StartsFrom,
+    DateTimeOffset? StartsTo);
 
 internal sealed record ValidatedReportMonth(
     string Value,
@@ -428,44 +461,64 @@ internal static class AttendanceInput
         if (command.EndsAt <= command.StartsAt)
             throw new AttendanceInputException("endsAt", "Session end time must be after the start time.");
 
+        var batch = ValidateBatch(command.BatchId, command.BatchName);
         return new ValidatedSessionInput(
             command.ClassLevel,
             command.SubjectId,
             NormalizeRequired(command.SubjectName, "subjectName", "Subject name", 200),
             NormalizeRequired(command.RoomCode, "roomCode", "Room", 60),
             command.StartsAt,
-            command.EndsAt);
+            command.EndsAt,
+            batch.BatchId,
+            batch.BatchName);
     }
 
-    public static void ValidateSessionFilter(
+    public static ValidatedSessionFilter ValidateSessionFilter(
         int? classLevel,
         DateTimeOffset? startsFrom,
-        DateTimeOffset? startsTo)
+        DateTimeOffset? startsTo,
+        Guid? batchId)
     {
         if (classLevel is not null)
             ValidateClassLevel(classLevel.Value);
+        if (batchId == Guid.Empty)
+            throw new AttendanceInputException("batchId", "Batch is invalid.");
 
         if (startsFrom is null && startsTo is null)
-            return;
+            return new ValidatedSessionFilter(null, null);
         if (startsFrom is null || startsTo is null)
             throw new AttendanceInputException("dateRange", "Both session start range values are required.");
-        if (startsTo <= startsFrom)
+
+        // PostgreSQL's timestamp-with-time-zone mapping requires UTC DateTimeOffset
+        // values. Browser clients send UTC ISO strings, but normalizing here also
+        // supports valid API callers using a Bangladesh (+06:00) offset.
+        var normalizedStartsFrom = startsFrom.Value.ToUniversalTime();
+        var normalizedStartsTo = startsTo.Value.ToUniversalTime();
+        if (normalizedStartsTo <= normalizedStartsFrom)
             throw new AttendanceInputException("startsTo", "Session end range must be after the start range.");
-        if (startsTo.Value - startsFrom.Value > TimeSpan.FromDays(31))
+        if (normalizedStartsTo - normalizedStartsFrom > TimeSpan.FromDays(31))
             throw new AttendanceInputException("dateRange", "A session list range may not exceed 31 days.");
+
+        return new ValidatedSessionFilter(normalizedStartsFrom, normalizedStartsTo);
     }
 
-    public static ValidatedStudentSearch ValidateStudentSearch(string? search, int? classLevel, int? limit)
+    public static ValidatedStudentSearch ValidateStudentSearch(
+        string? search,
+        int? classLevel,
+        Guid? batchId,
+        int? limit)
     {
         if (classLevel is not null)
             ValidateClassLevel(classLevel.Value);
+        if (batchId == Guid.Empty)
+            throw new AttendanceInputException("batchId", "Batch is invalid.");
 
         var normalizedSearch = NormalizeOptional(search, "search", "Search text", 100);
         var selectedLimit = limit ?? 25;
         if (selectedLimit is < 1 or > 50)
             throw new AttendanceInputException("limit", "Student result limit must be between 1 and 50.");
 
-        return new ValidatedStudentSearch(normalizedSearch, classLevel, selectedLimit);
+        return new ValidatedStudentSearch(normalizedSearch, classLevel, batchId, selectedLimit);
     }
 
     public static ValidatedReportMonth ValidateReportMonth(string? month)
@@ -505,12 +558,35 @@ internal static class AttendanceInput
         CancellationToken ct)
     {
         var student = await store.GetStudentRefAsync(studentId, ct);
-        if (student is null || !student.IsActive || student.ClassLevel != session.ClassLevel)
+        if (student is null
+            || !student.IsActive
+            || student.ClassLevel != session.ClassLevel
+            || (session.BatchId is not null && student.BatchId != session.BatchId))
         {
             throw new AttendanceInputException(
                 "studentId",
-                "Student must be active and belong to the session's class.");
+                "Student must be active and belong to the session's class and batch.");
         }
+    }
+
+    private static ValidatedBatchInput ValidateBatch(Guid? batchId, string? batchName)
+    {
+        if (batchId == Guid.Empty)
+            throw new AttendanceInputException("batchId", "Batch is invalid.");
+
+        var normalizedName = NormalizeOptional(batchName, "batchName", "Batch name", 100);
+        if (batchId is null)
+        {
+            if (normalizedName is not null)
+                throw new AttendanceInputException("batchId", "Select a batch for the supplied batch name.");
+
+            return new ValidatedBatchInput(null, null);
+        }
+
+        if (normalizedName is null)
+            throw new AttendanceInputException("batchName", "Batch name is required when a batch is selected.");
+
+        return new ValidatedBatchInput(batchId, normalizedName);
     }
 
     private static void ValidateClassLevel(int classLevel)
@@ -545,3 +621,5 @@ internal static class AttendanceInput
         return normalized;
     }
 }
+
+internal sealed record ValidatedBatchInput(Guid? BatchId, string? BatchName);

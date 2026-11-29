@@ -36,6 +36,58 @@ public class StudentCreationTests
         Assert.True(staged.IsActive);
     }
 
+    [Fact]
+    public async Task Create_persists_and_stages_the_selected_batch_assignment()
+    {
+        var batchId = Guid.NewGuid();
+        var store = new InMemoryStudentStore();
+        var outbox = new RecordingStudentOutbox();
+        var handler = new CreateStudentHandler(store, outbox);
+
+        var created = await handler.Handle(new CreateStudentCommand(
+            "ST-2026-008",
+            "Amina Rahman",
+            8,
+            "+8801712345678",
+            null,
+            batchId,
+            "  Morning Batch  "), CancellationToken.None);
+
+        Assert.Equal(batchId, created.BatchId);
+        Assert.Equal("Morning Batch", created.BatchName);
+        var persisted = Assert.Single(store.Students);
+        Assert.Equal(batchId, persisted.BatchId);
+        Assert.Equal("Morning Batch", persisted.BatchName);
+
+        var staged = Assert.Single(outbox.Events);
+        Assert.Equal(batchId, staged.BatchId);
+        Assert.Equal("Morning Batch", staged.BatchName);
+    }
+
+    [Theory]
+    [InlineData(true, false, "batchName")]
+    [InlineData(false, true, "batchId")]
+    public async Task Create_rejects_an_incomplete_batch_assignment(
+        bool includeBatchId,
+        bool includeBatchName,
+        string field)
+    {
+        var handler = new CreateStudentHandler(new InMemoryStudentStore(), new RecordingStudentOutbox());
+
+        var exception = await Assert.ThrowsAsync<StudentInputException>(() => handler.Handle(
+            new CreateStudentCommand(
+                "ST-2026-009",
+                "Amina Rahman",
+                8,
+                "+8801712345678",
+                null,
+                includeBatchId ? Guid.NewGuid() : null,
+                includeBatchName ? "Morning Batch" : null),
+            CancellationToken.None));
+
+        Assert.Equal(field, exception.Field);
+    }
+
     [Theory]
     [InlineData("", "Amina Rahman", 8, "+8801712345678", "studentNo")]
     [InlineData("ST-001", "", 8, "+8801712345678", "fullName")]
@@ -146,8 +198,48 @@ public class StudentCreationTests
     }
 
     [Fact]
+    public async Task Update_changes_and_stages_the_batch_assignment()
+    {
+        var previousBatchId = Guid.NewGuid();
+        var nextBatchId = Guid.NewGuid();
+        var student = new Student
+        {
+            StudentNo = "ST-2026-001",
+            FullName = "Amina Rahman",
+            ClassLevel = 8,
+            GuardianPhone = "+8801712345678",
+            BatchId = previousBatchId,
+            BatchName = "Morning Batch",
+        };
+        var store = new InMemoryStudentStore { Students = [student] };
+        var outbox = new RecordingStudentOutbox();
+        var handler = new UpdateStudentHandler(store, outbox);
+
+        var updated = await handler.Handle(new UpdateStudentCommand(
+            student.Id,
+            student.StudentNo,
+            student.FullName,
+            student.ClassLevel,
+            student.GuardianPhone,
+            student.DeviceUserId,
+            nextBatchId,
+            "Evening Batch"), CancellationToken.None);
+
+        Assert.NotNull(updated);
+        Assert.Equal(nextBatchId, updated.BatchId);
+        Assert.Equal("Evening Batch", updated.BatchName);
+        Assert.Equal(nextBatchId, student.BatchId);
+        Assert.Equal("Evening Batch", student.BatchName);
+
+        var staged = Assert.Single(outbox.Events);
+        Assert.Equal(nextBatchId, staged.BatchId);
+        Assert.Equal("Evening Batch", staged.BatchName);
+    }
+
+    [Fact]
     public async Task Deactivate_marks_the_record_inactive_preserves_data_and_stages_an_inactive_sync_event()
     {
+        var batchId = Guid.NewGuid();
         var student = new Student
         {
             StudentNo = "ST-2026-001",
@@ -155,6 +247,8 @@ public class StudentCreationTests
             ClassLevel = 8,
             GuardianPhone = "+8801712345678",
             DeviceUserId = "DEVICE-01",
+            BatchId = batchId,
+            BatchName = "Morning Batch",
         };
         var store = new InMemoryStudentStore { Students = [student] };
         store.Photos.Add(new StudentPhoto
@@ -184,6 +278,8 @@ public class StudentCreationTests
         Assert.Equal(student.Id, staged.StudentId);
         Assert.Equal("DEVICE-01", staged.DeviceUserId);
         Assert.False(staged.IsActive);
+        Assert.Equal(batchId, staged.BatchId);
+        Assert.Equal("Morning Batch", staged.BatchName);
     }
 
     [Fact]
@@ -230,6 +326,7 @@ public class StudentCreationTests
     public async Task Activate_restores_an_inactive_record_and_stages_an_active_sync_event()
     {
         var deactivatedAt = DateTimeOffset.UtcNow.AddDays(-1);
+        var batchId = Guid.NewGuid();
         var student = new Student
         {
             StudentNo = "ST-2026-001",
@@ -237,6 +334,8 @@ public class StudentCreationTests
             ClassLevel = 8,
             GuardianPhone = "+8801712345678",
             DeviceUserId = "DEVICE-01",
+            BatchId = batchId,
+            BatchName = "Morning Batch",
             IsActive = false,
             DeactivatedAt = deactivatedAt,
         };
@@ -273,6 +372,8 @@ public class StudentCreationTests
         Assert.Equal(student.Id, staged.StudentId);
         Assert.Equal("DEVICE-01", staged.DeviceUserId);
         Assert.True(staged.IsActive);
+        Assert.Equal(batchId, staged.BatchId);
+        Assert.Equal("Morning Batch", staged.BatchName);
     }
 
     [Fact]

@@ -12,14 +12,18 @@ public sealed record CreateStudentRequest(
     string? FullName,
     int ClassLevel,
     string? GuardianPhone,
-    string? DeviceUserId);
+    string? DeviceUserId,
+    Guid? BatchId = null,
+    string? BatchName = null);
 
 public sealed record UpdateStudentRequest(
     string? StudentNo,
     string? FullName,
     int ClassLevel,
     string? GuardianPhone,
-    string? DeviceUserId);
+    string? DeviceUserId,
+    Guid? BatchId = null,
+    string? BatchName = null);
 
 [ApiController]
 [Route("api/students")]
@@ -61,7 +65,9 @@ public class StudentsController(ISender sender) : ControllerBase
                 request.FullName,
                 request.ClassLevel,
                 request.GuardianPhone,
-                request.DeviceUserId), ct);
+                request.DeviceUserId,
+                request.BatchId,
+                request.BatchName), ct);
             return CreatedAtAction(nameof(Get), new { id = student.Id }, student);
         }
         catch (StudentInputException exception)
@@ -92,7 +98,9 @@ public class StudentsController(ISender sender) : ControllerBase
                 request.FullName,
                 request.ClassLevel,
                 request.GuardianPhone,
-                request.DeviceUserId), ct);
+                request.DeviceUserId,
+                request.BatchId,
+                request.BatchName), ct);
             return student is null ? NotFound() : Ok(student);
         }
         catch (StudentInputException exception)
