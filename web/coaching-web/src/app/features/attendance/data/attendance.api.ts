@@ -1,6 +1,15 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { AttendanceRow, AttendanceStatus, CreateSessionRequest } from './attendance.models';
+import {
+  AttendanceRegister,
+  AttendanceRow,
+  AttendanceSession,
+  AttendanceStudent,
+  AttendanceStatus,
+  CreateSessionRequest,
+  MonthlyAttendanceHistory,
+  SaveAttendanceRegisterRequest,
+} from './attendance.models';
 
 @Injectable({ providedIn: 'root' })
 export class AttendanceApi {
@@ -10,10 +19,47 @@ export class AttendanceApi {
   createSession(req: CreateSessionRequest) {
     return this.http.post<{ id: string }>(`${this.base}/sessions`, req);
   }
+
+  sessions(classLevel: number, startsFrom: string, startsTo: string) {
+    return this.http.get<AttendanceSession[]>(`${this.base}/sessions`, {
+      params: new HttpParams()
+        .set('classLevel', String(classLevel))
+        .set('startsFrom', startsFrom)
+        .set('startsTo', startsTo),
+    });
+  }
+
+  register(sessionId: string) {
+    return this.http.get<AttendanceRegister>(`${this.base}/sessions/${encodeURIComponent(sessionId)}/register`);
+  }
+
+  saveRegister(sessionId: string, request: SaveAttendanceRegisterRequest) {
+    return this.http.put<void>(`${this.base}/sessions/${encodeURIComponent(sessionId)}/register`, request);
+  }
+
   records(sessionId: string) {
     return this.http.get<AttendanceRow[]>(`${this.base}/sessions/${sessionId}/records`);
   }
   mark(sessionId: string, studentId: string, status: AttendanceStatus) {
     return this.http.put<void>(`${this.base}/sessions/${sessionId}/students/${studentId}`, { status });
+  }
+
+  students(search = '', classLevel?: number, limit = 20) {
+    let params = new HttpParams().set('limit', String(limit));
+    if (search.trim()) {
+      params = params.set('search', search.trim());
+    }
+    if (classLevel) {
+      params = params.set('classLevel', String(classLevel));
+    }
+
+    return this.http.get<AttendanceStudent[]>(`${this.base}/students`, { params });
+  }
+
+  monthlyHistory(studentId: string, month: string) {
+    return this.http.get<MonthlyAttendanceHistory>(
+      `${this.base}/students/${encodeURIComponent(studentId)}/monthly-history`,
+      { params: new HttpParams().set('month', month) },
+    );
   }
 }

@@ -134,6 +134,289 @@ public class AttendanceFlowTests
         Assert.False(student.IsActive);
     }
 
+    [Fact]
+    public async Task Session_directory_filters_by_class_and_selected_time_range()
+    {
+        var matching = CreateSession();
+        var differentClass = new ClassSession(
+            classLevel: 9,
+            subjectId: Guid.NewGuid(),
+            subjectName: "Science",
+            roomCode: "B-201",
+            startsAt: SessionStart,
+            endsAt: SessionStart.AddHours(1));
+        var outsideRange = new ClassSession(
+            classLevel: 8,
+            subjectId: Guid.NewGuid(),
+            subjectName: "English",
+            roomCode: "A-102",
+            startsAt: SessionStart.AddDays(2),
+            endsAt: SessionStart.AddDays(2).AddHours(1));
+        var store = new InMemoryAttendanceStore();
+        store.Sessions.AddRange([matching, differentClass, outsideRange]);
+
+        var sessions = await new ListAttendanceSessionsHandler(store).Handle(
+            new ListAttendanceSessionsQuery(
+                ClassLevel: 8,
+                StartsFrom: SessionStart.AddHours(-1),
+                StartsTo: SessionStart.AddDays(1)),
+            CancellationToken.None);
+
+        var listed = Assert.Single(sessions);
+        Assert.Equal(matching.Id, listed.Id);
+        Assert.Equal("Mathematics", listed.SubjectName);
+    }
+
+    [Fact]
+    public async Task Register_merges_the_active_class_roster_with_existing_marks()
+    {
+        var session = CreateSession();
+        var activeStudent = new StudentRef
+        {
+            StudentId = Guid.NewGuid(),
+            FullName = "Amina Rahman",
+            ClassLevel = session.ClassLevel,
+        };
+        var inactiveButMarked = new StudentRef
+        {
+            StudentId = Guid.NewGuid(),
+            FullName = "Former Learner",
+            ClassLevel = session.ClassLevel,
+            IsActive = false,
+        };
+        var movedAfterSession = new StudentRef
+        {
+            StudentId = Guid.NewGuid(),
+            FullName = "Moved Learner",
+            ClassLevel = 9,
+        };
+        var store = new InMemoryAttendanceStore { Session = session };
+        store.StudentRefs.AddRange([activeStudent, inactiveButMarked, movedAfterSession]);
+        await store.AddRecordAsync(new AttendanceRecord(
+            session.Id,
+            inactiveButMarked.StudentId,
+            AttendanceStatus.Excused,
+            AttendanceSource.Manual,
+            SessionStart), CancellationToken.None);
+        await store.AddRecordAsync(new AttendanceRecord(
+            session.Id,
+            movedAfterSession.StudentId,
+            AttendanceStatus.Present,
+            AttendanceSource.Device,
+            SessionStart), CancellationToken.None);
+
+        var register = await new GetSessionRegisterHandler(store).Handle(
+            new GetSessionRegisterQuery(session.Id),
+            CancellationToken.None);
+
+        Assert.Equal(session.Id, register.Session.Id);
+        Assert.Equal(3, register.Rows.Count);
+        var activeRow = Assert.Single(register.Rows, row => row.StudentId == activeStudent.StudentId);
+        Assert.Null(activeRow.Status);
+        var historicRow = Assert.Single(register.Rows, row => row.StudentId == inactiveButMarked.StudentId);
+        Assert.Equal("Excused", historicRow.Status);
+        Assert.Equal("Manual", historicRow.Source);
+        var movedRow = Assert.Single(register.Rows, row => row.StudentId == movedAfterSession.StudentId);
+        Assert.Equal("Present", movedRow.Status);
+        Assert.Equal("Device", movedRow.Source);
+    }
+
+    [Fact]
+    public async Task Manual_mark_rejects_a_student_from_another_class_or_an_inactive_student()
+    {
+        var session = CreateSession();
+        var otherClassStudent = new StudentRef
+        {
+            StudentId = Guid.NewGuid(),
+            FullName = "Class Nine Learner",
+            ClassLevel = 9,
+        };
+        var inactiveStudent = new StudentRef
+        {
+            StudentId = Guid.NewGuid(),
+            FullName = "Inactive Learner",
+            ClassLevel = session.ClassLevel,
+            IsActive = false,
+        };
+        var store = new InMemoryAttendanceStore { Session = session };
+        store.StudentRefs.AddRange([otherClassStudent, inactiveStudent]);
+        var handler = new MarkAttendanceHandler(store);
+
+        var otherClass = await Assert.ThrowsAsync<AttendanceInputException>(() => handler.Handle(
+            new MarkAttendanceCommand(session.Id, otherClassStudent.StudentId, AttendanceStatus.Present),
+            CancellationToken.None));
+        var inactive = await Assert.ThrowsAsync<AttendanceInputException>(() => handler.Handle(
+            new MarkAttendanceCommand(session.Id, inactiveStudent.StudentId, AttendanceStatus.Present),
+            CancellationToken.None));
+
+        Assert.Equal("studentId", otherClass.Field);
+        Assert.Equal("studentId", inactive.Field);
+        Assert.Empty(store.Records);
+    }
+
+    [Fact]
+    public async Task Register_save_validates_every_mark_before_writing_and_saves_valid_marks_together()
+    {
+        var session = CreateSession();
+        var first = new StudentRef { StudentId = Guid.NewGuid(), FullName = "Amina Rahman", ClassLevel = session.ClassLevel };
+        var second = new StudentRef { StudentId = Guid.NewGuid(), FullName = "Nabila Sultana", ClassLevel = session.ClassLevel };
+        var invalid = new StudentRef { StudentId = Guid.NewGuid(), FullName = "Other Class", ClassLevel = 9 };
+        var store = new InMemoryAttendanceStore { Session = session };
+        store.StudentRefs.AddRange([first, second, invalid]);
+        var handler = new SaveAttendanceRegisterHandler(store);
+
+        await handler.Handle(new SaveAttendanceRegisterCommand(session.Id,
+        [
+            new AttendanceMark(first.StudentId, AttendanceStatus.Present),
+            new AttendanceMark(second.StudentId, AttendanceStatus.Late),
+        ]), CancellationToken.None);
+
+        Assert.Equal(2, store.Records.Count);
+        Assert.Equal(1, store.SaveChangesCount);
+
+        var invalidStudent = await Assert.ThrowsAsync<AttendanceInputException>(() => handler.Handle(
+            new SaveAttendanceRegisterCommand(session.Id,
+            [
+                new AttendanceMark(first.StudentId, AttendanceStatus.Absent),
+                new AttendanceMark(invalid.StudentId, AttendanceStatus.Present),
+            ]), CancellationToken.None));
+
+        Assert.Equal("studentId", invalidStudent.Field);
+        Assert.Equal(2, store.Records.Count);
+        Assert.Equal(1, store.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task Student_search_finds_matching_learners_and_respects_the_selected_class()
+    {
+        var matching = new StudentRef
+        {
+            StudentId = Guid.NewGuid(),
+            FullName = "Amina Rahman",
+            ClassLevel = 8,
+        };
+        var differentClass = new StudentRef
+        {
+            StudentId = Guid.NewGuid(),
+            FullName = "Amina Akter",
+            ClassLevel = 9,
+        };
+        var store = new InMemoryAttendanceStore();
+        store.StudentRefs.AddRange([matching, differentClass]);
+
+        var results = await new SearchAttendanceStudentsHandler(store).Handle(
+            new SearchAttendanceStudentsQuery("amina", ClassLevel: 8),
+            CancellationToken.None);
+
+        var result = Assert.Single(results);
+        Assert.Equal(matching.StudentId, result.StudentId);
+        Assert.Equal("Amina Rahman", result.FullName);
+    }
+
+    [Fact]
+    public async Task Monthly_history_summarizes_marks_unmarked_sessions_and_historical_marks()
+    {
+        var student = new StudentRef
+        {
+            StudentId = Guid.NewGuid(),
+            FullName = "Amina Rahman",
+            ClassLevel = 8,
+        };
+        var present = CreateSession();
+        var late = CreateSessionAt(SessionStart.AddDays(1), "English");
+        var absent = CreateSessionAt(SessionStart.AddDays(2), "Science");
+        var excused = CreateSessionAt(SessionStart.AddDays(3), "Bangla");
+        var unmarked = CreateSessionAt(SessionStart.AddDays(4), "ICT");
+        var historical = new ClassSession(
+            classLevel: 9,
+            subjectId: Guid.NewGuid(),
+            subjectName: "Mathematics",
+            roomCode: "B-101",
+            startsAt: SessionStart.AddDays(5),
+            endsAt: SessionStart.AddDays(5).AddHours(1));
+        var store = new InMemoryAttendanceStore();
+        store.StudentRefs.Add(student);
+        store.Sessions.AddRange([present, late, absent, excused, unmarked, historical]);
+        await store.AddRecordAsync(new AttendanceRecord(
+            present.Id, student.StudentId, AttendanceStatus.Present, AttendanceSource.Manual, present.StartsAt), CancellationToken.None);
+        await store.AddRecordAsync(new AttendanceRecord(
+            late.Id, student.StudentId, AttendanceStatus.Late, AttendanceSource.Device, late.StartsAt.AddMinutes(15)), CancellationToken.None);
+        await store.AddRecordAsync(new AttendanceRecord(
+            absent.Id, student.StudentId, AttendanceStatus.Absent, AttendanceSource.Manual, absent.StartsAt), CancellationToken.None);
+        await store.AddRecordAsync(new AttendanceRecord(
+            excused.Id, student.StudentId, AttendanceStatus.Excused, AttendanceSource.Manual, excused.StartsAt), CancellationToken.None);
+        await store.AddRecordAsync(new AttendanceRecord(
+            historical.Id, student.StudentId, AttendanceStatus.Present, AttendanceSource.Device, historical.StartsAt), CancellationToken.None);
+
+        var report = await new GetStudentMonthlyAttendanceHandler(store).Handle(
+            new GetStudentMonthlyAttendanceQuery(student.StudentId, "2026-11"),
+            CancellationToken.None);
+
+        Assert.Equal(student.StudentId, report.StudentId);
+        Assert.Equal("2026-11", report.Month);
+        Assert.Equal(6, report.TotalSessions);
+        Assert.Equal(5, report.MarkedSessions);
+        Assert.Equal(2, report.PresentCount);
+        Assert.Equal(1, report.LateCount);
+        Assert.Equal(1, report.AbsentCount);
+        Assert.Equal(1, report.ExcusedCount);
+        Assert.Equal(1, report.UnmarkedCount);
+        Assert.Equal(50.0m, report.AttendancePercentage);
+        Assert.Contains(report.Entries, entry => entry.SessionId == unmarked.Id && entry.Status is null);
+        Assert.Contains(report.Entries, entry => entry.SessionId == historical.Id && entry.Status == "Present");
+    }
+
+    [Fact]
+    public async Task Monthly_history_rejects_an_invalid_month()
+    {
+        var store = new InMemoryAttendanceStore
+        {
+            Student = new StudentRef
+            {
+                StudentId = Guid.NewGuid(),
+                FullName = "Amina Rahman",
+                ClassLevel = 8,
+            },
+        };
+        var handler = new GetStudentMonthlyAttendanceHandler(store);
+
+        var exception = await Assert.ThrowsAsync<AttendanceInputException>(() => handler.Handle(
+            new GetStudentMonthlyAttendanceQuery(store.Student!.StudentId, "November 2026"),
+            CancellationToken.None));
+
+        Assert.Equal("month", exception.Field);
+    }
+
+    [Fact]
+    public async Task Monthly_history_uses_Bangladesh_calendar_boundaries_with_utc_database_values()
+    {
+        var student = new StudentRef
+        {
+            StudentId = Guid.NewGuid(),
+            FullName = "Amina Rahman",
+            ClassLevel = 8,
+        };
+        // 00:30 on 1 November in Bangladesh is still 18:30 UTC on 31 October.
+        var firstBangladeshSession = CreateSessionAt(
+            new DateTimeOffset(2026, 10, 31, 18, 30, 0, TimeSpan.Zero),
+            "Mathematics");
+        // 00:30 on 1 December in Bangladesh is outside the November report.
+        var firstDecemberSession = CreateSessionAt(
+            new DateTimeOffset(2026, 11, 30, 18, 30, 0, TimeSpan.Zero),
+            "English");
+        var store = new InMemoryAttendanceStore();
+        store.StudentRefs.Add(student);
+        store.Sessions.AddRange([firstBangladeshSession, firstDecemberSession]);
+
+        var report = await new GetStudentMonthlyAttendanceHandler(store).Handle(
+            new GetStudentMonthlyAttendanceQuery(student.StudentId, "2026-11"),
+            CancellationToken.None);
+
+        var entry = Assert.Single(report.Entries);
+        Assert.Equal(firstBangladeshSession.Id, entry.SessionId);
+        Assert.Equal(1, report.TotalSessions);
+    }
+
     private static ClassSession CreateSession() => new(
         classLevel: 8,
         subjectId: Guid.NewGuid(),
@@ -142,26 +425,62 @@ public class AttendanceFlowTests
         startsAt: SessionStart,
         endsAt: SessionStart.AddHours(1));
 
+    private static ClassSession CreateSessionAt(DateTimeOffset startsAt, string subjectName) => new(
+        classLevel: 8,
+        subjectId: Guid.NewGuid(),
+        subjectName: subjectName,
+        roomCode: $"A-{startsAt.Day:00}",
+        startsAt: startsAt,
+        endsAt: startsAt.AddHours(1));
+
     private sealed class InMemoryAttendanceStore : IAttendanceStore
     {
         private readonly List<AttendanceRecord> _records = [];
 
         public ClassSession? Session { get; init; }
         public StudentRef? Student { get; set; }
+        public List<ClassSession> Sessions { get; } = [];
+        public List<StudentRef> StudentRefs { get; } = [];
         public IReadOnlyList<AttendanceRecord> Records => _records;
+        public int SaveChangesCount { get; private set; }
+
+        private IEnumerable<ClassSession> AllSessions => Session is null
+            ? Sessions
+            : Sessions.Append(Session);
+
+        private IEnumerable<StudentRef> AllStudents => Student is null
+            ? StudentRefs
+            : StudentRefs.Where(student => student.StudentId != Student.StudentId).Append(Student);
 
         public Task<ClassSession?> GetSessionAsync(Guid id, CancellationToken ct) =>
-            Task.FromResult(Session?.Id == id ? Session : null);
+            Task.FromResult(AllSessions.FirstOrDefault(session => session.Id == id));
+
+        public Task<IReadOnlyList<ClassSession>> ListSessionsAsync(
+            int? classLevel,
+            DateTimeOffset? startsFrom,
+            DateTimeOffset? startsTo,
+            CancellationToken ct)
+        {
+            var sessions = AllSessions
+                .Where(session => classLevel is null || session.ClassLevel == classLevel)
+                .Where(session => startsFrom is null || session.StartsAt >= startsFrom)
+                .Where(session => startsTo is null || session.StartsAt < startsTo)
+                .OrderByDescending(session => session.StartsAt)
+                .ToArray();
+            return Task.FromResult<IReadOnlyList<ClassSession>>(sessions);
+        }
 
         public Task<ClassSession?> FindOpenSessionAsync(int classLevel, string roomCode, DateTimeOffset at, CancellationToken ct) =>
-            Task.FromResult(Session is { } session
-                            && session.ClassLevel == classLevel
-                            && session.RoomCode == roomCode
-                            && session.AcceptsPunchAt(at)
-                ? session
-                : null);
+            Task.FromResult(AllSessions.FirstOrDefault(session =>
+                session.ClassLevel == classLevel
+                && session.RoomCode == roomCode
+                && session.AcceptsPunchAt(at)));
 
-        public Task AddSessionAsync(ClassSession session, CancellationToken ct) => Task.CompletedTask;
+        public Task AddSessionAsync(ClassSession session, CancellationToken ct)
+        {
+            Sessions.Add(session);
+            return Task.CompletedTask;
+        }
 
         public Task<AttendanceRecord?> GetRecordAsync(Guid sessionId, Guid studentId, CancellationToken ct) =>
             Task.FromResult(_records.FirstOrDefault(record => record.SessionId == sessionId && record.StudentId == studentId));
@@ -175,16 +494,77 @@ public class AttendanceFlowTests
         public Task<IReadOnlyList<AttendanceRecord>> ListRecordsAsync(Guid sessionId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<AttendanceRecord>>(_records.Where(record => record.SessionId == sessionId).ToList());
 
+        public Task<StudentRef?> GetStudentRefAsync(Guid studentId, CancellationToken ct) =>
+            Task.FromResult(AllStudents.FirstOrDefault(student => student.StudentId == studentId));
+
+        public Task<IReadOnlyList<StudentRef>> ListStudentsByClassLevelAsync(int classLevel, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<StudentRef>>(AllStudents
+                .Where(student => student.ClassLevel == classLevel)
+                .OrderBy(student => student.FullName)
+                .ToArray());
+
+        public Task<IReadOnlyList<StudentRef>> SearchStudentsAsync(
+            string? search,
+            int? classLevel,
+            int limit,
+            CancellationToken ct)
+        {
+            var students = AllStudents
+                .Where(student => classLevel is null || student.ClassLevel == classLevel.Value)
+                .Where(student => string.IsNullOrWhiteSpace(search)
+                    || student.FullName.Contains(search, StringComparison.OrdinalIgnoreCase)
+                    || (student.DeviceUserId?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false))
+                .OrderByDescending(student => student.IsActive)
+                .ThenBy(student => student.FullName)
+                .ThenBy(student => student.StudentId)
+                .Take(limit)
+                .ToArray();
+            return Task.FromResult<IReadOnlyList<StudentRef>>(students);
+        }
+
+        public Task<IReadOnlyList<StudentAttendanceSession>> ListStudentAttendanceSessionsAsync(
+            Guid studentId,
+            int currentClassLevel,
+            DateTimeOffset startsFrom,
+            DateTimeOffset startsTo,
+            CancellationToken ct)
+        {
+            var sessions = AllSessions
+                .Where(session => session.StartsAt >= startsFrom && session.StartsAt < startsTo)
+                .Where(session => session.ClassLevel == currentClassLevel
+                    || _records.Any(record => record.SessionId == session.Id && record.StudentId == studentId))
+                .OrderByDescending(session => session.StartsAt)
+                .ThenBy(session => session.RoomCode)
+                .Select(session => new StudentAttendanceSession(
+                    session,
+                    _records.FirstOrDefault(record => record.SessionId == session.Id && record.StudentId == studentId)))
+                .ToArray();
+            return Task.FromResult<IReadOnlyList<StudentAttendanceSession>>(sessions);
+        }
+
         public Task<StudentRef?> FindStudentByDeviceUserIdAsync(string deviceUserId, CancellationToken ct) =>
-            Task.FromResult(Student?.DeviceUserId == deviceUserId ? Student : null);
+            Task.FromResult(AllStudents.FirstOrDefault(student => student.DeviceUserId == deviceUserId && student.IsActive));
 
         public Task UpsertStudentAsync(StudentRef student, CancellationToken ct)
         {
-            Student = student;
+            if (Student?.StudentId == student.StudentId)
+                Student = student;
+
+            var existingIndex = StudentRefs.FindIndex(item => item.StudentId == student.StudentId);
+            if (existingIndex >= 0)
+                StudentRefs[existingIndex] = student;
+            else if (Student is null)
+                Student = student;
+            else
+                StudentRefs.Add(student);
             return Task.CompletedTask;
         }
 
-        public Task<int> SaveChangesAsync(CancellationToken ct) => Task.FromResult(1);
+        public Task<int> SaveChangesAsync(CancellationToken ct)
+        {
+            SaveChangesCount++;
+            return Task.FromResult(1);
+        }
     }
 
     private sealed class RecordingEventBus : IEventBus

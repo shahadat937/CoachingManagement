@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Coaching.Attendance.Api.Controllers;
 
 public record MarkRequest(AttendanceStatus Status);
+public record SaveRegisterRequest(IReadOnlyList<AttendanceMark>? Marks);
 
 [ApiController]
 [Route("api/attendance")]
@@ -15,17 +16,151 @@ public record MarkRequest(AttendanceStatus Status);
 public class AttendanceController(ISender sender) : ControllerBase
 {
     [HttpPost("sessions")]
-    public async Task<IActionResult> CreateSession(CreateSessionCommand cmd, CancellationToken ct) =>
-        Created(string.Empty, new { id = await sender.Send(cmd, ct) });
+    public async Task<IActionResult> CreateSession(CreateSessionCommand cmd, CancellationToken ct)
+    {
+        try
+        {
+            return Created(string.Empty, new { id = await sender.Send(cmd, ct) });
+        }
+        catch (AttendanceInputException exception)
+        {
+            return AttendanceValidationProblem(exception);
+        }
+    }
+
+    [HttpGet("sessions")]
+    public async Task<IActionResult> Sessions(
+        [FromQuery] int? classLevel,
+        [FromQuery] DateTimeOffset? startsFrom,
+        [FromQuery] DateTimeOffset? startsTo,
+        CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await sender.Send(new ListAttendanceSessionsQuery(classLevel, startsFrom, startsTo), ct));
+        }
+        catch (AttendanceInputException exception)
+        {
+            return AttendanceValidationProblem(exception);
+        }
+    }
 
     [HttpGet("sessions/{sessionId:guid}/records")]
-    public async Task<IActionResult> Records(Guid sessionId, CancellationToken ct) =>
-        Ok(await sender.Send(new GetSessionAttendanceQuery(sessionId), ct));
+    public async Task<IActionResult> Records(Guid sessionId, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await sender.Send(new GetSessionAttendanceQuery(sessionId), ct));
+        }
+        catch (AttendanceInputException exception)
+        {
+            return AttendanceValidationProblem(exception);
+        }
+        catch (AttendanceNotFoundException exception)
+        {
+            return AttendanceNotFoundProblem(exception);
+        }
+    }
+
+    [HttpGet("sessions/{sessionId:guid}/register")]
+    public async Task<IActionResult> Register(Guid sessionId, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await sender.Send(new GetSessionRegisterQuery(sessionId), ct));
+        }
+        catch (AttendanceInputException exception)
+        {
+            return AttendanceValidationProblem(exception);
+        }
+        catch (AttendanceNotFoundException exception)
+        {
+            return AttendanceNotFoundProblem(exception);
+        }
+    }
+
+    [HttpGet("students")]
+    public async Task<IActionResult> Students(
+        [FromQuery] string? search,
+        [FromQuery] int? classLevel,
+        [FromQuery] int? limit,
+        CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await sender.Send(new SearchAttendanceStudentsQuery(search, classLevel, limit), ct));
+        }
+        catch (AttendanceInputException exception)
+        {
+            return AttendanceValidationProblem(exception);
+        }
+    }
+
+    [HttpGet("students/{studentId:guid}/monthly-history")]
+    public async Task<IActionResult> MonthlyHistory(
+        Guid studentId,
+        [FromQuery] string? month,
+        CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await sender.Send(new GetStudentMonthlyAttendanceQuery(studentId, month), ct));
+        }
+        catch (AttendanceInputException exception)
+        {
+            return AttendanceValidationProblem(exception);
+        }
+        catch (AttendanceNotFoundException exception)
+        {
+            return AttendanceNotFoundProblem(exception);
+        }
+    }
 
     [HttpPut("sessions/{sessionId:guid}/students/{studentId:guid}")]
     public async Task<IActionResult> Mark(Guid sessionId, Guid studentId, MarkRequest body, CancellationToken ct)
     {
-        await sender.Send(new MarkAttendanceCommand(sessionId, studentId, body.Status), ct);
-        return NoContent();
+        try
+        {
+            await sender.Send(new MarkAttendanceCommand(sessionId, studentId, body.Status), ct);
+            return NoContent();
+        }
+        catch (AttendanceInputException exception)
+        {
+            return AttendanceValidationProblem(exception);
+        }
+        catch (AttendanceNotFoundException exception)
+        {
+            return AttendanceNotFoundProblem(exception);
+        }
     }
+
+    [HttpPut("sessions/{sessionId:guid}/register")]
+    public async Task<IActionResult> SaveRegister(Guid sessionId, SaveRegisterRequest body, CancellationToken ct)
+    {
+        try
+        {
+            await sender.Send(new SaveAttendanceRegisterCommand(sessionId, body.Marks), ct);
+            return NoContent();
+        }
+        catch (AttendanceInputException exception)
+        {
+            return AttendanceValidationProblem(exception);
+        }
+        catch (AttendanceNotFoundException exception)
+        {
+            return AttendanceNotFoundProblem(exception);
+        }
+    }
+
+    private IActionResult AttendanceValidationProblem(AttendanceInputException exception) =>
+        ValidationProblem(new ValidationProblemDetails(
+            new Dictionary<string, string[]> { [exception.Field] = [exception.Message] }));
+
+    private IActionResult AttendanceNotFoundProblem(AttendanceNotFoundException exception) =>
+        NotFound(new ProblemDetails
+        {
+            Title = "Attendance record was not found",
+            Detail = exception.Message,
+            Status = StatusCodes.Status404NotFound,
+        });
 }
