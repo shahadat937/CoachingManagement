@@ -21,5 +21,6 @@ public class StudentEnrolledConsumer(ISender sender) : IConsumer<StudentEnrolled
             ctx.Message.DeviceUserId,
             ctx.Message.IsActive,
             ctx.Message.BatchId,
-            ctx.Message.BatchName), ctx.CancellationToken);
+            ctx.Message.BatchName,
+            ctx.Message.StudentNo), ctx.CancellationToken);
 }

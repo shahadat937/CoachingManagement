@@ -9,7 +9,8 @@ namespace Coaching.Students.Infrastructure.Persistence;
 
 /// <summary>
 /// Adds predictable, local-only records for manually exercising the student directory.
-/// It intentionally writes directly to the Students database and does not create outbox events.
+/// It intentionally writes directly to the Students database. Startup projection
+/// reconciliation publishes their current snapshots separately when needed.
 /// </summary>
 public static class StudentDemoDataSeeder
 {

@@ -51,6 +51,7 @@ export interface SaveAttendanceRegisterRequest {
 
 export interface AttendanceStudent {
   studentId: string;
+  studentNo: string | null;
   fullName: string;
   classLevel: number;
   batchId: string | null;

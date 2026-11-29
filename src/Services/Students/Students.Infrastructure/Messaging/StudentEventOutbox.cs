@@ -23,6 +23,7 @@ public sealed class StudentEventOutbox(StudentsDbContext db) : IStudentEventOutb
             IsActive = @event.IsActive,
             BatchId = @event.BatchId,
             BatchName = @event.BatchName,
+            StudentNo = @event.StudentNo,
         }, ct);
     }
 }
@@ -60,7 +61,7 @@ public sealed class StudentEventOutboxDispatcher(
                         await bus.PublishAsync(new StudentEnrolled(
                             message.StudentId, message.FullName, message.ClassLevel,
                             message.DeviceUserId, message.GuardianPhone, message.IsActive,
-                            message.BatchId, message.BatchName), stoppingToken);
+                            message.BatchId, message.BatchName, message.StudentNo), stoppingToken);
                         message.PublishedAt = DateTimeOffset.UtcNow;
                         message.LastError = null;
                         message.NextAttemptAt = null;

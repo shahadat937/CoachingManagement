@@ -27,8 +27,10 @@ public class AttendanceDbContext(DbContextOptions<AttendanceDbContext> options) 
         {
             e.HasKey(x => x.StudentId);
             e.HasIndex(x => x.DeviceUserId);
+            e.HasIndex(x => x.StudentNo);
             e.HasIndex(x => new { x.ClassLevel, x.BatchId });
             e.Property(x => x.BatchName).HasMaxLength(100);
+            e.Property(x => x.StudentNo).HasMaxLength(64);
             e.Property(x => x.IsActive).HasDefaultValue(true);
         });
     }

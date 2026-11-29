@@ -28,6 +28,10 @@ public static class AttendanceStudentRefSchemaInitializer
             ADD COLUMN IF NOT EXISTS "BatchName" character varying(100) NULL;
             """);
         db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "Students"
+            ADD COLUMN IF NOT EXISTS "StudentNo" character varying(64) NULL;
+            """);
+        db.Database.ExecuteSqlRaw("""
             ALTER TABLE "Sessions"
             ADD COLUMN IF NOT EXISTS "BatchId" uuid NULL;
             """);
@@ -38,6 +42,10 @@ public static class AttendanceStudentRefSchemaInitializer
         db.Database.ExecuteSqlRaw("""
             CREATE INDEX IF NOT EXISTS "IX_Students_ClassLevel_BatchId"
             ON "Students" ("ClassLevel", "BatchId");
+            """);
+        db.Database.ExecuteSqlRaw("""
+            CREATE INDEX IF NOT EXISTS "IX_Students_StudentNo"
+            ON "Students" ("StudentNo");
             """);
         db.Database.ExecuteSqlRaw("""
             CREATE INDEX IF NOT EXISTS "IX_Sessions_ClassLevel_BatchId_RoomCode_StartsAt"

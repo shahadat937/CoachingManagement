@@ -126,11 +126,18 @@ public class AttendanceFlowTests
         var studentId = Guid.NewGuid();
 
         await handler.Handle(
-            new UpsertStudentRefCommand(studentId, "Inactive Learner", 8, "inactive-device-user", IsActive: false),
+            new UpsertStudentRefCommand(
+                studentId,
+                "Inactive Learner",
+                8,
+                "inactive-device-user",
+                IsActive: false,
+                StudentNo: "ST-2026-008"),
             CancellationToken.None);
 
         var student = Assert.IsType<StudentRef>(store.Student);
         Assert.Equal(studentId, student.StudentId);
+        Assert.Equal("ST-2026-008", student.StudentNo);
         Assert.False(student.IsActive);
     }
 
@@ -305,11 +312,12 @@ public class AttendanceFlowTests
     }
 
     [Fact]
-    public async Task Student_search_finds_matching_learners_and_respects_the_selected_class()
+    public async Task Student_search_finds_matching_learners_by_name_or_student_number_and_respects_the_selected_class()
     {
         var matching = new StudentRef
         {
             StudentId = Guid.NewGuid(),
+            StudentNo = "ST-2026-008",
             FullName = "Amina Rahman",
             ClassLevel = 8,
         };
@@ -328,7 +336,14 @@ public class AttendanceFlowTests
 
         var result = Assert.Single(results);
         Assert.Equal(matching.StudentId, result.StudentId);
+        Assert.Equal("ST-2026-008", result.StudentNo);
         Assert.Equal("Amina Rahman", result.FullName);
+
+        var byStudentNumber = await new SearchAttendanceStudentsHandler(store).Handle(
+            new SearchAttendanceStudentsQuery("2026-008", ClassLevel: 8),
+            CancellationToken.None);
+
+        Assert.Equal(matching.StudentId, Assert.Single(byStudentNumber).StudentId);
     }
 
     [Fact]
@@ -674,7 +689,8 @@ public class AttendanceFlowTests
                 .Where(student => batchId is null || student.BatchId == batchId)
                 .Where(student => string.IsNullOrWhiteSpace(search)
                     || student.FullName.Contains(search, StringComparison.OrdinalIgnoreCase)
-                    || (student.DeviceUserId?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false))
+                    || (student.DeviceUserId?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
+                    || (student.StudentNo?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false))
                 .OrderByDescending(student => student.IsActive)
                 .ThenBy(student => student.FullName)
                 .ThenBy(student => student.StudentId)

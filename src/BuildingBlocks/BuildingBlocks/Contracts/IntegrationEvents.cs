@@ -9,7 +9,8 @@ public record StudentEnrolled(
     string GuardianPhone,
     bool IsActive = true,
     Guid? BatchId = null,
-    string? BatchName = null);
+    string? BatchName = null,
+    string? StudentNo = null);
 public record DevicePunchReceived(string DeviceSerial, string RoomCode, string DeviceUserId, DateTimeOffset PunchedAt);
 public record AttendanceMarked(Guid SessionId, Guid StudentId, string Status, DateTimeOffset MarkedAt);
 public record ExamResultPublished(Guid ExamId, Guid StudentId, decimal Marks, decimal TotalMarks);

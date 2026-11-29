@@ -32,6 +32,7 @@ public class StudentCreationTests
 
         var staged = Assert.Single(outbox.Events);
         Assert.Equal(created.Id, staged.StudentId);
+        Assert.Equal("ST-2026-001", staged.StudentNo);
         Assert.Equal("Amina Rahman", staged.FullName);
         Assert.True(staged.IsActive);
     }
@@ -190,6 +191,7 @@ public class StudentCreationTests
 
         var staged = Assert.Single(outbox.Events);
         Assert.Equal(student.Id, staged.StudentId);
+        Assert.Equal("ST-2026-001", staged.StudentNo);
         Assert.Equal("Amina Rahman", staged.FullName);
         Assert.Equal(8, staged.ClassLevel);
         Assert.Equal("DEVICE-01", staged.DeviceUserId);

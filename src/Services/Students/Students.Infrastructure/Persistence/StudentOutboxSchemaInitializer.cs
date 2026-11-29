@@ -26,6 +26,7 @@ public static class StudentOutboxSchemaInitializer
                 "IsActive" boolean NOT NULL DEFAULT TRUE,
                 "BatchId" uuid NULL,
                 "BatchName" character varying(100) NULL,
+                "StudentNo" character varying(64) NULL,
                 "OccurredAt" timestamp with time zone NOT NULL,
                 "PublishedAt" timestamp with time zone NULL,
                 "Attempts" integer NOT NULL,
@@ -49,6 +50,10 @@ public static class StudentOutboxSchemaInitializer
         db.Database.ExecuteSqlRaw("""
             ALTER TABLE "StudentOutbox"
             ADD COLUMN IF NOT EXISTS "BatchName" character varying(100) NULL;
+            """);
+        db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "StudentOutbox"
+            ADD COLUMN IF NOT EXISTS "StudentNo" character varying(64) NULL;
             """);
     }
 }

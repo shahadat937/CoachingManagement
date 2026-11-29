@@ -35,6 +35,7 @@ public class StudentsDbContext(DbContextOptions<StudentsDbContext> options) : Db
             e.Property(x => x.FullName).HasMaxLength(256);
             e.Property(x => x.GuardianPhone).HasMaxLength(64);
             e.Property(x => x.BatchName).HasMaxLength(100);
+            e.Property(x => x.StudentNo).HasMaxLength(64);
             e.Property(x => x.LastError).HasMaxLength(1000);
             e.HasIndex(x => new { x.PublishedAt, x.NextAttemptAt, x.OccurredAt });
         });

@@ -15,6 +15,7 @@ public class StudentOutboxMessage
     public bool IsActive { get; set; } = true;
     public Guid? BatchId { get; set; }
     public string? BatchName { get; set; }
+    public string? StudentNo { get; set; }
     public DateTimeOffset OccurredAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? PublishedAt { get; set; }
     public int Attempts { get; set; }

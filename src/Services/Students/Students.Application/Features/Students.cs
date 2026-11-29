@@ -196,7 +196,8 @@ public class CreateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
             student.GuardianPhone,
             student.IsActive,
             student.BatchId,
-            student.BatchName), ct);
+            student.BatchName,
+            student.StudentNo), ct);
         await store.SaveChangesAsync(ct);
         return StudentResponse.From(student);
     }
@@ -258,7 +259,8 @@ public class UpdateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
             student.GuardianPhone,
             student.IsActive,
             student.BatchId,
-            student.BatchName), ct);
+            student.BatchName,
+            student.StudentNo), ct);
         await store.SaveChangesAsync(ct);
 
         return StudentResponse.From(student, await store.GetPhotoMetadataAsync(student.Id, ct));
@@ -292,7 +294,8 @@ public class DeactivateStudentHandler(IStudentStore store, IStudentEventOutbox o
             student.GuardianPhone,
             student.IsActive,
             student.BatchId,
-            student.BatchName), ct);
+            student.BatchName,
+            student.StudentNo), ct);
         await store.SaveChangesAsync(ct);
 
         return new DeactivateStudentResult(true);
@@ -326,7 +329,8 @@ public class ActivateStudentHandler(IStudentStore store, IStudentEventOutbox out
             student.GuardianPhone,
             student.IsActive,
             student.BatchId,
-            student.BatchName), ct);
+            student.BatchName,
+            student.StudentNo), ct);
         await store.SaveChangesAsync(ct);
 
         return new ActivateStudentResult(true);

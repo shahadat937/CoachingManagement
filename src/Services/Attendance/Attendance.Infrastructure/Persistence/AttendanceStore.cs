@@ -100,7 +100,8 @@ public class AttendanceStore(AttendanceDbContext db) : IAttendanceStore
             var normalized = search.Trim().ToLowerInvariant();
             query = query.Where(student =>
                 student.FullName.ToLower().Contains(normalized)
-                || (student.DeviceUserId != null && student.DeviceUserId.ToLower().Contains(normalized)));
+                || (student.DeviceUserId != null && student.DeviceUserId.ToLower().Contains(normalized))
+                || (student.StudentNo != null && student.StudentNo.ToLower().Contains(normalized)));
         }
 
         return await query
@@ -158,6 +159,7 @@ public class AttendanceStore(AttendanceDbContext db) : IAttendanceStore
         if (e is null) await db.Students.AddAsync(s, ct);
         else
         {
+            e.StudentNo = s.StudentNo;
             e.FullName = s.FullName;
             e.ClassLevel = s.ClassLevel;
             e.BatchId = s.BatchId;

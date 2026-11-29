@@ -54,5 +54,6 @@ app.Services.EnsureStudentOutboxSchema();
 app.Services.EnsureStudentPhotoSchema();
 app.Services.EnsureStudentLifecycleSchema();
 await app.Services.SeedAsync(app.Environment, app.Configuration);
+await app.Services.ReconcileStudentNumberSnapshotsAsync();
 
 app.Run();

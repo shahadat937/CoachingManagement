@@ -56,7 +56,8 @@ public sealed record AttendanceStudentResponse(
     int ClassLevel,
     bool IsActive,
     Guid? BatchId,
-    string? BatchName);
+    string? BatchName,
+    string? StudentNo);
 
 public sealed record MonthlyAttendanceEntry(
     Guid SessionId,
@@ -284,7 +285,8 @@ public sealed class SearchAttendanceStudentsHandler(IAttendanceStore store)
                 student.ClassLevel,
                 student.IsActive,
                 student.BatchId,
-                student.BatchName))
+                student.BatchName,
+                student.StudentNo))
             .ToArray();
     }
 }
@@ -388,7 +390,8 @@ public record UpsertStudentRefCommand(
     string? DeviceUserId,
     bool IsActive = true,
     Guid? BatchId = null,
-    string? BatchName = null) : IRequest;
+    string? BatchName = null,
+    string? StudentNo = null) : IRequest;
 
 public class UpsertStudentRefHandler(IAttendanceStore store) : IRequestHandler<UpsertStudentRefCommand>
 {
@@ -397,6 +400,7 @@ public class UpsertStudentRefHandler(IAttendanceStore store) : IRequestHandler<U
         await store.UpsertStudentAsync(new StudentRef
         {
             StudentId = c.StudentId,
+            StudentNo = c.StudentNo,
             FullName = c.FullName,
             ClassLevel = c.ClassLevel,
             DeviceUserId = c.DeviceUserId,

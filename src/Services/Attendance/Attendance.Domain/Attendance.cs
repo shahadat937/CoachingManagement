@@ -69,6 +69,11 @@ public class AttendanceRecord : Entity
 public class StudentRef
 {
     public Guid StudentId { get; set; }
+    /// <summary>
+    /// The learner number supplied by Students. It is nullable so existing
+    /// projections and older StudentEnrolled events remain readable.
+    /// </summary>
+    public string? StudentNo { get; set; }
     public string FullName { get; set; } = default!;
     public int ClassLevel { get; set; }
     /// <summary>
