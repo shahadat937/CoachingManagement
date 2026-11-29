@@ -1,9 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import {
   AcademicBatch,
   AcademicClassSummary,
+  AcademicCoordinator,
   AcademicRoutineSlot,
   AcademicSubject,
   CreateAcademicBatchRequest,
@@ -11,6 +12,7 @@ import {
   SaveAcademicSetupRequest,
   SaveAcademicSetupResponse,
   SaveAcademicRoutineRequest,
+  UpdateAcademicBatchCoordinatorRequest,
 } from './academic.models';
 
 @Injectable({ providedIn: 'root' })
@@ -42,6 +44,30 @@ export class AcademicApi {
     return this.http.post<AcademicBatch>(`${this.baseUrl}/batches`, request);
   }
 
+  coordinators(): Observable<AcademicCoordinator[]> {
+    return this.http.get<IdentityUserSummary[]>('/api/users').pipe(
+      map((users) => users
+        .filter((user): user is IdentityUserSummary & { role: AcademicCoordinator['role'] } =>
+          user.role === 'Admin' || user.role === 'Teacher')
+        .map((user) => ({
+          id: user.id,
+          fullName: user.fullName,
+          role: user.role,
+        }))
+        .sort((left, right) => left.fullName.localeCompare(right.fullName))),
+    );
+  }
+
+  assignBatchCoordinator(
+    batchId: string,
+    request: UpdateAcademicBatchCoordinatorRequest,
+  ): Observable<AcademicBatch> {
+    return this.http.put<AcademicBatch>(
+      `${this.baseUrl}/batches/${encodeURIComponent(batchId)}/coordinator`,
+      request,
+    );
+  }
+
   saveSetup(request: SaveAcademicSetupRequest): Observable<SaveAcademicSetupResponse> {
     return this.http.post<SaveAcademicSetupResponse>(`${this.baseUrl}/setup`, request);
   }
@@ -63,4 +89,10 @@ export class AcademicApi {
   deleteRoutine(id: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/routines/${id}`);
   }
+}
+
+interface IdentityUserSummary {
+  id: string;
+  fullName: string;
+  role: string;
 }

@@ -21,13 +21,22 @@ public static class AcademicSetupSchemaInitializer
                 "ClassLevel" integer NOT NULL,
                 "Name" character varying(100) NOT NULL,
                 "Code" character varying(32) NULL,
+                "CoordinatorUserId" uuid NULL,
+                "CoordinatorName" character varying(200) NULL,
                 CONSTRAINT "PK_AcademicBatches" PRIMARY KEY ("Id")
             );
+
+            ALTER TABLE "AcademicBatches"
+                ADD COLUMN IF NOT EXISTS "CoordinatorUserId" uuid NULL;
+            ALTER TABLE "AcademicBatches"
+                ADD COLUMN IF NOT EXISTS "CoordinatorName" character varying(200) NULL;
 
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_AcademicBatches_ClassLevel_Name"
                 ON "AcademicBatches" ("ClassLevel", "Name");
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_AcademicBatches_ClassLevel_Code"
                 ON "AcademicBatches" ("ClassLevel", "Code");
+            CREATE INDEX IF NOT EXISTS "IX_AcademicBatches_CoordinatorUserId"
+                ON "AcademicBatches" ("CoordinatorUserId");
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_Subjects_ClassLevel_Name"
                 ON "Subjects" ("ClassLevel", "Name");
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_Subjects_ClassLevel_Code"

@@ -50,6 +50,33 @@ public sealed class BatchesController(ISender sender) : ControllerBase
             });
         }
     }
+
+    [HttpPut("{id:guid}/coordinator")]
+    [Authorize(Policy = AuthorizationPolicies.AcademicWrite)]
+    public async Task<IActionResult> SetCoordinator(Guid id, SetBatchCoordinatorRequest request, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await sender.Send(
+                new AssignBatchCoordinatorCommand(id, request.CoordinatorUserId, request.CoordinatorName),
+                ct));
+        }
+        catch (AcademicInputException exception)
+        {
+            return ValidationProblem(new ValidationProblemDetails(
+                new Dictionary<string, string[]> { [exception.Field] = [exception.Message] }));
+        }
+        catch (AcademicNotFoundException exception)
+        {
+            return NotFound(new ProblemDetails
+            {
+                Title = "Academic record was not found",
+                Detail = exception.Message,
+                Status = StatusCodes.Status404NotFound,
+            });
+        }
+    }
 }
 
 public sealed record CreateBatchRequest(int ClassLevel, string? Name, string? Code);
+public sealed record SetBatchCoordinatorRequest(Guid? CoordinatorUserId, string? CoordinatorName);

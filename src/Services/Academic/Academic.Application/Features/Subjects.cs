@@ -10,9 +10,21 @@ public sealed record SubjectResponse(Guid Id, string Name, string Code, int Clas
     public static SubjectResponse From(Subject subject) => new(subject.Id, subject.Name, subject.Code, subject.ClassLevel);
 }
 
-public sealed record AcademicBatchResponse(Guid Id, string Name, string? Code, int ClassLevel)
+public sealed record AcademicBatchResponse(
+    Guid Id,
+    string Name,
+    string? Code,
+    int ClassLevel,
+    Guid? CoordinatorUserId,
+    string? CoordinatorName)
 {
-    public static AcademicBatchResponse From(AcademicBatch batch) => new(batch.Id, batch.Name, batch.Code, batch.ClassLevel);
+    public static AcademicBatchResponse From(AcademicBatch batch) => new(
+        batch.Id,
+        batch.Name,
+        batch.Code,
+        batch.ClassLevel,
+        batch.CoordinatorUserId,
+        batch.CoordinatorName);
 }
 
 public sealed record AcademicSetupResponse(
@@ -107,6 +119,29 @@ public sealed class CreateBatchHandler(IAcademicStore store) : IRequestHandler<C
 
         var batch = new AcademicBatch { ClassLevel = input.ClassLevel, Name = input.Name, Code = input.Code };
         await store.AddBatchAsync(batch, ct);
+        await store.SaveChangesAsync(ct);
+        return AcademicBatchResponse.From(batch);
+    }
+}
+
+public sealed record AssignBatchCoordinatorCommand(
+    Guid BatchId,
+    Guid? CoordinatorUserId,
+    string? CoordinatorName) : IRequest<AcademicBatchResponse>;
+
+public sealed class AssignBatchCoordinatorHandler(IAcademicStore store)
+    : IRequestHandler<AssignBatchCoordinatorCommand, AcademicBatchResponse>
+{
+    public async Task<AcademicBatchResponse> Handle(AssignBatchCoordinatorCommand command, CancellationToken ct)
+    {
+        if (command.BatchId == Guid.Empty)
+            throw new AcademicInputException("batchId", "Batch is required.");
+
+        var coordinator = AcademicInput.ValidateCoordinator(command.CoordinatorUserId, command.CoordinatorName);
+        var batch = await store.FindBatchByIdAsync(command.BatchId, ct)
+            ?? throw new AcademicNotFoundException("Batch was not found.");
+
+        batch.SetCoordinator(coordinator.CoordinatorUserId, coordinator.CoordinatorName);
         await store.SaveChangesAsync(ct);
         return AcademicBatchResponse.From(batch);
     }
@@ -234,6 +269,7 @@ public sealed class SaveAcademicSetupHandler(IAcademicStore store)
 
 public sealed record ValidatedSubjectInput(int ClassLevel, string Name, string Code);
 public sealed record ValidatedBatchInput(int ClassLevel, string Name, string? Code);
+public sealed record ValidatedCoordinatorAssignment(Guid? CoordinatorUserId, string? CoordinatorName);
 
 public static class AcademicInput
 {
@@ -252,6 +288,23 @@ public static class AcademicInput
         ValidateRequiredClassLevel(classLevel),
         NormalizeRequired(name, "name", "Batch name", 100),
         NormalizeCode(code, "code", "Batch code", required: false));
+
+    public static ValidatedCoordinatorAssignment ValidateCoordinator(Guid? coordinatorUserId, string? coordinatorName)
+    {
+        if (coordinatorUserId is null && coordinatorName is null)
+            return new ValidatedCoordinatorAssignment(null, null);
+
+        if (coordinatorUserId is null || coordinatorUserId == Guid.Empty)
+            throw new AcademicInputException("coordinatorUserId", "A coordinator user ID is required.");
+
+        var normalizedName = CollapseWhitespace(coordinatorName);
+        if (string.IsNullOrEmpty(normalizedName))
+            throw new AcademicInputException("coordinatorName", "Coordinator name is required.");
+        if (normalizedName.Length > 200)
+            throw new AcademicInputException("coordinatorName", "Coordinator name must be 200 characters or fewer.");
+
+        return new ValidatedCoordinatorAssignment(coordinatorUserId, normalizedName);
+    }
 
     private static int ValidateRequiredClassLevel(int classLevel)
     {

@@ -8,6 +8,7 @@ import { AcademicApi } from '../data/academic.api';
 import {
   AcademicBatch,
   AcademicClassSummary,
+  AcademicCoordinator,
   AcademicRoutineSlot,
   AcademicSetupBatchInput,
   AcademicSetupSubjectInput,
@@ -27,12 +28,14 @@ import {
     .summary { display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 1rem; } .metric { background: #fff; border: 1px solid #e8edf6; border-radius: .95rem; padding: 1rem 1.1rem; } .metric.indigo { border-top: 3px solid #6259e9; } .metric.cyan { border-top: 3px solid #27b9d9; } .metric.violet { border-top: 3px solid #9d73eb; } .metric span { color: #72819a; font-size: .73rem; font-weight: 750; } .metric strong { color: #263954; display: block; font-size: 1.35rem; letter-spacing: -.035em; margin: .45rem 0 .15rem; } .metric small { color: #8a97ab; font-size: .68rem; }
     .setup-grid { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); } .panel { background: #fff; border: 1px solid #e8edf6; border-radius: 1rem; overflow: hidden; } .panel-head { align-items: flex-start; border-bottom: 1px solid #edf0f5; display: flex; gap: 1rem; justify-content: space-between; padding: 1rem 1.15rem; } .panel-head h2 { color: #2d405c; font-size: 1rem; margin: 0; } .panel-head p { color: #8492a7; font-size: .72rem; line-height: 1.4; margin: .26rem 0 0; } .count { background: #f0efff; border-radius: 100px; color: #5c54cf; font-size: .68rem; font-weight: 800; padding: .3rem .5rem; white-space: nowrap; }
     .records { list-style: none; margin: 0; padding: 0; } .record { align-items: center; border-bottom: 1px solid #f0f2f7; display: flex; gap: .8rem; justify-content: space-between; padding: .78rem 1.15rem; } .record:last-child { border-bottom: 0; } .record-title { color: #3c506c; display: block; font-size: .8rem; font-weight: 750; } .record-code { color: #8997aa; display: block; font-size: .68rem; margin-top: .16rem; } .tag { background: #edf8f4; border-radius: 100px; color: #168362; font-size: .66rem; font-weight: 800; padding: .28rem .47rem; white-space: nowrap; } .empty { color: #8492a7; font-size: .78rem; line-height: 1.45; margin: 0; padding: 1.2rem 1.15rem; text-align: center; }
+    .batch-record { align-items: flex-start; } .coordinator-line { color: #62738a; display: block; font-size: .67rem; line-height: 1.35; margin-top: .35rem; } .batch-meta { align-items: flex-end; display: grid; flex: 0 0 auto; gap: .48rem; justify-items: end; } .coordinator-select { display: grid; gap: .24rem; text-align: right; } .coordinator-select > span { color: #74849a; font-size: .61rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; } .coordinator-select select { background: #fff; border: 1px solid #dce4f0; border-radius: .52rem; color: #40536e; font: inherit; font-size: .68rem; max-width: 12.5rem; min-width: 8rem; padding: .38rem .45rem; } .coordinator-select select:focus { border-color: #7169eb; box-shadow: 0 0 0 3px rgba(113, 105, 235, .12); outline: 0; } .coordinator-select select:disabled { background: #f7f8fc; color: #8997aa; cursor: not-allowed; } .coordinator-loading { color: #8997aa; font-size: .62rem; }
+    .coordinator-overview { background: #fafbfe; border-top: 1px solid #edf0f5; } .coordinator-overview-head { align-items: flex-start; display: flex; gap: .75rem; justify-content: space-between; padding: .8rem 1.15rem .65rem; } .coordinator-overview-head h3 { color: #40536e; font-size: .76rem; margin: 0; } .coordinator-overview-head p { color: #8190a4; font-size: .66rem; line-height: 1.35; margin: .2rem 0 0; } .coordinator-workloads { list-style: none; margin: 0; padding: 0 .75rem .8rem; } .coordinator-workload { align-items: center; background: #fff; border: 1px solid #e5eaf4; border-radius: .62rem; display: flex; gap: .65rem; justify-content: space-between; margin-top: .42rem; padding: .54rem .62rem; } .coordinator-workload strong { color: #3c506c; display: block; font-size: .7rem; } .coordinator-workload small { color: #8190a4; display: block; font-size: .63rem; line-height: 1.3; margin-top: .14rem; } .coordinator-overview .empty { padding: .2rem 1.15rem .9rem; text-align: left; }
     .drafts { background: #fffdf3; border-bottom: 1px solid #f5ebbd; border-top: 1px solid #f5ebbd; list-style: none; margin: 0; padding: 0; } .draft-label { color: #927331; display: block; font-size: .65rem; font-weight: 800; letter-spacing: .04em; padding: .55rem 1.15rem 0; text-transform: uppercase; } .draft { align-items: center; display: flex; gap: .8rem; justify-content: space-between; padding: .62rem 1.15rem; } .draft:last-child { padding-bottom: .78rem; } .draft .record-title { color: #69572e; } .draft .record-code { color: #9d8c63; } .queued-tag { background: #fff3c9; border-radius: 100px; color: #97752d; font-size: .63rem; font-weight: 800; padding: .28rem .45rem; white-space: nowrap; } .remove { background: transparent; border: 1px solid #e6c877; border-radius: .48rem; color: #927331; cursor: pointer; font: inherit; font-size: .67rem; font-weight: 800; padding: .35rem .48rem; } .remove:hover { background: #fff3c9; }
     .entry { background: #fafbfe; border-top: 1px solid #edf0f5; display: grid; gap: .75rem; padding: .9rem 1.15rem 1.05rem; } .entry h3 { color: #40536e; font-size: .76rem; margin: 0; } .field-grid { display: grid; gap: .65rem; grid-template-columns: minmax(0, 1.4fr) minmax(6rem, .8fr); } .field { display: grid; gap: .32rem; } .field label { color: #63738b; font-size: .68rem; font-weight: 800; } .field input, .field select { background: #fff; border: 1px solid #dce4f0; border-radius: .6rem; color: #30435f; font: inherit; font-size: .76rem; min-width: 0; outline: 0; padding: .62rem .68rem; width: 100%; } .field input:focus, .field select:focus { border-color: #7169eb; box-shadow: 0 0 0 3px rgba(113, 105, 235, .12); } .field input.invalid, .field select.invalid { border-color: #db6875; } .field-error { color: #c54c5a; font-size: .65rem; line-height: 1.25; } .entry-actions { align-items: center; display: flex; gap: .65rem; justify-content: flex-end; } .hint { color: #8997aa; font-size: .66rem; line-height: 1.35; margin-right: auto; } .primary { background: #6159e9; border: 0; border-radius: .62rem; box-shadow: 0 8px 18px rgba(91, 80, 224, .18); color: #fff; cursor: pointer; font: inherit; font-size: .73rem; font-weight: 800; padding: .66rem .78rem; } .primary:disabled { cursor: not-allowed; opacity: .6; } .read-only { background: #f8f9fc; border-top: 1px solid #edf0f5; color: #7c8ba0; font-size: .7rem; line-height: 1.4; margin: 0; padding: .8rem 1.15rem; }
     .save-all { align-items: center; background: linear-gradient(110deg, #f2f1ff, #f7f6ff); border: 1px solid #dcd9ff; border-radius: 1rem; display: flex; gap: 1rem; justify-content: space-between; margin-top: 1rem; padding: .9rem 1rem; } .save-all strong { color: #413b9e; display: block; font-size: .82rem; } .save-all p { color: #6f7394; font-size: .7rem; margin: .22rem 0 0; } .save-all .primary { white-space: nowrap; }
     .routine-panel { background: #fff; border: 1px solid #e1e5f5; border-radius: 1rem; margin-top: 1rem; overflow: hidden; } .routine-head { align-items: flex-start; background: linear-gradient(110deg, #f6f5ff, #f7fbff); border-bottom: 1px solid #e5e8f6; display: flex; gap: 1rem; justify-content: space-between; padding: 1.05rem 1.15rem; } .routine-head h2 { color: #2f3f60; margin: 0; } .batch-tabs { display: flex; gap: .5rem; overflow-x: auto; padding: .85rem 1.15rem; } .batch-tab { background: #fff; border: 1px solid #dbe3f1; border-radius: 100px; color: #62738a; cursor: pointer; font: inherit; font-size: .71rem; font-weight: 750; padding: .45rem .68rem; white-space: nowrap; } .batch-tab.selected { background: #6259e9; border-color: #6259e9; color: #fff; } .routine-board-wrap { overflow-x: auto; padding: 0 1.15rem 1.1rem; } .routine-board { display: grid; gap: .65rem; grid-template-columns: repeat(7, minmax(9.5rem, 1fr)); min-width: 68rem; } .routine-day { background: #fafbfe; border: 1px solid #e9edf5; border-radius: .75rem; min-height: 12rem; overflow: hidden; } .routine-day-head { background: #f1f0ff; color: #554ec6; display: flex; font-size: .73rem; font-weight: 800; justify-content: space-between; padding: .55rem .62rem; } .routine-slots { display: grid; gap: .45rem; padding: .5rem; } .routine-slot { background: #fff; border: 1px solid #dfe5f1; border-left: 3px solid #6b63e8; border-radius: .52rem; display: grid; gap: .25rem; padding: .5rem; } .routine-time { color: #5c54cd; font-size: .64rem; font-weight: 850; } .link-button { background: transparent; border: 0; color: #5f57d7; cursor: pointer; font: inherit; font-size: .63rem; font-weight: 800; padding: .1rem 0; } .link-button.danger { color: #c35461; } .routine-fields { display: grid; gap: .65rem; grid-template-columns: minmax(8rem, 1.35fr) minmax(7rem, .85fr) repeat(2, minmax(6.5rem, .7fr)) minmax(7rem, .8fr) minmax(8rem, 1fr); } .secondary { background: #fff; border: 1px solid #d7deeb; border-radius: .62rem; color: #62738a; cursor: pointer; font: inherit; font-size: .73rem; font-weight: 800; padding: .62rem .75rem; } .secondary:disabled { cursor: not-allowed; opacity: .6; } .routine-read-only { background: #f8f9fc; border-top: 1px solid #edf0f5; color: #7c8ba0; font-size: .7rem; line-height: 1.4; margin: 0; padding: .8rem 1.15rem; }
     .loading { align-items: center; color: #78879c; display: flex; font-size: .73rem; gap: .45rem; } .loading i { animation: pulse 1s ease-in-out infinite alternate; background: #736be9; border-radius: 50%; height: .45rem; width: .45rem; } @keyframes pulse { from { opacity: .35; } to { opacity: 1; } }
-    @media (max-width: 850px) { .class-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .setup-grid { grid-template-columns: 1fr; } .routine-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 650px) { .page-head, .class-picker-head, .save-all, .routine-head { align-items: stretch; flex-direction: column; } .class-caption { text-align: left; } .summary { grid-template-columns: 1fr; } .class-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .field-grid, .routine-fields { grid-template-columns: 1fr; } } @media (max-width: 400px) { .class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .entry-actions { align-items: stretch; flex-direction: column; } .hint { margin-right: 0; } .primary { width: 100%; } }
+    @media (max-width: 850px) { .class-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .setup-grid { grid-template-columns: 1fr; } .routine-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 650px) { .page-head, .class-picker-head, .save-all, .routine-head, .record, .coordinator-overview-head { align-items: stretch; flex-direction: column; } .class-caption { text-align: left; } .summary { grid-template-columns: 1fr; } .class-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .field-grid, .routine-fields { grid-template-columns: 1fr; } .batch-meta { align-items: stretch; justify-items: stretch; } .coordinator-select { text-align: left; } .coordinator-select select { max-width: none; width: 100%; } } @media (max-width: 400px) { .class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .entry-actions { align-items: stretch; flex-direction: column; } .hint { margin-right: 0; } .primary { width: 100%; } }
   `,
   template: `
     <section class="page-head">
@@ -171,8 +174,45 @@ import {
         <header class="panel-head"><div><h2 id="batches-title">{{ i18n.t('academic.batchesTitle', { classLabel: classLabel(selectedClassLevel()) }) }}</h2><p>{{ i18n.t('academic.batchesDescription') }}</p></div><span class="count">{{ i18n.t('academic.savedCount', { count: batches().length }) }}</span></header>
         @if (batches().length) {
           <ul class="records">
-            @for (batch of batches(); track batch.id) { <li class="record"><span><strong class="record-title">{{ batch.name }}</strong><small class="record-code">{{ batch.code || i18n.t('academic.noBatchCode') }}</small></span><span class="tag">{{ classLabel(batch.classLevel) }}</span></li> }
+            @for (batch of batches(); track batch.id) {
+              <li class="record batch-record">
+                <span>
+                  <strong class="record-title">{{ batch.name }}</strong>
+                  <small class="record-code">{{ batch.code || i18n.t('academic.noBatchCode') }}</small>
+                  <small class="coordinator-line">{{ i18n.t('academic.coordinator') }}: {{ batch.coordinatorName || i18n.t('academic.unassigned') }}</small>
+                </span>
+                <span class="batch-meta">
+                  <span class="tag">{{ classLabel(batch.classLevel) }}</span>
+                  @if (canManage()) {
+                    <label class="coordinator-select">
+                      <span>{{ i18n.t('academic.assignCoordinator') }}</span>
+                      <select #coordinatorSelect [value]="batch.coordinatorUserId ?? ''" (change)="assignCoordinator(batch, coordinatorSelect.value)" [disabled]="coordinatorLoading() || coordinatorSavingBatchId() !== null">
+                        <option value="">{{ i18n.t('academic.unassigned') }}</option>
+                        @if (batch.coordinatorUserId && batch.coordinatorName && !isCoordinatorCandidate(batch.coordinatorUserId)) {
+                          <option [value]="batch.coordinatorUserId">{{ i18n.t('academic.currentCoordinator', { coordinatorName: batch.coordinatorName }) }}</option>
+                        }
+                        @for (coordinator of coordinators(); track coordinator.id) {
+                          <option [value]="coordinator.id">{{ coordinator.fullName }} · {{ i18n.t('roles.' + coordinator.role) }}</option>
+                        }
+                      </select>
+                      @if (coordinatorLoading()) { <small class="coordinator-loading">{{ i18n.t('academic.coordinatorCandidatesLoading') }}</small> }
+                      @if (!coordinatorLoading() && !coordinators().length) { <small class="coordinator-loading">{{ i18n.t('academic.noCoordinatorCandidates') }}</small> }
+                    </label>
+                  }
+                </span>
+              </li>
+            }
           </ul>
+          <section class="coordinator-overview" aria-labelledby="coordinator-overview-title">
+            <header class="coordinator-overview-head"><div><h3 id="coordinator-overview-title">{{ i18n.t('academic.coordinatorOverview') }}</h3><p>{{ i18n.t('academic.coordinatorOverviewDescription') }}</p></div></header>
+            @if (coordinatorWorkloads().length) {
+              <ul class="coordinator-workloads">
+                @for (workload of coordinatorWorkloads(); track workload.key) {
+                  <li class="coordinator-workload"><span><strong>{{ workload.coordinatorName }}</strong><small>{{ coordinatorBatchNames(workload) }}</small></span><span class="tag">{{ coordinatorBatchCountLabel(workload.batches.length) }}</span></li>
+                }
+              </ul>
+            } @else { <p class="empty">{{ i18n.t('academic.noCoordinatorAssignments') }}</p> }
+          </section>
         } @else { <p class="empty">{{ i18n.t('academic.noBatches') }}</p> }
         @if (pendingBatches().length) {
           <ul class="drafts" [attr.aria-label]="i18n.t('academic.queuedBatches')">
@@ -225,6 +265,7 @@ export class AcademicPageComponent implements OnInit {
   readonly classSummaries = signal<AcademicClassSummary[]>(this.classLevels.map((classLevel) => ({ classLevel, subjectCount: 0, batchCount: 0 })));
   readonly subjects = signal<AcademicSubject[]>([]);
   readonly batches = signal<AcademicBatch[]>([]);
+  readonly coordinators = signal<AcademicCoordinator[]>([]);
   readonly selectedRoutineBatchId = signal<string | null>(null);
   readonly routineEntries = signal<AcademicRoutineSlot[]>([]);
   readonly pendingSubjects = signal<AcademicSetupSubjectInput[]>([]);
@@ -234,6 +275,8 @@ export class AcademicPageComponent implements OnInit {
   readonly saving = signal(false);
   readonly routineLoading = signal(false);
   readonly routineSaving = signal(false);
+  readonly coordinatorLoading = signal(false);
+  readonly coordinatorSavingBatchId = signal<string | null>(null);
   readonly editingRoutineId = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly success = signal<string | null>(null);
@@ -241,6 +284,28 @@ export class AcademicPageComponent implements OnInit {
   readonly currentSummary = computed(() => this.classSummaryFor(this.selectedClassLevel()));
   readonly selectedRoutineBatch = computed(() => this.batches()
     .find((batch) => batch.id === this.selectedRoutineBatchId()) ?? null);
+  readonly coordinatorWorkloads = computed<CoordinatorWorkload[]>(() => {
+    const workloads = new Map<string, CoordinatorWorkload>();
+    for (const batch of this.batches()) {
+      if (!batch.coordinatorName) {
+        continue;
+      }
+
+      const key = batch.coordinatorUserId ?? batch.coordinatorName;
+      const existing = workloads.get(key);
+      if (existing) {
+        existing.batches.push(batch);
+      } else {
+        workloads.set(key, {
+          key,
+          coordinatorName: batch.coordinatorName,
+          batches: [batch],
+        });
+      }
+    }
+
+    return [...workloads.values()].sort((left, right) => left.coordinatorName.localeCompare(right.coordinatorName));
+  });
   readonly canPrintRoutine = computed(() => !!this.selectedRoutineBatch()
     && !this.routineLoading()
     && this.routineEntries().length > 0);
@@ -263,6 +328,9 @@ export class AcademicPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.refresh();
+    if (this.canManage()) {
+      this.loadCoordinators();
+    }
   }
 
   selectClass(level: number): void {
@@ -435,6 +503,47 @@ export class AcademicPageComponent implements OnInit {
       error: (error: unknown) => {
         this.saving.set(false);
         this.error.set(this.apiError(error, 'academic.error.unableSaveSetup'));
+      },
+    });
+  }
+
+  assignCoordinator(batch: AcademicBatch, coordinatorUserId: string): void {
+    if (!this.canManage() || this.coordinatorSavingBatchId() !== null) {
+      return;
+    }
+
+    const selectedId = coordinatorUserId.trim();
+    const coordinator = this.coordinators().find((item) => item.id === selectedId);
+    if (selectedId && !coordinator) {
+      this.clearFeedback();
+      this.error.set(this.i18n.t('academic.error.chooseAvailableCoordinator'));
+      return;
+    }
+
+    const request = coordinator
+      ? { coordinatorUserId: coordinator.id, coordinatorName: coordinator.fullName }
+      : { coordinatorUserId: null, coordinatorName: null };
+    if (batch.coordinatorUserId === request.coordinatorUserId
+      && batch.coordinatorName === request.coordinatorName) {
+      return;
+    }
+
+    this.coordinatorSavingBatchId.set(batch.id);
+    this.clearFeedback();
+    this.api.assignBatchCoordinator(batch.id, request).subscribe({
+      next: (updated) => {
+        this.coordinatorSavingBatchId.set(null);
+        this.batches.update((items) => items.map((item) => item.id === updated.id ? updated : item));
+        this.success.set(this.i18n.t(
+          updated.coordinatorName
+            ? 'academic.success.coordinatorAssigned'
+            : 'academic.success.coordinatorCleared',
+          { batchName: updated.name, coordinatorName: updated.coordinatorName ?? '' },
+        ));
+      },
+      error: (error: unknown) => {
+        this.coordinatorSavingBatchId.set(null);
+        this.error.set(this.apiError(error, 'academic.error.unableSaveCoordinator'));
       },
     });
   }
@@ -644,6 +753,18 @@ export class AcademicPageComponent implements OnInit {
     });
   }
 
+  coordinatorBatchNames(workload: CoordinatorWorkload): string {
+    return workload.batches.map((batch) => batch.name).join(', ');
+  }
+
+  coordinatorBatchCountLabel(count: number): string {
+    return this.i18n.t(count === 1 ? 'academic.coordinatorBatchOne' : 'academic.coordinatorBatchOther', { count });
+  }
+
+  isCoordinatorCandidate(coordinatorUserId: string): boolean {
+    return this.coordinators().some((coordinator) => coordinator.id === coordinatorUserId);
+  }
+
   private routinePrintDocument(batch: AcademicBatch, printedAt: Date): string {
     const text = (key: string, params?: Record<string, string | number>) => escapeHtml(this.i18n.t(key, params));
     const lessonCount = (count: number) => text(count === 1 ? 'academic.lessonOne' : 'academic.lessonOther', { count });
@@ -673,6 +794,9 @@ export class AcademicPageComponent implements OnInit {
     const title = `${this.i18n.t('app.name')} — ${this.i18n.t('academic.printTitle')} — ${batch.name}`;
     const language = this.i18n.language();
     const printedAtLabel = this.i18n.formatDate(printedAt, { dateStyle: 'medium', timeStyle: 'short' });
+    const coordinatorMetadata = batch.coordinatorName
+      ? `<div><dt>${text('academic.printCoordinator')}</dt><dd>${escapeHtml(batch.coordinatorName)}</dd></div>`
+      : '';
 
     return `<!doctype html>
 <html lang="${escapeHtml(language)}">
@@ -717,6 +841,7 @@ export class AcademicPageComponent implements OnInit {
       <dl class="metadata">
         <div><dt>${text('academic.printClass')}</dt><dd>${escapeHtml(this.classLabel(this.selectedClassLevel()))}</dd></div>
         <div><dt>${text('academic.printBatch')}</dt><dd>${escapeHtml(batch.name)}</dd></div>
+        ${coordinatorMetadata}
         <div><dt>${text('academic.printGeneratedOn')}</dt><dd>${escapeHtml(printedAtLabel)}</dd></div>
       </dl>
     </header>
@@ -750,6 +875,24 @@ export class AcademicPageComponent implements OnInit {
   clearFeedback(): void {
     this.error.set(null);
     this.success.set(null);
+  }
+
+  private loadCoordinators(): void {
+    if (!this.canManage() || this.coordinatorLoading()) {
+      return;
+    }
+
+    this.coordinatorLoading.set(true);
+    this.api.coordinators().subscribe({
+      next: (coordinators) => {
+        this.coordinators.set(coordinators);
+        this.coordinatorLoading.set(false);
+      },
+      error: (error: unknown) => {
+        this.coordinatorLoading.set(false);
+        this.error.set(this.apiError(error, 'academic.error.unableLoadCoordinators'));
+      },
+    });
   }
 
   private loadRoutine(batchId: string): void {
@@ -812,8 +955,14 @@ export class AcademicPageComponent implements OnInit {
       this.i18n.t(fallbackKey),
       this.i18n.t('academic.error.serviceUnreachable'),
     );
-    return this.i18n.errorMessage(message);
+    return this.i18n.errorMessage(message, fallbackKey);
   }
+}
+
+interface CoordinatorWorkload {
+  key: string;
+  coordinatorName: string;
+  batches: AcademicBatch[];
 }
 
 const ROUTINE_DAY_KEYS: Readonly<Record<number, string>> = {

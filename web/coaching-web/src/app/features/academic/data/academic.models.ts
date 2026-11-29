@@ -16,6 +16,14 @@ export interface AcademicBatch {
   classLevel: number;
   name: string;
   code: string | null;
+  coordinatorUserId: string | null;
+  coordinatorName: string | null;
+}
+
+export interface AcademicCoordinator {
+  id: string;
+  fullName: string;
+  role: 'Admin' | 'Teacher';
 }
 
 export interface CreateAcademicSubjectRequest {
@@ -28,6 +36,11 @@ export interface CreateAcademicBatchRequest {
   classLevel: number;
   name: string;
   code: string | null;
+}
+
+export interface UpdateAcademicBatchCoordinatorRequest {
+  coordinatorUserId: string | null;
+  coordinatorName: string | null;
 }
 
 export interface AcademicSetupSubjectInput {

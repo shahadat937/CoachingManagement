@@ -23,8 +23,11 @@ public class AcademicDbContext(DbContextOptions<AcademicDbContext> options) : Db
         {
             entity.Property(batch => batch.Name).HasMaxLength(100);
             entity.Property(batch => batch.Code).HasMaxLength(32);
+            entity.Property(batch => batch.CoordinatorUserId).IsRequired(false);
+            entity.Property(batch => batch.CoordinatorName).HasMaxLength(200);
             entity.HasIndex(batch => new { batch.ClassLevel, batch.Name }).IsUnique();
             entity.HasIndex(batch => new { batch.ClassLevel, batch.Code }).IsUnique();
+            entity.HasIndex(batch => batch.CoordinatorUserId);
         });
 
         builder.Entity<BatchRoutineSlot>(entity =>

@@ -61,6 +61,8 @@ public class AcademicSetupTests
 
         Assert.Equal("Morning", morning.Name);
         Assert.Equal("M-8", morning.Code);
+        Assert.Null(morning.CoordinatorUserId);
+        Assert.Null(morning.CoordinatorName);
         Assert.Equal("Evening", evening.Name);
         Assert.Equal(9, classNineMorning.ClassLevel);
         Assert.Equal("name", duplicate.Field);
@@ -92,9 +94,93 @@ public class AcademicSetupTests
         Assert.Equal("MATH-08", setup.Subjects[0].Code);
         Assert.Equal("Morning", setup.Batches[0].Name);
         Assert.Equal("M-8", setup.Batches[0].Code);
+        Assert.All(setup.Batches, batch =>
+        {
+            Assert.Null(batch.CoordinatorUserId);
+            Assert.Null(batch.CoordinatorName);
+        });
         Assert.Equal(2, store.Subjects.Count);
         Assert.Equal(2, store.Batches.Count);
         Assert.Equal(1, store.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task A_coordinator_can_be_assigned_to_multiple_batches_with_a_normalized_name_snapshot()
+    {
+        var store = new InMemoryAcademicStore();
+        var morning = Batch(8, "Morning", "M-8");
+        var evening = Batch(8, "Evening", "E-8");
+        store.Batches.AddRange([morning, evening]);
+        var coordinatorUserId = Guid.NewGuid();
+        var handler = new AssignBatchCoordinatorHandler(store);
+
+        var first = await handler.Handle(
+            new AssignBatchCoordinatorCommand(morning.Id, coordinatorUserId, "  Ms.   Nabila  Rahman  "),
+            CancellationToken.None);
+        var second = await handler.Handle(
+            new AssignBatchCoordinatorCommand(evening.Id, coordinatorUserId, "Ms. Nabila Rahman"),
+            CancellationToken.None);
+
+        Assert.Equal(coordinatorUserId, first.CoordinatorUserId);
+        Assert.Equal("Ms. Nabila Rahman", first.CoordinatorName);
+        Assert.Equal(coordinatorUserId, second.CoordinatorUserId);
+        Assert.Equal("Ms. Nabila Rahman", second.CoordinatorName);
+        Assert.Equal(coordinatorUserId, morning.CoordinatorUserId);
+        Assert.Equal(coordinatorUserId, evening.CoordinatorUserId);
+        Assert.Equal(2, store.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task A_batch_coordinator_can_be_cleared()
+    {
+        var store = new InMemoryAcademicStore();
+        var batch = Batch(8, "Morning", "M-8");
+        batch.SetCoordinator(Guid.NewGuid(), "Ms. Nabila Rahman");
+        store.Batches.Add(batch);
+
+        var response = await new AssignBatchCoordinatorHandler(store).Handle(
+            new AssignBatchCoordinatorCommand(batch.Id, null, null),
+            CancellationToken.None);
+
+        Assert.Null(response.CoordinatorUserId);
+        Assert.Null(response.CoordinatorName);
+        Assert.Null(batch.CoordinatorUserId);
+        Assert.Null(batch.CoordinatorName);
+        Assert.Equal(1, store.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task Batch_coordinator_assignment_rejects_partial_or_malformed_values()
+    {
+        var store = new InMemoryAcademicStore();
+        var batch = Batch(8, "Morning", "M-8");
+        store.Batches.Add(batch);
+        var handler = new AssignBatchCoordinatorHandler(store);
+
+        var missingName = await Assert.ThrowsAsync<AcademicInputException>(() =>
+            handler.Handle(
+                new AssignBatchCoordinatorCommand(batch.Id, Guid.NewGuid(), null),
+                CancellationToken.None));
+        var missingUserId = await Assert.ThrowsAsync<AcademicInputException>(() =>
+            handler.Handle(
+                new AssignBatchCoordinatorCommand(batch.Id, null, "Ms. Nabila Rahman"),
+                CancellationToken.None));
+        var emptyUserId = await Assert.ThrowsAsync<AcademicInputException>(() =>
+            handler.Handle(
+                new AssignBatchCoordinatorCommand(batch.Id, Guid.Empty, "Ms. Nabila Rahman"),
+                CancellationToken.None));
+        var longName = await Assert.ThrowsAsync<AcademicInputException>(() =>
+            handler.Handle(
+                new AssignBatchCoordinatorCommand(batch.Id, Guid.NewGuid(), new string('A', 201)),
+                CancellationToken.None));
+
+        Assert.Equal("coordinatorName", missingName.Field);
+        Assert.Equal("coordinatorUserId", missingUserId.Field);
+        Assert.Equal("coordinatorUserId", emptyUserId.Field);
+        Assert.Equal("coordinatorName", longName.Field);
+        Assert.Null(batch.CoordinatorUserId);
+        Assert.Null(batch.CoordinatorName);
+        Assert.Equal(0, store.SaveChangesCount);
     }
 
     [Fact]

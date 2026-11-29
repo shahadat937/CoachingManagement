@@ -45,13 +45,14 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
 
-// Dev convenience. Replace with EF Core migrations before production.
+// Temporary schema bootstrap until EF Core migrations replace EnsureCreated.
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<AcademicDbContext>().Database.EnsureCreated();
 
+app.Services.EnsureAcademicSetupSchema();
+
 if (app.Environment.IsDevelopment())
 {
-    app.Services.EnsureAcademicSetupSchema();
     await app.Services.SeedAsync(app.Environment, app.Configuration);
 }
 
