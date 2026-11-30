@@ -6,6 +6,7 @@ import {
   AttendanceSession,
   AttendanceStudent,
   AttendanceStatus,
+  CreateBatchSessionRequest,
   CreateSessionRequest,
   MonthlyAttendanceHistory,
   SaveAttendanceRegisterRequest,
@@ -18,6 +19,10 @@ export class AttendanceApi {
 
   createSession(req: CreateSessionRequest) {
     return this.http.post<{ id: string }>(`${this.base}/sessions`, req);
+  }
+
+  createBatchSession(req: CreateBatchSessionRequest) {
+    return this.http.post<{ id: string }>(`${this.base}/sessions/batch`, req);
   }
 
   sessions(classLevel: number, startsFrom: string, startsTo: string, batchId?: string) {

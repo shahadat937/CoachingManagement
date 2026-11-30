@@ -28,6 +28,19 @@ public class AttendanceController(ISender sender) : ControllerBase
         }
     }
 
+    [HttpPost("sessions/batch")]
+    public async Task<IActionResult> CreateBatchSession(CreateBatchAttendanceSessionCommand cmd, CancellationToken ct)
+    {
+        try
+        {
+            return Created(string.Empty, new { id = await sender.Send(cmd, ct) });
+        }
+        catch (AttendanceInputException exception)
+        {
+            return AttendanceValidationProblem(exception);
+        }
+    }
+
     [HttpGet("sessions")]
     public async Task<IActionResult> Sessions(
         [FromQuery] int? classLevel,

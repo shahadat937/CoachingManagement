@@ -1,5 +1,6 @@
 export type AttendanceStatus = 'Present' | 'Late' | 'Absent' | 'Excused';
 export type AttendanceSource = 'Device' | 'Manual';
+export type AttendanceSessionKind = 'Subject' | 'Batch';
 
 export interface AttendanceRow {
   studentId: string;
@@ -19,13 +20,23 @@ export interface CreateSessionRequest {
   endsAt: string;
 }
 
+export interface CreateBatchSessionRequest {
+  classLevel: number; // 1..12
+  batchId: string;
+  batchName: string;
+  roomCode: string;
+  startsAt: string;
+  endsAt: string;
+}
+
 export interface AttendanceSession {
   id: string;
+  sessionKind: AttendanceSessionKind;
   classLevel: number;
   batchId: string | null;
   batchName: string | null;
-  subjectId: string;
-  subjectName: string;
+  subjectId: string | null;
+  subjectName: string | null;
   roomCode: string;
   startsAt: string;
   endsAt: string;
@@ -61,7 +72,8 @@ export interface AttendanceStudent {
 
 export interface MonthlyAttendanceHistoryEntry {
   sessionId: string;
-  subjectName: string;
+  sessionKind: AttendanceSessionKind;
+  subjectName: string | null;
   roomCode: string;
   startsAt: string;
   endsAt: string;

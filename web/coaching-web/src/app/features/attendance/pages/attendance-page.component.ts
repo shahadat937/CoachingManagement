@@ -10,6 +10,7 @@ import {
   AttendanceRegister,
   AttendanceRegisterRow,
   AttendanceSession,
+  AttendanceSessionKind,
   AttendanceSource,
   AttendanceStatus,
 } from '../data/attendance.models';
@@ -26,7 +27,7 @@ import {
     .class-panel, .panel, .register-panel { background: #fff; border: 1px solid #e5eaf4; border-radius: 1rem; overflow: hidden; } .class-panel { margin-bottom: 1rem; padding: 1rem; } .section-head { align-items: flex-start; display: flex; gap: .8rem; justify-content: space-between; margin-bottom: .8rem; } .section-head h2 { color: #31445f; font-size: .95rem; margin: 0; } .section-head p { color: #8391a5; font-size: .71rem; line-height: 1.4; margin: .22rem 0 0; }
     .class-grid { display: grid; gap: .45rem; grid-template-columns: repeat(6, minmax(0, 1fr)); } .class-choice { background: #fafbfe; border: 1px solid #e5eaf4; border-radius: .67rem; color: #52627a; cursor: pointer; font: inherit; font-size: .72rem; font-weight: 800; padding: .6rem .35rem; transition: background .16s ease, border-color .16s ease, color .16s ease; } .class-choice:hover { border-color: #c4c0f8; } .class-choice.selected { background: #6259e9; border-color: #6259e9; color: #fff; box-shadow: 0 6px 14px rgba(91, 80, 224, .18); }
     .workspace { display: grid; gap: 1rem; grid-template-columns: minmax(18rem, .88fr) minmax(20rem, 1.12fr); margin-bottom: 1rem; } .panel-head { align-items: flex-start; border-bottom: 1px solid #edf0f5; display: flex; gap: .8rem; justify-content: space-between; padding: 1rem 1.1rem; } .panel-head h2 { color: #30425f; font-size: .95rem; margin: 0; } .panel-head p { color: #8492a7; font-size: .7rem; line-height: 1.4; margin: .24rem 0 0; } .date-control { display: grid; gap: .28rem; } .date-control label { color: #718199; font-size: .63rem; font-weight: 800; text-align: right; } input, select { background: #fff; border: 1px solid #dce4f0; border-radius: .56rem; color: #334761; font: inherit; font-size: .75rem; min-width: 0; outline: 0; padding: .58rem .62rem; width: 100%; } input:focus, select:focus { border-color: #7169eb; box-shadow: 0 0 0 3px rgba(113, 105, 235, .12); } select:disabled, input:disabled { background: #f7f8fc; color: #8997aa; cursor: not-allowed; }
-    .composer { display: grid; gap: .7rem; padding: .95rem 1.1rem 1.1rem; } .field-grid { display: grid; gap: .65rem; grid-template-columns: minmax(0, 1.35fr) minmax(7rem, .75fr); } .field { display: grid; gap: .3rem; } .field label { color: #62738a; font-size: .67rem; font-weight: 800; } .time-grid { display: grid; gap: .65rem; grid-template-columns: repeat(2, minmax(0, 1fr)); } .form-hint { color: #8997aa; font-size: .66rem; line-height: 1.4; margin: 0; } .form-hint.warning { color: #a56f28; } .primary, .secondary { border-radius: .6rem; cursor: pointer; font: inherit; font-size: .72rem; font-weight: 800; padding: .62rem .76rem; } .primary { background: #6159e9; border: 0; box-shadow: 0 7px 16px rgba(91, 80, 224, .18); color: #fff; } .secondary { background: #fff; border: 1px solid #dbe2ee; color: #596b85; } .primary:disabled, .secondary:disabled { cursor: not-allowed; opacity: .58; }
+    .composer { display: grid; gap: .7rem; padding: .95rem 1.1rem 1.1rem; } .mode-toggle { background: #f7f8fc; border: 1px solid #e1e6f0; border-radius: .62rem; display: grid; gap: .28rem; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .25rem; } .mode-toggle button { background: transparent; border: 0; border-radius: .43rem; color: #62738a; cursor: pointer; font: inherit; font-size: .68rem; font-weight: 800; padding: .48rem .42rem; } .mode-toggle button.selected { background: #fff; box-shadow: 0 2px 6px rgba(48, 68, 95, .12); color: #5d55d5; } .mode-toggle button:disabled { cursor: not-allowed; opacity: .58; } .field-grid { display: grid; gap: .65rem; grid-template-columns: minmax(0, 1.35fr) minmax(7rem, .75fr); } .field { display: grid; gap: .3rem; } .field label { color: #62738a; font-size: .67rem; font-weight: 800; } .time-grid { display: grid; gap: .65rem; grid-template-columns: repeat(2, minmax(0, 1fr)); } .form-hint { color: #8997aa; font-size: .66rem; line-height: 1.4; margin: 0; } .form-hint.warning { color: #a56f28; } .primary, .secondary { border-radius: .6rem; cursor: pointer; font: inherit; font-size: .72rem; font-weight: 800; padding: .62rem .76rem; } .primary { background: #6159e9; border: 0; box-shadow: 0 7px 16px rgba(91, 80, 224, .18); color: #fff; } .secondary { background: #fff; border: 1px solid #dbe2ee; color: #596b85; } .primary:disabled, .secondary:disabled { cursor: not-allowed; opacity: .58; }
     .sessions { list-style: none; margin: 0; padding: 0; } .session { border-bottom: 1px solid #eef1f6; } .session:last-child { border-bottom: 0; } .session button { background: #fff; border: 0; cursor: pointer; display: grid; gap: .22rem; padding: .82rem 1.1rem; text-align: left; width: 100%; } .session button:hover { background: #fafbfe; } .session button.selected { background: linear-gradient(100deg, #f1f0ff, #fbfbff); box-shadow: inset 3px 0 #6259e9; } .session-top { align-items: center; display: flex; gap: .6rem; justify-content: space-between; } .session strong { color: #354963; font-size: .77rem; } .session-time, .session-room { color: #8090a5; font-size: .66rem; } .tag { background: #edf8f4; border-radius: 100px; color: #168362; font-size: .62rem; font-weight: 850; padding: .25rem .43rem; white-space: nowrap; } .empty { color: #8492a7; font-size: .76rem; line-height: 1.45; margin: 0; padding: 1.3rem 1.1rem; text-align: center; }
     .register-panel { margin-top: 1rem; } .register-head { align-items: flex-start; background: linear-gradient(110deg, #f5f4ff, #f7fcff); border-bottom: 1px solid #e5e9f5; display: flex; gap: 1rem; justify-content: space-between; padding: 1rem 1.1rem; } .register-head h2 { color: #2e405e; font-size: 1rem; margin: 0; } .register-meta { color: #7b8ba2; font-size: .7rem; line-height: 1.45; margin: .28rem 0 0; } .summary { display: grid; gap: .5rem; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: .85rem 1.1rem; } .metric { border: 1px solid #e6ebf4; border-radius: .68rem; padding: .58rem .62rem; } .metric span { color: #7b8ba1; display: block; font-size: .61rem; font-weight: 800; } .metric strong { color: #304560; display: block; font-size: 1rem; margin-top: .26rem; } .metric.present { border-top: 3px solid #2aa77a; } .metric.late { border-top: 3px solid #e09a43; } .metric.absent { border-top: 3px solid #d46b76; } .metric.excused { border-top: 3px solid #8278e5; }
     .register-actions { align-items: center; border-bottom: 1px solid #edf0f5; display: flex; flex-wrap: wrap; gap: .55rem; justify-content: space-between; padding: .75rem 1.1rem; } .quick-actions { display: flex; flex-wrap: wrap; gap: .42rem; } .quick-actions button { background: #f7f8fc; border: 1px solid #e1e6f0; border-radius: .45rem; color: #5e7089; cursor: pointer; font: inherit; font-size: .65rem; font-weight: 800; padding: .4rem .5rem; } .quick-actions button:hover { border-color: #cfcaf8; color: #6159e9; } .save-copy { color: #78879d; font-size: .67rem; margin: 0 auto 0 0; } .table-wrap { overflow-x: auto; } table { border-collapse: collapse; min-width: 48rem; width: 100%; } th { background: #fafbfe; border-bottom: 1px solid #e9edf5; color: #78879f; font-size: .63rem; letter-spacing: .06em; padding: .66rem .85rem; text-align: left; text-transform: uppercase; } td { border-bottom: 1px solid #eef1f6; color: #4a5d77; font-size: .73rem; padding: .72rem .85rem; vertical-align: middle; } tr:last-child td { border-bottom: 0; } .student { color: #314661; font-weight: 800; } .source, .marked-at { color: #8290a4; font-size: .67rem; } .status { border-radius: 100px; display: inline-flex; font-size: .63rem; font-weight: 850; padding: .27rem .46rem; } .status.Present { background: #e7f8f1; color: #168663; } .status.Late { background: #fff4e8; color: #c87835; } .status.Absent { background: #fff0f1; color: #c45761; } .status.Excused { background: #f0efff; color: #695ee2; } .status.unmarked { background: #f1f3f7; color: #7f8ca0; } .mark-actions { display: flex; flex-wrap: wrap; gap: .3rem; } .mark-actions button { background: #fff; border: 1px solid #dfe5ee; border-radius: .42rem; color: #63748d; cursor: pointer; font: inherit; font-size: .62rem; font-weight: 800; padding: .32rem .4rem; } .mark-actions button:hover, .mark-actions button.selected { background: #f0efff; border-color: #cfcaf8; color: #5d55d5; } .mark-actions button:disabled { cursor: default; opacity: .5; }
@@ -69,6 +70,14 @@ import {
         </header>
         <div class="composer">
           <div class="field">
+            <label>{{ i18n.t('attendance.sessionMode') }}</label>
+            <div class="mode-toggle" role="group" [attr.aria-label]="i18n.t('attendance.sessionMode')">
+              <button type="button" [class.selected]="sessionKind === 'Subject'" (click)="selectSessionKind('Subject')" [disabled]="creating()" [attr.aria-pressed]="sessionKind === 'Subject'">{{ i18n.t('attendance.subjectAttendance') }}</button>
+              <button type="button" [class.selected]="sessionKind === 'Batch'" (click)="selectSessionKind('Batch')" [disabled]="creating()" [attr.aria-pressed]="sessionKind === 'Batch'">{{ i18n.t('attendance.batchAttendance') }}</button>
+            </div>
+          </div>
+          @if (sessionKind === 'Subject') {
+          <div class="field">
             <label for="attendance-subject">{{ i18n.t('attendance.subject') }}</label>
             <select id="attendance-subject" [ngModel]="selectedSubjectId" (ngModelChange)="selectedSubjectId = $event" [disabled]="subjectsLoading() || creating() || !subjects().length">
               <option value="">{{ i18n.t('attendance.chooseSubject') }}</option>
@@ -76,6 +85,9 @@ import {
             </select>
           </div>
           @if (!subjectsLoading() && !subjects().length) { <p class="form-hint warning">{{ i18n.t('attendance.noSubjects') }}</p> }
+          } @else {
+            <p class="form-hint">{{ i18n.t('attendance.batchAttendanceHint') }}</p>
+          }
           <div class="field">
             <label for="attendance-batch">{{ i18n.t('attendance.batch') }}</label>
             <select id="attendance-batch" [ngModel]="selectedBatchId" (ngModelChange)="selectedBatchId = $event" [disabled]="batchesLoading() || creating() || !batches().length">
@@ -93,7 +105,7 @@ import {
             <div class="field"><label for="attendance-end">{{ i18n.t('attendance.endTime') }}</label><input id="attendance-end" type="time" [ngModel]="endTime" (ngModelChange)="endTime = $event" [disabled]="creating()" /></div>
           </div>
           <p class="form-hint">{{ i18n.t('attendance.sessionHint') }}</p>
-          <button class="primary" type="button" (click)="createSession()" [disabled]="creating() || subjectsLoading() || batchesLoading() || !subjects().length || !batches().length">{{ creating() ? i18n.t('attendance.creatingSession') : i18n.t('attendance.createSession') }}</button>
+          <button class="primary" type="button" (click)="createSession()" [disabled]="creating() || batchesLoading() || !batches().length || (sessionKind === 'Subject' && (subjectsLoading() || !subjects().length))">{{ creating() ? i18n.t('attendance.creatingSession') : i18n.t('attendance.createSession') }}</button>
         </div>
       </section>
 
@@ -111,7 +123,7 @@ import {
           <ul class="sessions">
             @for (session of sessions(); track session.id) {
               <li class="session"><button type="button" [class.selected]="selectedSessionId() === session.id" (click)="selectSession(session.id)" [attr.aria-pressed]="selectedSessionId() === session.id">
-                <span class="session-top"><strong>{{ session.subjectName }}</strong><span class="tag">{{ classLabel(session.classLevel) }} / {{ batchLabel(session.batchName) }}</span></span>
+                <span class="session-top"><strong>{{ sessionLabel(session) }}</strong><span class="tag">{{ classLabel(session.classLevel) }} / {{ batchLabel(session.batchName) }}</span></span>
                 <span class="session-time">{{ formatTime(session.startsAt) }} – {{ formatTime(session.endsAt) }}</span>
                 <span class="session-room">{{ i18n.t('attendance.room') }}: {{ session.roomCode }}</span>
               </button></li>
@@ -126,7 +138,7 @@ import {
         <header class="register-head">
           <div>
             <p class="eyebrow">{{ i18n.t('attendance.liveRegister') }}</p>
-            <h2 id="register-title">{{ session.subjectName }}</h2>
+            <h2 id="register-title">{{ sessionLabel(session) }}</h2>
             <p class="register-meta">{{ classLabel(session.classLevel) }} · {{ session.roomCode }} · {{ formatDateTime(session.startsAt) }} – {{ formatTime(session.endsAt) }}</p>
             <p class="register-meta">{{ i18n.t('attendance.batch') }}: {{ batchLabel(session.batchName) }}</p>
           </div>
@@ -207,6 +219,7 @@ export class AttendancePageComponent implements OnInit {
   readonly success = signal<string | null>(null);
 
   selectedSubjectId = '';
+  sessionKind: AttendanceSessionKind = 'Subject';
   selectedBatchId = '';
   sessionListBatchId = '';
   roomCode = '';
@@ -255,6 +268,15 @@ export class AttendancePageComponent implements OnInit {
     this.loadClassContext();
   }
 
+  selectSessionKind(sessionKind: AttendanceSessionKind): void {
+    if (sessionKind === this.sessionKind || this.creating()) {
+      return;
+    }
+
+    this.sessionKind = sessionKind;
+    this.clearFeedback();
+  }
+
   selectDate(date: string): void {
     if (!isDateInput(date) || date === this.selectedDate()) {
       return;
@@ -299,12 +321,13 @@ export class AttendancePageComponent implements OnInit {
       return;
     }
 
+    const sessionKind = this.sessionKind;
     const subject = this.subjects().find((candidate) => candidate.id === this.selectedSubjectId);
     const batch = this.batches().find((candidate) => candidate.id === this.selectedBatchId);
     const roomCode = normalize(this.roomCode);
     const startsAt = localDateTime(this.selectedDate(), this.startTime);
     const endsAt = localDateTime(this.selectedDate(), this.endTime);
-    if (!subject) {
+    if (sessionKind === 'Subject' && !subject) {
       this.showError('attendance.error.chooseSubject');
       return;
     }
@@ -323,19 +346,32 @@ export class AttendancePageComponent implements OnInit {
 
     this.creating.set(true);
     this.clearFeedback();
-    this.attendanceApi.createSession({
-      classLevel: this.selectedClassLevel(),
-      batchId: batch.id,
-      batchName: batch.name,
-      subjectId: subject.id,
-      subjectName: subject.name,
-      roomCode,
-      startsAt: startsAt.toISOString(),
-      endsAt: endsAt.toISOString(),
-    }).subscribe({
+    const createRequest = sessionKind === 'Batch'
+      ? this.attendanceApi.createBatchSession({
+        classLevel: this.selectedClassLevel(),
+        batchId: batch.id,
+        batchName: batch.name,
+        roomCode,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+      })
+      : this.attendanceApi.createSession({
+        classLevel: this.selectedClassLevel(),
+        batchId: batch.id,
+        batchName: batch.name,
+        subjectId: subject!.id,
+        subjectName: subject!.name,
+        roomCode,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+      });
+
+    createRequest.subscribe({
       next: ({ id }) => {
         this.creating.set(false);
-        this.success.set(this.i18n.t('attendance.success.sessionCreated', { subjectName: subject.name }));
+        this.success.set(sessionKind === 'Batch'
+          ? this.i18n.t('attendance.success.batchSessionCreated', { batchName: batch.name })
+          : this.i18n.t('attendance.success.sessionCreated', { subjectName: subject!.name }));
         this.sessionListBatchId = batch.id;
         this.loadSessions(id);
       },
@@ -446,6 +482,12 @@ export class AttendancePageComponent implements OnInit {
 
   batchLabel(batchName: string | null): string {
     return batchName || this.i18n.t('attendance.unassignedBatch');
+  }
+
+  sessionLabel(session: AttendanceSession): string {
+    return session.sessionKind === 'Batch'
+      ? this.i18n.t('attendance.batchAttendance')
+      : session.subjectName || this.i18n.t('attendance.subjectAttendance');
   }
 
   dateLabel(value: string): string {

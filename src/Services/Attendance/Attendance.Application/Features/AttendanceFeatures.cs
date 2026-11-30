@@ -17,8 +17,9 @@ public sealed class AttendanceNotFoundException(string message) : Exception(mess
 public sealed record AttendanceSessionResponse(
     Guid Id,
     int ClassLevel,
-    Guid SubjectId,
-    string SubjectName,
+    AttendanceSessionKind SessionKind,
+    Guid? SubjectId,
+    string? SubjectName,
     string RoomCode,
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
@@ -29,6 +30,7 @@ public sealed record AttendanceSessionResponse(
     public static AttendanceSessionResponse From(ClassSession session) => new(
         session.Id,
         session.ClassLevel,
+        session.SessionKind,
         session.SubjectId,
         session.SubjectName,
         session.RoomCode,
@@ -61,7 +63,8 @@ public sealed record AttendanceStudentResponse(
 
 public sealed record MonthlyAttendanceEntry(
     Guid SessionId,
-    string SubjectName,
+    AttendanceSessionKind SessionKind,
+    string? SubjectName,
     string RoomCode,
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
@@ -116,6 +119,44 @@ public class CreateSessionHandler(IAttendanceStore store) : IRequestHandler<Crea
         await store.AddSessionAsync(s, ct);
         await store.SaveChangesAsync(ct);
         return s.Id;
+    }
+}
+
+// ---- Batch-wide attendance (manual register, no subject) ----
+public record CreateBatchAttendanceSessionCommand(
+    int ClassLevel,
+    Guid? BatchId,
+    string? BatchName,
+    string? RoomCode,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt) : IRequest<Guid>;
+
+public class CreateBatchAttendanceSessionValidator : AbstractValidator<CreateBatchAttendanceSessionCommand>
+{
+    public CreateBatchAttendanceSessionValidator()
+    {
+        RuleFor(x => x.ClassLevel).InclusiveBetween(1, 12);
+        RuleFor(x => x.RoomCode).NotEmpty();
+        RuleFor(x => x.EndsAt).GreaterThan(x => x.StartsAt);
+    }
+}
+
+public class CreateBatchAttendanceSessionHandler(IAttendanceStore store)
+    : IRequestHandler<CreateBatchAttendanceSessionCommand, Guid>
+{
+    public async Task<Guid> Handle(CreateBatchAttendanceSessionCommand command, CancellationToken ct)
+    {
+        var input = AttendanceInput.ValidateBatchSession(command);
+        var session = ClassSession.CreateBatch(
+            input.ClassLevel,
+            input.BatchId,
+            input.BatchName,
+            input.RoomCode,
+            input.StartsAt,
+            input.EndsAt);
+        await store.AddSessionAsync(session, ct);
+        await store.SaveChangesAsync(ct);
+        return session.Id;
     }
 }
 
@@ -317,6 +358,7 @@ public sealed class GetStudentMonthlyAttendanceHandler(IAttendanceStore store)
         var entries = attendance
             .Select(item => new MonthlyAttendanceEntry(
                 item.Session.Id,
+                item.Session.SessionKind,
                 item.Session.SubjectName,
                 item.Session.RoomCode,
                 item.Session.StartsAt,
@@ -440,6 +482,14 @@ internal sealed record ValidatedSessionInput(
     Guid? BatchId,
     string? BatchName);
 
+internal sealed record ValidatedBatchSessionInput(
+    int ClassLevel,
+    Guid BatchId,
+    string BatchName,
+    string RoomCode,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt);
+
 internal sealed record ValidatedStudentSearch(
     string? Search,
     int? ClassLevel,
@@ -475,6 +525,25 @@ internal static class AttendanceInput
             command.EndsAt,
             batch.BatchId,
             batch.BatchName);
+    }
+
+    public static ValidatedBatchSessionInput ValidateBatchSession(CreateBatchAttendanceSessionCommand command)
+    {
+        ValidateClassLevel(command.ClassLevel);
+        if (command.EndsAt <= command.StartsAt)
+            throw new AttendanceInputException("endsAt", "Session end time must be after the start time.");
+
+        var batch = ValidateBatch(command.BatchId, command.BatchName);
+        if (batch.BatchId is null || batch.BatchName is null)
+            throw new AttendanceInputException("batchId", "A batch is required for batch-wide attendance.");
+
+        return new ValidatedBatchSessionInput(
+            command.ClassLevel,
+            batch.BatchId.Value,
+            batch.BatchName,
+            NormalizeRequired(command.RoomCode, "roomCode", "Room", 60),
+            command.StartsAt,
+            command.EndsAt);
     }
 
     public static ValidatedSessionFilter ValidateSessionFilter(

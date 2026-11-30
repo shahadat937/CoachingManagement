@@ -39,6 +39,74 @@ public class AttendanceFlowTests
     }
 
     [Fact]
+    public async Task Subject_session_creation_remains_subject_kind_and_requires_a_subject()
+    {
+        var store = new InMemoryAttendanceStore();
+        var handler = new CreateSessionHandler(store);
+        var subjectId = Guid.NewGuid();
+
+        var sessionId = await handler.Handle(new CreateSessionCommand(
+            8,
+            subjectId,
+            "Mathematics",
+            "A-101",
+            SessionStart,
+            SessionStart.AddHours(1)), CancellationToken.None);
+
+        var session = Assert.Single(store.Sessions);
+        Assert.Equal(sessionId, session.Id);
+        Assert.Equal(AttendanceSessionKind.Subject, session.SessionKind);
+        Assert.Equal(subjectId, session.SubjectId);
+        Assert.Equal("Mathematics", session.SubjectName);
+
+        var missingSubject = await Assert.ThrowsAsync<AttendanceInputException>(() => handler.Handle(
+            new CreateSessionCommand(
+                8,
+                Guid.Empty,
+                "Mathematics",
+                "A-101",
+                SessionStart,
+                SessionStart.AddHours(1)), CancellationToken.None));
+
+        Assert.Equal("subjectId", missingSubject.Field);
+    }
+
+    [Fact]
+    public async Task Batch_session_creation_requires_a_batch_and_returns_a_manual_batch_session()
+    {
+        var store = new InMemoryAttendanceStore();
+        var handler = new CreateBatchAttendanceSessionHandler(store);
+        var batchId = Guid.NewGuid();
+
+        var sessionId = await handler.Handle(new CreateBatchAttendanceSessionCommand(
+            8,
+            batchId,
+            "Morning",
+            "A-101",
+            SessionStart,
+            SessionStart.AddHours(1)), CancellationToken.None);
+
+        var session = Assert.Single(store.Sessions);
+        Assert.Equal(sessionId, session.Id);
+        Assert.Equal(AttendanceSessionKind.Batch, session.SessionKind);
+        Assert.Equal(batchId, session.BatchId);
+        Assert.Equal("Morning", session.BatchName);
+        Assert.Null(session.SubjectId);
+        Assert.Null(session.SubjectName);
+
+        var missingBatch = await Assert.ThrowsAsync<AttendanceInputException>(() => handler.Handle(
+            new CreateBatchAttendanceSessionCommand(
+                8,
+                null,
+                null,
+                "A-101",
+                SessionStart,
+                SessionStart.AddHours(1)), CancellationToken.None));
+
+        Assert.Equal("batchId", missingBatch.Field);
+    }
+
+    [Fact]
     public async Task Device_punch_marks_once_and_publishes_an_attendance_event()
     {
         var studentId = Guid.NewGuid();
@@ -455,7 +523,7 @@ public class AttendanceFlowTests
     {
         var morningBatch = Guid.NewGuid();
         var eveningBatch = Guid.NewGuid();
-        var session = CreateBatchSession(morningBatch, "Morning");
+        var session = CreateBatchWideSession(morningBatch, "Morning");
         var inBatch = new StudentRef
         {
             StudentId = Guid.NewGuid(), FullName = "Morning Learner", ClassLevel = 8, BatchId = morningBatch, BatchName = "Morning",
@@ -480,6 +548,8 @@ public class AttendanceFlowTests
         var register = await new GetSessionRegisterHandler(store).Handle(
             new GetSessionRegisterQuery(session.Id), CancellationToken.None);
 
+        Assert.Equal(AttendanceSessionKind.Batch, register.Session.SessionKind);
+        Assert.Null(register.Session.SubjectName);
         Assert.Contains(register.Rows, row => row.StudentId == inBatch.StudentId && row.Status is null);
         Assert.Contains(register.Rows, row => row.StudentId == otherBatchWithHistoricMark.StudentId && row.Status == "Present");
         Assert.DoesNotContain(register.Rows, row => row.StudentId == otherBatchUnmarked.StudentId);
@@ -536,6 +606,28 @@ public class AttendanceFlowTests
     }
 
     [Fact]
+    public async Task Device_punch_ignores_a_manual_only_batch_session()
+    {
+        var batchId = Guid.NewGuid();
+        var batchSession = CreateBatchWideSession(batchId, "Morning");
+        var student = new StudentRef
+        {
+            StudentId = Guid.NewGuid(), FullName = "Amina Rahman", ClassLevel = 8,
+            BatchId = batchId, BatchName = "Morning", DeviceUserId = "batch-only-device",
+        };
+        var store = new InMemoryAttendanceStore { Student = student };
+        store.Sessions.Add(batchSession);
+        var handler = new RecordDevicePunchHandler(store, new RecordingEventBus());
+
+        var accepted = await handler.Handle(
+            new RecordDevicePunchCommand("batch-only-device", "A-101", SessionStart.AddMinutes(5), "DEV-01"),
+            CancellationToken.None);
+
+        Assert.False(accepted);
+        Assert.Empty(store.Records);
+    }
+
+    [Fact]
     public async Task Monthly_history_includes_class_wide_and_own_batch_sessions_but_excludes_other_batches()
     {
         var batchId = Guid.NewGuid();
@@ -564,6 +656,29 @@ public class AttendanceFlowTests
         Assert.Contains(report.Entries, entry => entry.SessionId == historicalOtherBatch.Id && entry.Status == "Present");
     }
 
+    [Fact]
+    public async Task Monthly_history_includes_batch_wide_attendance_with_its_session_kind()
+    {
+        var batchId = Guid.NewGuid();
+        var student = new StudentRef
+        {
+            StudentId = Guid.NewGuid(), FullName = "Amina Rahman", ClassLevel = 8,
+            BatchId = batchId, BatchName = "Morning",
+        };
+        var session = CreateBatchWideSession(batchId, "Morning");
+        var store = new InMemoryAttendanceStore();
+        store.StudentRefs.Add(student);
+        store.Sessions.Add(session);
+
+        var report = await new GetStudentMonthlyAttendanceHandler(store).Handle(
+            new GetStudentMonthlyAttendanceQuery(student.StudentId, "2026-11"), CancellationToken.None);
+
+        var entry = Assert.Single(report.Entries);
+        Assert.Equal(session.Id, entry.SessionId);
+        Assert.Equal(AttendanceSessionKind.Batch, entry.SessionKind);
+        Assert.Null(entry.SubjectName);
+    }
+
     private static ClassSession CreateSession() => new(
         classLevel: 8,
         subjectId: Guid.NewGuid(),
@@ -589,6 +704,15 @@ public class AttendanceFlowTests
         endsAt: (startsAt ?? SessionStart).AddHours(1),
         batchId: batchId,
         batchName: batchName);
+
+    private static ClassSession CreateBatchWideSession(Guid batchId, string batchName, DateTimeOffset? startsAt = null) =>
+        ClassSession.CreateBatch(
+            classLevel: 8,
+            batchId: batchId,
+            batchName: batchName,
+            roomCode: "A-101",
+            startsAt: startsAt ?? SessionStart,
+            endsAt: (startsAt ?? SessionStart).AddHours(1));
 
     private sealed class InMemoryAttendanceStore : IAttendanceStore
     {
@@ -637,7 +761,8 @@ public class AttendanceFlowTests
             CancellationToken ct)
         {
             var candidates = AllSessions.Where(session =>
-                session.ClassLevel == classLevel
+                session.SessionKind == AttendanceSessionKind.Subject
+                && session.ClassLevel == classLevel
                 && session.RoomCode == roomCode
                 && session.AcceptsPunchAt(at));
             var matchingBatch = batchId is null

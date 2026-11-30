@@ -16,6 +16,7 @@ public class AttendanceDbContext(DbContextOptions<AttendanceDbContext> options) 
             e.HasIndex(x => new { x.ClassLevel, x.RoomCode, x.StartsAt });
             e.HasIndex(x => new { x.ClassLevel, x.BatchId, x.RoomCode, x.StartsAt });
             e.Property(x => x.BatchName).HasMaxLength(100);
+            e.Property(x => x.SessionKind).HasDefaultValue(AttendanceSessionKind.Subject);
         });
         b.Entity<AttendanceRecord>(e =>
         {

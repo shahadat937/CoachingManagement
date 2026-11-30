@@ -9,6 +9,7 @@ import {
   AttendanceStatus,
   AttendanceStudent,
   MonthlyAttendanceHistory,
+  MonthlyAttendanceHistoryEntry,
 } from '../data/attendance.models';
 
 @Component({
@@ -87,7 +88,7 @@ import {
         <div class="table-wrap">
           @if (report.entries.length) {
             <table><thead><tr><th>{{ i18n.t('attendance.historyDate') }}</th><th>{{ i18n.t('attendance.historySubject') }}</th><th>{{ i18n.t('attendance.room') }}</th><th>{{ i18n.t('attendance.status') }}</th><th>{{ i18n.t('attendance.source') }}</th><th>{{ i18n.t('attendance.markedAt') }}</th></tr></thead><tbody>
-              @for (entry of report.entries; track entry.sessionId) { <tr><td class="muted">{{ formatDate(entry.startsAt) }}</td><td class="subject">{{ entry.subjectName }}</td><td class="muted">{{ entry.roomCode }}</td><td><span class="status" [class]="entry.status ?? 'unmarked'">{{ statusLabel(entry.status) }}</span></td><td class="muted">{{ sourceLabel(entry.source) }}</td><td class="muted">{{ formatDateTime(entry.markedAt) }}</td></tr> }
+              @for (entry of report.entries; track entry.sessionId) { <tr><td class="muted">{{ formatDate(entry.startsAt) }}</td><td class="subject">{{ historyEntryLabel(entry) }}</td><td class="muted">{{ entry.roomCode }}</td><td><span class="status" [class]="entry.status ?? 'unmarked'">{{ statusLabel(entry.status) }}</span></td><td class="muted">{{ sourceLabel(entry.source) }}</td><td class="muted">{{ formatDateTime(entry.markedAt) }}</td></tr> }
             </tbody></table>
           } @else { <p class="empty">{{ i18n.t('attendance.historyNoEntries') }}</p> }
         </div>
@@ -175,6 +176,12 @@ export class StudentAttendanceHistoryComponent implements OnInit {
       return this.i18n.t('attendance.notMarked');
     }
     return this.i18n.t(source === 'Device' ? 'attendance.device' : 'attendance.manual');
+  }
+
+  historyEntryLabel(entry: MonthlyAttendanceHistoryEntry): string {
+    return entry.sessionKind === 'Batch'
+      ? this.i18n.t('attendance.batchAttendance')
+      : entry.subjectName || this.i18n.t('attendance.subjectAttendance');
   }
 
   formatMonth(value: string): string {

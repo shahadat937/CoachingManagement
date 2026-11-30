@@ -4,9 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Coaching.Attendance.Infrastructure;
 
 /// <summary>
-/// Adds student activity state to development databases that predate soft
-/// deactivation. Replace this compatibility step with EF Core migrations before
-/// a production deployment.
+/// Adds student-read-model and session compatibility columns to development
+/// databases created before soft deactivation, batch attendance, and batch-wide
+/// manual sessions. Replace this compatibility step with EF Core migrations
+/// before a production deployment.
 /// </summary>
 public static class AttendanceStudentRefSchemaInitializer
 {
@@ -38,6 +39,18 @@ public static class AttendanceStudentRefSchemaInitializer
         db.Database.ExecuteSqlRaw("""
             ALTER TABLE "Sessions"
             ADD COLUMN IF NOT EXISTS "BatchName" character varying(100) NULL;
+            """);
+        db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "Sessions"
+            ADD COLUMN IF NOT EXISTS "SessionKind" integer NOT NULL DEFAULT 1;
+            """);
+        db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "Sessions"
+            ALTER COLUMN "SubjectId" DROP NOT NULL;
+            """);
+        db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "Sessions"
+            ALTER COLUMN "SubjectName" DROP NOT NULL;
             """);
         db.Database.ExecuteSqlRaw("""
             CREATE INDEX IF NOT EXISTS "IX_Students_ClassLevel_BatchId"

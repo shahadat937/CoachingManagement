@@ -39,7 +39,10 @@ public class AttendanceStore(AttendanceDbContext db) : IAttendanceStore
         DateTimeOffset at,
         CancellationToken ct)
     {
-        var candidates = db.Sessions.Where(x => x.ClassLevel == classLevel && x.RoomCode == roomCode
+        // Batch-wide sessions are manually marked registers; devices continue to
+        // resolve only a subject period so overlapping registers are unambiguous.
+        var candidates = db.Sessions.Where(x => x.SessionKind == AttendanceSessionKind.Subject
+                                              && x.ClassLevel == classLevel && x.RoomCode == roomCode
                                               && x.StartsAt <= at.AddMinutes(15) && x.EndsAt >= at);
 
         // When a class has overlapping batch sessions in the same room, a device
