@@ -43,6 +43,7 @@ public sealed record AttendanceSessionResponse(
 
 public sealed record AttendanceRegisterRow(
     Guid StudentId,
+    string? StudentNo,
     string FullName,
     string? Status,
     string? Source,
@@ -275,6 +276,7 @@ public sealed class GetSessionRegisterHandler(IAttendanceStore store)
                 records.TryGetValue(student.StudentId, out var record);
                 return new AttendanceRegisterRow(
                     student.StudentId,
+                    student.StudentNo,
                     student.FullName,
                     record?.Status.ToString(),
                     record?.Source.ToString(),
@@ -289,6 +291,7 @@ public sealed class GetSessionRegisterHandler(IAttendanceStore store)
             var student = await store.GetStudentRefAsync(record.StudentId, ct);
             rows[record.StudentId] = new AttendanceRegisterRow(
                 record.StudentId,
+                student?.StudentNo,
                 student?.FullName ?? $"Student {record.StudentId}",
                 record.Status.ToString(),
                 record.Source.ToString(),

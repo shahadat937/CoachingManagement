@@ -52,5 +52,6 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<AttendanceDbContext>().Database.EnsureCreated();
 
 app.Services.EnsureAttendanceStudentRefSchema();
+await app.Services.SeedAttendanceDemoDataAsync(app.Environment, app.Configuration);
 
 app.Run();

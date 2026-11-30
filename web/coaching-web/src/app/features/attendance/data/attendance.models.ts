@@ -45,6 +45,7 @@ export interface AttendanceSession {
 
 export interface AttendanceRegisterRow {
   studentId: string;
+  studentNo: string | null;
   fullName: string;
   status: AttendanceStatus | null;
   source: AttendanceSource | null;

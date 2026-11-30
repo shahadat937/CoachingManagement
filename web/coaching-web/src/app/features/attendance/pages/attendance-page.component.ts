@@ -29,9 +29,9 @@ import {
     .workspace { display: grid; gap: 1rem; grid-template-columns: minmax(18rem, .88fr) minmax(20rem, 1.12fr); margin-bottom: 1rem; } .panel-head { align-items: flex-start; border-bottom: 1px solid #edf0f5; display: flex; gap: .8rem; justify-content: space-between; padding: 1rem 1.1rem; } .panel-head h2 { color: #30425f; font-size: .95rem; margin: 0; } .panel-head p { color: #8492a7; font-size: .7rem; line-height: 1.4; margin: .24rem 0 0; } .date-control { display: grid; gap: .28rem; } .date-control label { color: #718199; font-size: .63rem; font-weight: 800; text-align: right; } input, select { background: #fff; border: 1px solid #dce4f0; border-radius: .56rem; color: #334761; font: inherit; font-size: .75rem; min-width: 0; outline: 0; padding: .58rem .62rem; width: 100%; } input:focus, select:focus { border-color: #7169eb; box-shadow: 0 0 0 3px rgba(113, 105, 235, .12); } select:disabled, input:disabled { background: #f7f8fc; color: #8997aa; cursor: not-allowed; }
     .composer { display: grid; gap: .7rem; padding: .95rem 1.1rem 1.1rem; } .mode-toggle { background: #f7f8fc; border: 1px solid #e1e6f0; border-radius: .62rem; display: grid; gap: .28rem; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .25rem; } .mode-toggle button { background: transparent; border: 0; border-radius: .43rem; color: #62738a; cursor: pointer; font: inherit; font-size: .68rem; font-weight: 800; padding: .48rem .42rem; } .mode-toggle button.selected { background: #fff; box-shadow: 0 2px 6px rgba(48, 68, 95, .12); color: #5d55d5; } .mode-toggle button:disabled { cursor: not-allowed; opacity: .58; } .field-grid { display: grid; gap: .65rem; grid-template-columns: minmax(0, 1.35fr) minmax(7rem, .75fr); } .field { display: grid; gap: .3rem; } .field label { color: #62738a; font-size: .67rem; font-weight: 800; } .time-grid { display: grid; gap: .65rem; grid-template-columns: repeat(2, minmax(0, 1fr)); } .form-hint { color: #8997aa; font-size: .66rem; line-height: 1.4; margin: 0; } .form-hint.warning { color: #a56f28; } .primary, .secondary { border-radius: .6rem; cursor: pointer; font: inherit; font-size: .72rem; font-weight: 800; padding: .62rem .76rem; } .primary { background: #6159e9; border: 0; box-shadow: 0 7px 16px rgba(91, 80, 224, .18); color: #fff; } .secondary { background: #fff; border: 1px solid #dbe2ee; color: #596b85; } .primary:disabled, .secondary:disabled { cursor: not-allowed; opacity: .58; }
     .sessions { list-style: none; margin: 0; padding: 0; } .session { border-bottom: 1px solid #eef1f6; } .session:last-child { border-bottom: 0; } .session button { background: #fff; border: 0; cursor: pointer; display: grid; gap: .22rem; padding: .82rem 1.1rem; text-align: left; width: 100%; } .session button:hover { background: #fafbfe; } .session button.selected { background: linear-gradient(100deg, #f1f0ff, #fbfbff); box-shadow: inset 3px 0 #6259e9; } .session-top { align-items: center; display: flex; gap: .6rem; justify-content: space-between; } .session strong { color: #354963; font-size: .77rem; } .session-time, .session-room { color: #8090a5; font-size: .66rem; } .tag { background: #edf8f4; border-radius: 100px; color: #168362; font-size: .62rem; font-weight: 850; padding: .25rem .43rem; white-space: nowrap; } .empty { color: #8492a7; font-size: .76rem; line-height: 1.45; margin: 0; padding: 1.3rem 1.1rem; text-align: center; }
-    .register-panel { margin-top: 1rem; } .register-head { align-items: flex-start; background: linear-gradient(110deg, #f5f4ff, #f7fcff); border-bottom: 1px solid #e5e9f5; display: flex; gap: 1rem; justify-content: space-between; padding: 1rem 1.1rem; } .register-head h2 { color: #2e405e; font-size: 1rem; margin: 0; } .register-meta { color: #7b8ba2; font-size: .7rem; line-height: 1.45; margin: .28rem 0 0; } .summary { display: grid; gap: .5rem; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: .85rem 1.1rem; } .metric { border: 1px solid #e6ebf4; border-radius: .68rem; padding: .58rem .62rem; } .metric span { color: #7b8ba1; display: block; font-size: .61rem; font-weight: 800; } .metric strong { color: #304560; display: block; font-size: 1rem; margin-top: .26rem; } .metric.present { border-top: 3px solid #2aa77a; } .metric.late { border-top: 3px solid #e09a43; } .metric.absent { border-top: 3px solid #d46b76; } .metric.excused { border-top: 3px solid #8278e5; }
+    .register-panel { margin-top: 1rem; } .register-head { align-items: flex-start; background: linear-gradient(110deg, #f5f4ff, #f7fcff); border-bottom: 1px solid #e5e9f5; display: flex; gap: 1rem; justify-content: space-between; padding: 1rem 1.1rem; } .register-head h2 { color: #2e405e; font-size: 1rem; margin: 0; } .register-head-actions { align-items: center; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; } .register-tool { align-items: center; display: inline-flex; gap: .35rem; white-space: nowrap; } .register-meta { color: #7b8ba2; font-size: .7rem; line-height: 1.45; margin: .28rem 0 0; } .summary { display: grid; gap: .5rem; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: .85rem 1.1rem; } .metric { border: 1px solid #e6ebf4; border-radius: .68rem; padding: .58rem .62rem; } .metric span { color: #7b8ba1; display: block; font-size: .61rem; font-weight: 800; } .metric strong { color: #304560; display: block; font-size: 1rem; margin-top: .26rem; } .metric.present { border-top: 3px solid #2aa77a; } .metric.late { border-top: 3px solid #e09a43; } .metric.absent { border-top: 3px solid #d46b76; } .metric.excused { border-top: 3px solid #8278e5; }
     .register-actions { align-items: center; border-bottom: 1px solid #edf0f5; display: flex; flex-wrap: wrap; gap: .55rem; justify-content: space-between; padding: .75rem 1.1rem; } .quick-actions { display: flex; flex-wrap: wrap; gap: .42rem; } .quick-actions button { background: #f7f8fc; border: 1px solid #e1e6f0; border-radius: .45rem; color: #5e7089; cursor: pointer; font: inherit; font-size: .65rem; font-weight: 800; padding: .4rem .5rem; } .quick-actions button:hover { border-color: #cfcaf8; color: #6159e9; } .save-copy { color: #78879d; font-size: .67rem; margin: 0 auto 0 0; } .table-wrap { overflow-x: auto; } table { border-collapse: collapse; min-width: 48rem; width: 100%; } th { background: #fafbfe; border-bottom: 1px solid #e9edf5; color: #78879f; font-size: .63rem; letter-spacing: .06em; padding: .66rem .85rem; text-align: left; text-transform: uppercase; } td { border-bottom: 1px solid #eef1f6; color: #4a5d77; font-size: .73rem; padding: .72rem .85rem; vertical-align: middle; } tr:last-child td { border-bottom: 0; } .student { color: #314661; font-weight: 800; } .source, .marked-at { color: #8290a4; font-size: .67rem; } .status { border-radius: 100px; display: inline-flex; font-size: .63rem; font-weight: 850; padding: .27rem .46rem; } .status.Present { background: #e7f8f1; color: #168663; } .status.Late { background: #fff4e8; color: #c87835; } .status.Absent { background: #fff0f1; color: #c45761; } .status.Excused { background: #f0efff; color: #695ee2; } .status.unmarked { background: #f1f3f7; color: #7f8ca0; } .mark-actions { display: flex; flex-wrap: wrap; gap: .3rem; } .mark-actions button { background: #fff; border: 1px solid #dfe5ee; border-radius: .42rem; color: #63748d; cursor: pointer; font: inherit; font-size: .62rem; font-weight: 800; padding: .32rem .4rem; } .mark-actions button:hover, .mark-actions button.selected { background: #f0efff; border-color: #cfcaf8; color: #5d55d5; } .mark-actions button:disabled { cursor: default; opacity: .5; }
-    .loading { align-items: center; color: #78879c; display: inline-flex; font-size: .68rem; gap: .4rem; } .loading i { animation: pulse 1s ease-in-out infinite alternate; background: #736be9; border-radius: 50%; height: .42rem; width: .42rem; } @keyframes pulse { from { opacity: .35; } to { opacity: 1; } }
+    .visually-hidden { clip: rect(0 0 0 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; } .import-preview { background: #fbfcff; border-bottom: 1px solid #e7ebf3; display: grid; gap: .65rem; padding: .85rem 1.1rem 1rem; } .import-counts { display: flex; flex-wrap: wrap; gap: .35rem; } .import-issues { padding-left: 1.1rem; } .loading { align-items: center; color: #78879c; display: inline-flex; font-size: .68rem; gap: .4rem; } .loading i { animation: pulse 1s ease-in-out infinite alternate; background: #736be9; border-radius: 50%; height: .42rem; width: .42rem; } @keyframes pulse { from { opacity: .35; } to { opacity: 1; } }
     @media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } .class-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } } @media (max-width: 640px) { .page-head, .register-head, .panel-head { align-items: stretch; flex-direction: column; } .today, .date-control label { text-align: left; } .class-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .field-grid, .time-grid { grid-template-columns: 1fr; } .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .register-actions { align-items: stretch; flex-direction: column; } .save-copy { margin: 0; } .primary, .secondary { width: 100%; } } @media (max-width: 380px) { .class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   `,
   template: `
@@ -142,7 +142,15 @@ import {
             <p class="register-meta">{{ classLabel(session.classLevel) }} · {{ session.roomCode }} · {{ formatDateTime(session.startsAt) }} – {{ formatTime(session.endsAt) }}</p>
             <p class="register-meta">{{ i18n.t('attendance.batch') }}: {{ batchLabel(session.batchName) }}</p>
           </div>
-          <span class="tag">{{ session.lateAfterMinutes }} {{ i18n.t('attendance.minutesLate') }}</span>
+          <div class="register-head-actions">
+            @if (register(); as loadedRegister) {
+              <input #attendanceImportInput class="visually-hidden" type="file" accept=".csv,text/csv" (change)="onImportFileSelected($event)" [disabled]="savingRegister() || importReading() || !loadedRegister.rows.length" [attr.aria-label]="i18n.t('attendance.importCsvAria', { sessionName: sessionLabel(session) })" />
+              <button class="secondary register-tool" type="button" (click)="attendanceImportInput.click()" [disabled]="savingRegister() || importReading() || !loadedRegister.rows.length" [attr.aria-describedby]="!loadedRegister.rows.length ? 'attendance-roster-empty' : null">{{ importReading() ? i18n.t('attendance.importingCsv') : i18n.t('attendance.importCsv') }}</button>
+              <button class="secondary register-tool" type="button" (click)="downloadImportTemplate()">{{ i18n.t('attendance.downloadImportTemplate') }}</button>
+              <button class="secondary register-tool" type="button" (click)="printRegister()" [attr.aria-label]="i18n.t('attendance.printRegisterAria', { sessionName: sessionLabel(session) })"><span aria-hidden="true">⎙</span>{{ i18n.t('attendance.printRegister') }}</button>
+            }
+            <span class="tag">{{ session.lateAfterMinutes }} {{ i18n.t('attendance.minutesLate') }}</span>
+          </div>
         </header>
 
         @if (registerLoading()) {
@@ -167,6 +175,25 @@ import {
               <p class="save-copy">{{ i18n.t(draftCount() === 1 ? 'attendance.changesReadyOne' : 'attendance.changesReadyOther', { count: draftCount() }) }}</p>
               <button class="primary" type="button" (click)="saveRegister()" [disabled]="!draftCount() || savingRegister()">{{ savingRegister() ? i18n.t('attendance.savingRegister') : i18n.t('attendance.saveRegister') }}</button>
             </div>
+            @if (importPreview(); as preview) {
+              <section class="import-preview" aria-live="polite" [attr.aria-label]="i18n.t('attendance.importPreview')">
+                <div><h3>{{ i18n.t('attendance.importPreview') }}</h3><p class="form-hint">{{ i18n.t('attendance.importFileName', { fileName: preview.fileName }) }} · {{ i18n.t('attendance.importFormatHint') }}</p></div>
+                <button class="secondary" type="button" (click)="cancelImport()" [disabled]="savingRegister()">{{ i18n.t('attendance.importCancel') }}</button>
+                <div class="import-counts">
+                  <span class="tag">{{ i18n.t('attendance.importRowsRead', { count: preview.dataRowCount }) }}</span>
+                  <span class="tag">{{ i18n.t(preview.marks.length === 1 ? 'attendance.importReadyOne' : 'attendance.importReadyOther', { count: preview.marks.length }) }}</span>
+                  @if (preview.blankRows) { <span class="tag">{{ i18n.t('attendance.importBlankRows', { count: preview.blankRows }) }}</span> }
+                  @if (preview.unknownRows) { <span class="tag">{{ i18n.t('attendance.importUnknownRows', { count: preview.unknownRows }) }}</span> }
+                  @if (preview.duplicateRows) { <span class="tag">{{ i18n.t('attendance.importDuplicateRows', { count: preview.duplicateRows }) }}</span> }
+                  @if (preview.invalidStatusRows) { <span class="tag">{{ i18n.t('attendance.importInvalidStatusRows', { count: preview.invalidStatusRows }) }}</span> }
+                </div>
+                @if (preview.issues.length) { <ul class="import-issues form-hint warning">@for (issue of preview.issues; track $index) { <li>{{ importIssueLabel(issue) }}</li> }@if (preview.additionalIssueCount) { <li>{{ i18n.t('attendance.importMoreIssues', { count: preview.additionalIssueCount }) }}</li> }</ul> }
+                @if (preview.marks.length) {
+                  <div class="quick-actions"><button type="button" (click)="applyImportPreview()" [disabled]="savingRegister()">{{ i18n.t(preview.marks.length === 1 ? 'attendance.importApplyOne' : 'attendance.importApplyOther', { count: preview.marks.length }) }}</button></div>
+                  <p class="form-hint warning">{{ i18n.t('attendance.importSaveReminder') }} {{ i18n.t('attendance.importReplaceWarning') }}</p>
+                }
+              </section>
+            }
             <div class="table-wrap">
               <table>
                 <thead><tr><th>{{ i18n.t('attendance.student') }}</th><th>{{ i18n.t('attendance.status') }}</th><th>{{ i18n.t('attendance.source') }}</th><th>{{ i18n.t('attendance.markedAt') }}</th><th>{{ i18n.t('attendance.markAttendance') }}</th></tr></thead>
@@ -184,7 +211,7 @@ import {
               </table>
             </div>
           } @else {
-            <p class="empty">{{ i18n.t('attendance.rosterEmpty') }}</p>
+            <p id="attendance-roster-empty" class="empty">{{ i18n.t('attendance.rosterEmpty') }}</p>
           }
           }
         }
@@ -215,6 +242,8 @@ export class AttendancePageComponent implements OnInit {
   readonly registerLoading = signal(false);
   readonly creating = signal(false);
   readonly savingRegister = signal(false);
+  readonly importReading = signal(false);
+  readonly importPreview = signal<AttendanceImportPreview | null>(null);
   readonly error = signal<string | null>(null);
   readonly success = signal<string | null>(null);
 
@@ -312,6 +341,7 @@ export class AttendancePageComponent implements OnInit {
     this.selectedSessionId.set(sessionId);
     this.register.set(null);
     this.drafts.set({});
+    this.importPreview.set(null);
     this.clearFeedback();
     this.loadRegister(sessionId);
   }
@@ -426,6 +456,7 @@ export class AttendancePageComponent implements OnInit {
     }
 
     this.savingRegister.set(true);
+    this.importPreview.set(null);
     this.clearFeedback();
     this.attendanceApi.saveRegister(session.id, { marks }).subscribe({
       next: () => {
@@ -442,6 +473,130 @@ export class AttendancePageComponent implements OnInit {
         this.error.set(this.apiError(error, 'attendance.error.unableSaveRegister'));
       },
     });
+  }
+
+  async onImportFileSelected(event: Event): Promise<void> {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) {
+      return;
+    }
+
+    const file = input.files?.item(0);
+    // Allow the same file to be selected again after cancelling or fixing it.
+    input.value = '';
+    if (!file) {
+      return;
+    }
+
+    await this.readAttendanceImport(file);
+  }
+
+  downloadImportTemplate(): void {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !window.URL?.createObjectURL) {
+      return;
+    }
+
+    const learnerRows = (this.register()?.rows ?? [])
+      .filter((row): row is AttendanceRegisterRow & { studentNo: string } => !!row.studentNo)
+      .map((row) => `${escapeCsvValue(row.studentNo)},`);
+    const contents = ['studentNo,status', ...(learnerRows.length ? learnerRows : ['STUDENT-001,'])].join('\r\n') + '\r\n';
+    const url = window.URL.createObjectURL(new Blob([contents], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'attendance-import-template.csv';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
+  }
+
+  applyImportPreview(): void {
+    const preview = this.importPreview();
+    const register = this.register();
+    if (!preview?.marks.length || this.savingRegister()) {
+      return;
+    }
+    if (!register || register.session.id !== preview.sessionId) {
+      this.importPreview.set(null);
+      this.showError('attendance.error.importSessionChanged');
+      return;
+    }
+
+    const rowsById = new Map(register.rows.map((row) => [row.studentId, row]));
+    if (preview.marks.some((mark) => !rowsById.has(mark.studentId))) {
+      this.importPreview.set(null);
+      this.showError('attendance.error.importSessionChanged');
+      return;
+    }
+    this.drafts.update((current) => {
+      const next = { ...current };
+      for (const mark of preview.marks) {
+        const row = rowsById.get(mark.studentId);
+        if (row?.status === mark.status) {
+          delete next[mark.studentId];
+        } else {
+          next[mark.studentId] = mark.status;
+        }
+      }
+      return next;
+    });
+    this.importPreview.set(null);
+    this.clearFeedback();
+    this.success.set(this.i18n.t(
+      preview.marks.length === 1 ? 'attendance.success.importAppliedOne' : 'attendance.success.importAppliedOther',
+      { count: preview.marks.length },
+    ));
+  }
+
+  cancelImport(): void {
+    this.importPreview.set(null);
+    this.clearFeedback();
+  }
+
+  importIssueLabel(issue: AttendanceImportIssue): string {
+    switch (issue.kind) {
+      case 'blank':
+        return this.i18n.t('attendance.importIssueBlank', { row: issue.row });
+      case 'unknown':
+        return this.i18n.t('attendance.importIssueUnknown', { row: issue.row, studentNo: issue.studentNo! });
+      case 'duplicate':
+        return this.i18n.t('attendance.importIssueDuplicate', { row: issue.row, studentNo: issue.studentNo! });
+      case 'invalidStatus':
+        return this.i18n.t('attendance.importIssueInvalidStatus', { row: issue.row, status: issue.status! });
+    }
+  }
+
+  printRegister(): void {
+    const register = this.register();
+    if (!register || typeof window === 'undefined') {
+      return;
+    }
+
+    const printWindow = window.open('', '_blank', 'popup=yes,width=1024,height=900');
+    if (!printWindow) {
+      this.clearFeedback();
+      this.error.set(this.i18n.t('attendance.error.unableOpenPrint'));
+      return;
+    }
+
+    try {
+      printWindow.opener = null;
+      printWindow.document.open();
+      printWindow.document.write(this.registerPrintDocument(register, new Date()));
+      printWindow.document.close();
+      printWindow.onafterprint = () => printWindow.close();
+      window.setTimeout(() => {
+        if (!printWindow.closed) {
+          printWindow.focus();
+          printWindow.print();
+        }
+      }, 120);
+    } catch {
+      printWindow.close();
+      this.clearFeedback();
+      this.error.set(this.i18n.t('attendance.error.unableOpenPrint'));
+    }
   }
 
   displayStatus(row: AttendanceRegisterRow): AttendanceStatus | null {
@@ -504,6 +659,140 @@ export class AttendancePageComponent implements OnInit {
       hour: 'numeric',
       minute: '2-digit',
     }).format(new Date(value));
+  }
+
+  private registerPrintDocument(register: AttendanceRegister, printedAt: Date): string {
+    const session = register.session;
+    const text = (key: string, params?: Record<string, string | number>) => escapeHtml(this.i18n.t(key, params));
+    const rows = register.rows.length
+      ? register.rows.map((row, index) => `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${escapeHtml(row.fullName)}</td>
+            <td>${escapeHtml(this.statusLabel(row.status))}</td>
+            <td>${escapeHtml(this.sourceLabel(row.source))}</td>
+            <td>${escapeHtml(row.markedAt ? this.formatDateTime(row.markedAt) : this.i18n.t('attendance.notMarked'))}</td>
+          </tr>`).join('')
+      : `<tr><td class="empty" colspan="5">${text('attendance.printNoLearners')}</td></tr>`;
+    const title = `${this.i18n.t('app.name')} - ${this.i18n.t('attendance.printTitle')} - ${this.sessionLabel(session)}`;
+    const printedAtLabel = this.i18n.formatDate(printedAt, { dateStyle: 'medium', timeStyle: 'short' });
+    const sessionDateTime = `${this.formatDateTime(session.startsAt)} - ${this.formatTime(session.endsAt)}`;
+
+    return `<!doctype html>
+<html lang="${escapeHtml(this.i18n.language())}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { color: #1d2b44; font-family: Inter, "Noto Sans Bengali", "Segoe UI", sans-serif; font-size: 10pt; margin: 0; }
+    .print-header { align-items: flex-start; border-bottom: 2px solid #6259e9; display: flex; gap: 12mm; justify-content: space-between; margin-bottom: 7mm; padding-bottom: 5mm; }
+    .brand { color: #6259e9; font-size: 9pt; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    h1 { color: #172943; font-size: 21pt; letter-spacing: -.04em; margin: 2mm 0 0; }
+    .metadata { display: grid; gap: 2mm; margin: 0; min-width: 72mm; }
+    .metadata div { align-items: baseline; display: grid; gap: 4mm; grid-template-columns: 29mm 1fr; }
+    .metadata dt { color: #64748b; font-size: 8pt; font-weight: 700; }
+    .metadata dd { color: #273b59; font-size: 9pt; font-weight: 800; margin: 0; overflow-wrap: anywhere; }
+    table { border-collapse: collapse; width: 100%; }
+    th { background: #f0efff; border: 1px solid #d8d4fa; color: #5149bd; font-size: 8pt; padding: 2.7mm 2.3mm; text-align: left; }
+    td { border: 1px solid #e1e6f0; color: #3e516b; font-size: 8.5pt; padding: 2.5mm 2.3mm; vertical-align: top; }
+    th:first-child, td:first-child { text-align: center; width: 10mm; }
+    th:nth-child(3), th:nth-child(4), td:nth-child(3), td:nth-child(4) { width: 28mm; }
+    th:nth-child(5), td:nth-child(5) { width: 36mm; }
+    .empty { color: #8492a7; padding: 7mm; text-align: center !important; }
+    .print-footer { border-top: 1px solid #e3e7ef; color: #7c8aa0; display: flex; font-size: 7pt; justify-content: space-between; margin-top: 6mm; padding-top: 3mm; }
+    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="print-header">
+      <div><div class="brand">${text('app.name')}</div><h1>${text('attendance.printTitle')}</h1></div>
+      <dl class="metadata">
+        <div><dt>${text('attendance.printSession')}</dt><dd>${escapeHtml(this.sessionLabel(session))}</dd></div>
+        <div><dt>${text('attendance.printClass')}</dt><dd>${escapeHtml(this.classLabel(session.classLevel))}</dd></div>
+        <div><dt>${text('attendance.printBatch')}</dt><dd>${escapeHtml(this.batchLabel(session.batchName))}</dd></div>
+        <div><dt>${text('attendance.printRoom')}</dt><dd>${escapeHtml(session.roomCode)}</dd></div>
+        <div><dt>${text('attendance.printDateTime')}</dt><dd>${escapeHtml(sessionDateTime)}</dd></div>
+        <div><dt>${text('attendance.printPrintedOn')}</dt><dd>${escapeHtml(printedAtLabel)}</dd></div>
+      </dl>
+    </header>
+    <table>
+      <thead><tr><th>${text('attendance.printNumber')}</th><th>${text('attendance.printLearner')}</th><th>${text('attendance.status')}</th><th>${text('attendance.source')}</th><th>${text('attendance.markedAt')}</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <footer class="print-footer"><span>${text('attendance.printFooter')}</span><span>${text('app.name')}</span></footer>
+  </main>
+</body>
+</html>`;
+  }
+
+  private async readAttendanceImport(file: File): Promise<void> {
+    const register = this.register();
+    if (!register || this.savingRegister() || this.importReading()) {
+      return;
+    }
+
+    this.clearFeedback();
+    this.importPreview.set(null);
+    if (!isCsvImportFile(file)) {
+      this.showError('attendance.error.importFileType');
+      return;
+    }
+    if (file.size === 0) {
+      this.showError('attendance.error.importFileEmpty');
+      return;
+    }
+    if (file.size > MAX_ATTENDANCE_IMPORT_FILE_BYTES) {
+      this.showError('attendance.error.importFileTooLarge');
+      return;
+    }
+
+    this.importReading.set(true);
+    try {
+      const contents = await file.text();
+      if (!contents.replace(/^\uFEFF/, '').trim()) {
+        this.showError('attendance.error.importFileEmpty');
+        return;
+      }
+
+      const rows = parseAttendanceCsv(contents);
+      if (!rows) {
+        this.showError('attendance.error.importMalformed');
+        return;
+      }
+      if (rows.length < 2) {
+        this.showError('attendance.error.importNoValidRows');
+        return;
+      }
+      if (rows.length - 1 > MAX_ATTENDANCE_IMPORT_ROWS) {
+        this.showError('attendance.error.importTooManyRows');
+        return;
+      }
+
+      const [header, ...dataRows] = rows;
+      const studentNoIndex = findCsvColumn(header.values, 'studentno');
+      const statusIndex = findCsvColumn(header.values, 'status');
+      if (studentNoIndex === null || statusIndex === null) {
+        this.showError('attendance.error.importHeaders');
+        return;
+      }
+
+      const preview = createAttendanceImportPreview(file.name, dataRows, studentNoIndex, statusIndex, register);
+      if (this.register()?.session.id !== register.session.id) {
+        return;
+      }
+      this.importPreview.set(preview);
+      if (!preview.marks.length) {
+        this.error.set(this.i18n.t('attendance.error.importNoValidRows'));
+      }
+    } catch {
+      this.showError('attendance.error.unableReadImport');
+    } finally {
+      this.importReading.set(false);
+    }
   }
 
   clearFeedback(): void {
@@ -635,6 +924,7 @@ export class AttendancePageComponent implements OnInit {
     this.selectedSessionId.set(null);
     this.register.set(null);
     this.drafts.set({});
+    this.importPreview.set(null);
     this.registerLoadVersion++;
   }
 
@@ -672,6 +962,225 @@ interface AttendanceSummary {
   absent: number;
   excused: number;
   unmarked: number;
+}
+
+type AttendanceImportIssueKind = 'blank' | 'unknown' | 'duplicate' | 'invalidStatus';
+
+interface AttendanceImportIssue {
+  kind: AttendanceImportIssueKind;
+  row: number;
+  studentNo?: string;
+  status?: string;
+}
+
+interface AttendanceImportPreview {
+  sessionId: string;
+  fileName: string;
+  dataRowCount: number;
+  marks: Array<{ studentId: string; status: AttendanceStatus }>;
+  blankRows: number;
+  unknownRows: number;
+  duplicateRows: number;
+  invalidStatusRows: number;
+  issues: AttendanceImportIssue[];
+  additionalIssueCount: number;
+}
+
+interface CsvRow {
+  line: number;
+  values: string[];
+}
+
+const MAX_ATTENDANCE_IMPORT_FILE_BYTES = 1024 * 1024;
+const MAX_ATTENDANCE_IMPORT_ROWS = 500;
+const MAX_ATTENDANCE_IMPORT_ISSUES = 8;
+const IMPORT_STATUS_BY_VALUE: Readonly<Record<string, AttendanceStatus>> = {
+  present: 'Present',
+  late: 'Late',
+  absent: 'Absent',
+  excused: 'Excused',
+};
+
+function createAttendanceImportPreview(
+  fileName: string,
+  rows: CsvRow[],
+  studentNoIndex: number,
+  statusIndex: number,
+  register: AttendanceRegister,
+): AttendanceImportPreview {
+  const studentsByNumber = new Map<string, AttendanceRegisterRow>();
+  for (const student of register.rows) {
+    if (student.studentNo) {
+      studentsByNumber.set(normalizeStudentNo(student.studentNo), student);
+    }
+  }
+
+  const marks: Array<{ studentId: string; status: AttendanceStatus }> = [];
+  const issues: AttendanceImportIssue[] = [];
+  const seenStudentIds = new Set<string>();
+  let blankRows = 0;
+  let unknownRows = 0;
+  let duplicateRows = 0;
+  let invalidStatusRows = 0;
+  let additionalIssueCount = 0;
+
+  const addIssue = (issue: AttendanceImportIssue): void => {
+    if (issues.length < MAX_ATTENDANCE_IMPORT_ISSUES) {
+      issues.push(issue);
+    } else {
+      additionalIssueCount++;
+    }
+  };
+
+  for (const row of rows) {
+    if (row.values.every((value) => !value.trim())) {
+      blankRows++;
+      addIssue({ kind: 'blank', row: row.line });
+      continue;
+    }
+
+    const studentNo = row.values[studentNoIndex]?.trim() ?? '';
+    const rawStatus = row.values[statusIndex]?.trim() ?? '';
+    if (!studentNo || !rawStatus) {
+      blankRows++;
+      addIssue({ kind: 'blank', row: row.line });
+      continue;
+    }
+
+    const student = studentsByNumber.get(normalizeStudentNo(studentNo));
+    if (!student) {
+      unknownRows++;
+      addIssue({ kind: 'unknown', row: row.line, studentNo });
+      continue;
+    }
+    if (seenStudentIds.has(student.studentId)) {
+      duplicateRows++;
+      addIssue({ kind: 'duplicate', row: row.line, studentNo });
+      continue;
+    }
+
+    const status = IMPORT_STATUS_BY_VALUE[rawStatus.toLowerCase()];
+    if (!status) {
+      invalidStatusRows++;
+      addIssue({ kind: 'invalidStatus', row: row.line, status: rawStatus });
+      continue;
+    }
+
+    seenStudentIds.add(student.studentId);
+    marks.push({ studentId: student.studentId, status });
+  }
+
+  return {
+    sessionId: register.session.id,
+    fileName,
+    dataRowCount: rows.length,
+    marks,
+    blankRows,
+    unknownRows,
+    duplicateRows,
+    invalidStatusRows,
+    issues,
+    additionalIssueCount,
+  };
+}
+
+function parseAttendanceCsv(source: string): CsvRow[] | null {
+  const text = source.charCodeAt(0) === 0xFEFF ? source.slice(1) : source;
+  const rows: CsvRow[] = [];
+  let row: string[] = [];
+  let value = '';
+  let inQuotes = false;
+  let quotedField = false;
+  let line = 1;
+  let rowLine = 1;
+
+  const finishField = (): void => {
+    row.push(value);
+    value = '';
+  };
+  const finishRow = (): void => {
+    rows.push({ line: rowLine, values: row });
+    row = [];
+  };
+
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (inQuotes) {
+      if (character === '"') {
+        if (text[index + 1] === '"') {
+          value += '"';
+          index++;
+        } else {
+          inQuotes = false;
+        }
+      } else if (character === '\r') {
+        if (text[index + 1] === '\n') {
+          index++;
+        }
+        value += '\n';
+        line++;
+      } else {
+        value += character;
+        if (character === '\n') {
+          line++;
+        }
+      }
+      continue;
+    }
+
+    if (quotedField && character !== ',' && character !== '\r' && character !== '\n') {
+      return null;
+    }
+    if (character === '"') {
+      if (value.length !== 0) {
+        return null;
+      }
+      inQuotes = true;
+      quotedField = true;
+    } else if (character === ',') {
+      finishField();
+      quotedField = false;
+    } else if (character === '\r' || character === '\n') {
+      finishField();
+      finishRow();
+      quotedField = false;
+      if (character === '\r' && text[index + 1] === '\n') {
+        index++;
+      }
+      line++;
+      rowLine = line;
+    } else {
+      value += character;
+    }
+  }
+
+  if (inQuotes) {
+    return null;
+  }
+  if (value.length || row.length || quotedField) {
+    finishField();
+    finishRow();
+  }
+  return rows;
+}
+
+function findCsvColumn(headers: string[], expected: string): number | null {
+  const matches = headers
+    .map((header, index) => ({ header: header.trim().toLowerCase().replace(/[\s._-]/g, ''), index }))
+    .filter((entry) => entry.header === expected);
+  return matches.length === 1 ? matches[0].index : null;
+}
+
+function isCsvImportFile(file: File): boolean {
+  return /\.csv$/i.test(file.name);
+}
+
+function normalizeStudentNo(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function escapeCsvValue(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
 function localDateInput(): string {
@@ -714,6 +1223,16 @@ function localDateTime(date: string, time: string): Date | null {
 
 function normalize(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character]!);
 }
 
 function validationMessage(value: unknown): string | null {

@@ -267,12 +267,14 @@ public class AttendanceFlowTests
         var activeStudent = new StudentRef
         {
             StudentId = Guid.NewGuid(),
+            StudentNo = "ST-2026-001",
             FullName = "Amina Rahman",
             ClassLevel = session.ClassLevel,
         };
         var inactiveButMarked = new StudentRef
         {
             StudentId = Guid.NewGuid(),
+            StudentNo = "ST-2026-002",
             FullName = "Former Learner",
             ClassLevel = session.ClassLevel,
             IsActive = false,
@@ -280,6 +282,7 @@ public class AttendanceFlowTests
         var movedAfterSession = new StudentRef
         {
             StudentId = Guid.NewGuid(),
+            StudentNo = "ST-2026-003",
             FullName = "Moved Learner",
             ClassLevel = 9,
         };
@@ -305,11 +308,14 @@ public class AttendanceFlowTests
         Assert.Equal(session.Id, register.Session.Id);
         Assert.Equal(3, register.Rows.Count);
         var activeRow = Assert.Single(register.Rows, row => row.StudentId == activeStudent.StudentId);
+        Assert.Equal("ST-2026-001", activeRow.StudentNo);
         Assert.Null(activeRow.Status);
         var historicRow = Assert.Single(register.Rows, row => row.StudentId == inactiveButMarked.StudentId);
+        Assert.Equal("ST-2026-002", historicRow.StudentNo);
         Assert.Equal("Excused", historicRow.Status);
         Assert.Equal("Manual", historicRow.Source);
         var movedRow = Assert.Single(register.Rows, row => row.StudentId == movedAfterSession.StudentId);
+        Assert.Equal("ST-2026-003", movedRow.StudentNo);
         Assert.Equal("Present", movedRow.Status);
         Assert.Equal("Device", movedRow.Source);
     }

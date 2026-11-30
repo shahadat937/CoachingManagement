@@ -15,7 +15,7 @@ import { APP_NAVIGATION, hasRole, NavigationIcon } from '../navigation/navigatio
     .shell { min-height: 100dvh; background: var(--canvas); }
     .sidebar { background: linear-gradient(166deg, #10213d 0%, #13294a 62%, #172c52 100%); bottom: 0; color: #eaf0ff; display: flex; flex-direction: column; left: 0; padding: 1.25rem .9rem; position: fixed; top: 0; width: 17rem; z-index: 30; }
     .brand { align-items: center; color: #fff; display: flex; gap: .75rem; margin: .25rem .4rem 2.1rem; text-decoration: none; }
-    .brand-mark { align-items: center; background: linear-gradient(135deg, #7e78ff, #41c8ee); border-radius: .9rem; box-shadow: 0 10px 26px rgba(58, 197, 236, .22); display: inline-flex; font-size: 1.1rem; font-weight: 800; height: 2.55rem; justify-content: center; letter-spacing: -.08em; width: 2.55rem; }
+    .brand-mark { align-items: center; background: #fff; border-radius: .9rem; box-shadow: 0 10px 26px rgba(58, 197, 236, .22); display: inline-flex; height: 2.55rem; justify-content: center; overflow: hidden; padding: .16rem; width: 2.55rem; } .brand-mark img { display: block; height: 100%; object-fit: contain; width: 100%; }
     .brand-copy { display: grid; gap: .05rem; }
     .brand-copy strong { font-size: 1rem; letter-spacing: -.02em; }
     .brand-copy small { color: #aebbd4; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; }
@@ -65,7 +65,7 @@ import { APP_NAVIGATION, hasRole, NavigationIcon } from '../navigation/navigatio
       <button class="backdrop" [class.visible]="mobileOpen()" type="button" [attr.aria-label]="i18n.t('shell.closeNavigation')" (click)="closeMobile()"></button>
       <aside class="sidebar" [class.open]="mobileOpen()">
         <a class="brand" routerLink="/dashboard" (click)="closeMobile()">
-          <span class="brand-mark">CH</span>
+          <span class="brand-mark"><img src="/care-academy-logo.jpg" alt=""></span>
           <span class="brand-copy"><strong>{{ i18n.t('app.name') }}</strong><small>{{ i18n.t('app.portal') }}</small></span>
         </a>
         <p class="nav-label">{{ i18n.t('shell.workspace') }}</p>
@@ -137,7 +137,7 @@ export class AppShellComponent {
   readonly userName = computed(() => this.session()?.user.fullName || this.i18n.t('app.name'));
   readonly roleLabel = computed(() => this.i18n.t(`roles.${this.session()?.user.role || 'Member'}`));
   readonly initials = computed(() => this.userName().split(' ').filter(Boolean).slice(0, 2)
-    .map((part) => part[0]).join('').toUpperCase() || 'CH');
+    .map((part) => part[0]).join('').toUpperCase() || 'CA');
   readonly today = computed(() => this.i18n.formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }));
 
   toggleMobile(): void { this.mobileOpen.update((open) => !open); }
