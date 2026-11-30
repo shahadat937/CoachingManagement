@@ -30,7 +30,7 @@ import {
     .composer { display: grid; gap: .7rem; padding: .95rem 1.1rem 1.1rem; } .mode-toggle { background: #f7f8fc; border: 1px solid #e1e6f0; border-radius: .62rem; display: grid; gap: .28rem; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .25rem; } .mode-toggle button { background: transparent; border: 0; border-radius: .43rem; color: #62738a; cursor: pointer; font: inherit; font-size: .68rem; font-weight: 800; padding: .48rem .42rem; } .mode-toggle button.selected { background: #fff; box-shadow: 0 2px 6px rgba(48, 68, 95, .12); color: #5d55d5; } .mode-toggle button:disabled { cursor: not-allowed; opacity: .58; } .field-grid { display: grid; gap: .65rem; grid-template-columns: minmax(0, 1.35fr) minmax(7rem, .75fr); } .field { display: grid; gap: .3rem; } .field label { color: #62738a; font-size: .67rem; font-weight: 800; } .time-grid { display: grid; gap: .65rem; grid-template-columns: repeat(2, minmax(0, 1fr)); } .form-hint { color: #8997aa; font-size: .66rem; line-height: 1.4; margin: 0; } .form-hint.warning { color: #a56f28; } .primary, .secondary { border-radius: .6rem; cursor: pointer; font: inherit; font-size: .72rem; font-weight: 800; padding: .62rem .76rem; } .primary { background: #6159e9; border: 0; box-shadow: 0 7px 16px rgba(91, 80, 224, .18); color: #fff; } .secondary { background: #fff; border: 1px solid #dbe2ee; color: #596b85; } .primary:disabled, .secondary:disabled { cursor: not-allowed; opacity: .58; }
     .sessions { list-style: none; margin: 0; padding: 0; } .session { border-bottom: 1px solid #eef1f6; } .session:last-child { border-bottom: 0; } .session button { background: #fff; border: 0; cursor: pointer; display: grid; gap: .22rem; padding: .82rem 1.1rem; text-align: left; width: 100%; } .session button:hover { background: #fafbfe; } .session button.selected { background: linear-gradient(100deg, #f1f0ff, #fbfbff); box-shadow: inset 3px 0 #6259e9; } .session-top { align-items: center; display: flex; gap: .6rem; justify-content: space-between; } .session strong { color: #354963; font-size: .77rem; } .session-time, .session-room { color: #8090a5; font-size: .66rem; } .tag { background: #edf8f4; border-radius: 100px; color: #168362; font-size: .62rem; font-weight: 850; padding: .25rem .43rem; white-space: nowrap; } .empty { color: #8492a7; font-size: .76rem; line-height: 1.45; margin: 0; padding: 1.3rem 1.1rem; text-align: center; }
     .register-panel { margin-top: 1rem; } .register-head { align-items: flex-start; background: linear-gradient(110deg, #f5f4ff, #f7fcff); border-bottom: 1px solid #e5e9f5; display: flex; gap: 1rem; justify-content: space-between; padding: 1rem 1.1rem; } .register-head h2 { color: #2e405e; font-size: 1rem; margin: 0; } .register-head-actions { align-items: center; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; } .register-tool { align-items: center; display: inline-flex; gap: .35rem; white-space: nowrap; } .register-meta { color: #7b8ba2; font-size: .7rem; line-height: 1.45; margin: .28rem 0 0; } .summary { display: grid; gap: .5rem; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: .85rem 1.1rem; } .metric { border: 1px solid #e6ebf4; border-radius: .68rem; padding: .58rem .62rem; } .metric span { color: #7b8ba1; display: block; font-size: .61rem; font-weight: 800; } .metric strong { color: #304560; display: block; font-size: 1rem; margin-top: .26rem; } .metric.present { border-top: 3px solid #2aa77a; } .metric.late { border-top: 3px solid #e09a43; } .metric.absent { border-top: 3px solid #d46b76; } .metric.excused { border-top: 3px solid #8278e5; }
-    .register-actions { align-items: center; border-bottom: 1px solid #edf0f5; display: flex; flex-wrap: wrap; gap: .55rem; justify-content: space-between; padding: .75rem 1.1rem; } .quick-actions { display: flex; flex-wrap: wrap; gap: .42rem; } .quick-actions button { background: #f7f8fc; border: 1px solid #e1e6f0; border-radius: .45rem; color: #5e7089; cursor: pointer; font: inherit; font-size: .65rem; font-weight: 800; padding: .4rem .5rem; } .quick-actions button:hover { border-color: #cfcaf8; color: #6159e9; } .save-copy { color: #78879d; font-size: .67rem; margin: 0 auto 0 0; } .table-wrap { overflow-x: auto; } table { border-collapse: collapse; min-width: 48rem; width: 100%; } th { background: #fafbfe; border-bottom: 1px solid #e9edf5; color: #78879f; font-size: .63rem; letter-spacing: .06em; padding: .66rem .85rem; text-align: left; text-transform: uppercase; } td { border-bottom: 1px solid #eef1f6; color: #4a5d77; font-size: .73rem; padding: .72rem .85rem; vertical-align: middle; } tr:last-child td { border-bottom: 0; } .student { color: #314661; font-weight: 800; } .source, .marked-at { color: #8290a4; font-size: .67rem; } .status { border-radius: 100px; display: inline-flex; font-size: .63rem; font-weight: 850; padding: .27rem .46rem; } .status.Present { background: #e7f8f1; color: #168663; } .status.Late { background: #fff4e8; color: #c87835; } .status.Absent { background: #fff0f1; color: #c45761; } .status.Excused { background: #f0efff; color: #695ee2; } .status.unmarked { background: #f1f3f7; color: #7f8ca0; } .mark-actions { display: flex; flex-wrap: wrap; gap: .3rem; } .mark-actions button { background: #fff; border: 1px solid #dfe5ee; border-radius: .42rem; color: #63748d; cursor: pointer; font: inherit; font-size: .62rem; font-weight: 800; padding: .32rem .4rem; } .mark-actions button:hover, .mark-actions button.selected { background: #f0efff; border-color: #cfcaf8; color: #5d55d5; } .mark-actions button:disabled { cursor: default; opacity: .5; }
+    .register-actions { align-items: center; border-bottom: 1px solid #edf0f5; display: flex; flex-wrap: wrap; gap: .55rem; justify-content: space-between; padding: .75rem 1.1rem; } .quick-actions { display: flex; flex-wrap: wrap; gap: .42rem; } .quick-actions button { background: #f7f8fc; border: 1px solid #e1e6f0; border-radius: .45rem; color: #5e7089; cursor: pointer; font: inherit; font-size: .65rem; font-weight: 800; padding: .4rem .5rem; } .quick-actions button:hover { border-color: #cfcaf8; color: #6159e9; } .save-copy { color: #78879d; font-size: .67rem; margin: 0 auto 0 0; } .table-wrap { overflow-x: auto; } table { border-collapse: collapse; min-width: 54rem; width: 100%; } th { background: #fafbfe; border-bottom: 1px solid #e9edf5; color: #78879f; font-size: .63rem; letter-spacing: .06em; padding: .66rem .85rem; text-align: left; text-transform: uppercase; } td { border-bottom: 1px solid #eef1f6; color: #4a5d77; font-size: .73rem; padding: .72rem .85rem; vertical-align: middle; } tr:last-child td { border-bottom: 0; } .student { color: #314661; font-weight: 800; } .student-number, .source, .marked-at { color: #8290a4; font-size: .67rem; } .status { border-radius: 100px; display: inline-flex; font-size: .63rem; font-weight: 850; padding: .27rem .46rem; } .status.Present { background: #e7f8f1; color: #168663; } .status.Late { background: #fff4e8; color: #c87835; } .status.Absent { background: #fff0f1; color: #c45761; } .status.Excused { background: #f0efff; color: #695ee2; } .status.unmarked { background: #f1f3f7; color: #7f8ca0; } .mark-actions { display: flex; flex-wrap: wrap; gap: .3rem; } .mark-actions button { background: #fff; border: 1px solid #dfe5ee; border-radius: .42rem; color: #63748d; cursor: pointer; font: inherit; font-size: .62rem; font-weight: 800; padding: .32rem .4rem; } .mark-actions button:hover, .mark-actions button.selected { background: #f0efff; border-color: #cfcaf8; color: #5d55d5; } .mark-actions button:disabled { cursor: default; opacity: .5; }
     .visually-hidden { clip: rect(0 0 0 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; } .import-preview { background: #fbfcff; border-bottom: 1px solid #e7ebf3; display: grid; gap: .65rem; padding: .85rem 1.1rem 1rem; } .import-counts { display: flex; flex-wrap: wrap; gap: .35rem; } .import-issues { padding-left: 1.1rem; } .loading { align-items: center; color: #78879c; display: inline-flex; font-size: .68rem; gap: .4rem; } .loading i { animation: pulse 1s ease-in-out infinite alternate; background: #736be9; border-radius: 50%; height: .42rem; width: .42rem; } @keyframes pulse { from { opacity: .35; } to { opacity: 1; } }
     @media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } .class-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } } @media (max-width: 640px) { .page-head, .register-head, .panel-head { align-items: stretch; flex-direction: column; } .today, .date-control label { text-align: left; } .class-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .field-grid, .time-grid { grid-template-columns: 1fr; } .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .register-actions { align-items: stretch; flex-direction: column; } .save-copy { margin: 0; } .primary, .secondary { width: 100%; } } @media (max-width: 380px) { .class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   `,
@@ -196,11 +196,12 @@ import {
             }
             <div class="table-wrap">
               <table>
-                <thead><tr><th>{{ i18n.t('attendance.student') }}</th><th>{{ i18n.t('attendance.status') }}</th><th>{{ i18n.t('attendance.source') }}</th><th>{{ i18n.t('attendance.markedAt') }}</th><th>{{ i18n.t('attendance.markAttendance') }}</th></tr></thead>
+                <thead><tr><th>{{ i18n.t('attendance.student') }}</th><th>{{ i18n.t('attendance.studentNo') }}</th><th>{{ i18n.t('attendance.status') }}</th><th>{{ i18n.t('attendance.source') }}</th><th>{{ i18n.t('attendance.markedAt') }}</th><th>{{ i18n.t('attendance.markAttendance') }}</th></tr></thead>
                 <tbody>
                   @for (row of activeRegister.rows; track row.studentId) {
                     <tr>
                       <td class="student">{{ row.fullName }}</td>
+                      <td class="student-number">{{ row.studentNo || i18n.t('common.notAvailable') }}</td>
                       <td><span class="status" [class]="statusClass(displayStatus(row))">{{ statusLabel(displayStatus(row)) }}</span></td>
                       <td class="source">{{ sourceLabel(row.source) }}</td>
                       <td class="marked-at">{{ row.markedAt ? formatTime(row.markedAt) : i18n.t('attendance.notMarked') }}</td>
@@ -529,10 +530,15 @@ export class AttendancePageComponent implements OnInit {
       this.showError('attendance.error.importSessionChanged');
       return;
     }
+    let changedCount = 0;
     this.drafts.update((current) => {
       const next = { ...current };
       for (const mark of preview.marks) {
         const row = rowsById.get(mark.studentId);
+        const displayedStatus = current[mark.studentId] ?? row?.status;
+        if (displayedStatus !== mark.status) {
+          changedCount++;
+        }
         if (row?.status === mark.status) {
           delete next[mark.studentId];
         } else {
@@ -543,10 +549,12 @@ export class AttendancePageComponent implements OnInit {
     });
     this.importPreview.set(null);
     this.clearFeedback();
-    this.success.set(this.i18n.t(
-      preview.marks.length === 1 ? 'attendance.success.importAppliedOne' : 'attendance.success.importAppliedOther',
-      { count: preview.marks.length },
-    ));
+    this.success.set(changedCount
+      ? this.i18n.t(
+        changedCount === 1 ? 'attendance.success.importAppliedOne' : 'attendance.success.importAppliedOther',
+        { count: changedCount },
+      )
+      : this.i18n.t('attendance.success.importNoChanges'));
   }
 
   cancelImport(): void {
@@ -669,11 +677,12 @@ export class AttendancePageComponent implements OnInit {
           <tr>
             <td>${index + 1}</td>
             <td>${escapeHtml(row.fullName)}</td>
+            <td>${escapeHtml(row.studentNo || this.i18n.t('common.notAvailable'))}</td>
             <td>${escapeHtml(this.statusLabel(row.status))}</td>
             <td>${escapeHtml(this.sourceLabel(row.source))}</td>
             <td>${escapeHtml(row.markedAt ? this.formatDateTime(row.markedAt) : this.i18n.t('attendance.notMarked'))}</td>
           </tr>`).join('')
-      : `<tr><td class="empty" colspan="5">${text('attendance.printNoLearners')}</td></tr>`;
+      : `<tr><td class="empty" colspan="6">${text('attendance.printNoLearners')}</td></tr>`;
     const title = `${this.i18n.t('app.name')} - ${this.i18n.t('attendance.printTitle')} - ${this.sessionLabel(session)}`;
     const printedAtLabel = this.i18n.formatDate(printedAt, { dateStyle: 'medium', timeStyle: 'short' });
     const sessionDateTime = `${this.formatDateTime(session.startsAt)} - ${this.formatTime(session.endsAt)}`;
@@ -699,8 +708,9 @@ export class AttendancePageComponent implements OnInit {
     th { background: #f0efff; border: 1px solid #d8d4fa; color: #5149bd; font-size: 8pt; padding: 2.7mm 2.3mm; text-align: left; }
     td { border: 1px solid #e1e6f0; color: #3e516b; font-size: 8.5pt; padding: 2.5mm 2.3mm; vertical-align: top; }
     th:first-child, td:first-child { text-align: center; width: 10mm; }
-    th:nth-child(3), th:nth-child(4), td:nth-child(3), td:nth-child(4) { width: 28mm; }
-    th:nth-child(5), td:nth-child(5) { width: 36mm; }
+    th:nth-child(3), td:nth-child(3) { width: 30mm; }
+    th:nth-child(4), th:nth-child(5), td:nth-child(4), td:nth-child(5) { width: 24mm; }
+    th:nth-child(6), td:nth-child(6) { width: 36mm; }
     .empty { color: #8492a7; padding: 7mm; text-align: center !important; }
     .print-footer { border-top: 1px solid #e3e7ef; color: #7c8aa0; display: flex; font-size: 7pt; justify-content: space-between; margin-top: 6mm; padding-top: 3mm; }
     @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
@@ -720,7 +730,7 @@ export class AttendancePageComponent implements OnInit {
       </dl>
     </header>
     <table>
-      <thead><tr><th>${text('attendance.printNumber')}</th><th>${text('attendance.printLearner')}</th><th>${text('attendance.status')}</th><th>${text('attendance.source')}</th><th>${text('attendance.markedAt')}</th></tr></thead>
+      <thead><tr><th>${text('attendance.printNumber')}</th><th>${text('attendance.printLearner')}</th><th>${text('attendance.studentNo')}</th><th>${text('attendance.status')}</th><th>${text('attendance.source')}</th><th>${text('attendance.markedAt')}</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     <footer class="print-footer"><span>${text('attendance.printFooter')}</span><span>${text('app.name')}</span></footer>
