@@ -6,8 +6,34 @@ using Npgsql;
 
 namespace Coaching.Students.Infrastructure.Persistence;
 
-public sealed class StudentStore(StudentsDbContext db) : IStudentStore
+public sealed class StudentStore(StudentsDbContext db) : IStudentStore, IStudentFinanceLookupStore
 {
+    public async Task<IReadOnlyList<StudentFinanceReference>> SearchAsync(string search, CancellationToken ct = default) =>
+        await FinanceSearchQuery(search).ToListAsync(ct);
+
+    internal IQueryable<StudentFinanceReference> FinanceSearchQuery(string search)
+    {
+        // Escape our escape character as well as SQL wildcard characters so the
+        // lookup is a literal substring search, including student numbers with underscores.
+        var pattern = "%" + search.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%";
+        return db.Students.AsNoTracking()
+            .Where(student => student.IsActive &&
+                (EF.Functions.ILike(student.StudentNo, pattern, "!") || EF.Functions.ILike(student.FullName, pattern, "!")))
+            .OrderBy(student => student.FullName)
+            .ThenBy(student => student.StudentNo)
+            .ThenBy(student => student.Id)
+            .Take(20)
+            .Select(student => new StudentFinanceReference(
+                student.Id, student.StudentNo, student.FullName, student.ClassLevel, student.BatchId, student.BatchName));
+    }
+
+    public Task<StudentFinanceReference?> GetActiveAsync(Guid id, CancellationToken ct = default) =>
+        db.Students.AsNoTracking()
+            .Where(student => student.IsActive && student.Id == id)
+            .Select(student => new StudentFinanceReference(
+                student.Id, student.StudentNo, student.FullName, student.ClassLevel, student.BatchId, student.BatchName))
+            .FirstOrDefaultAsync(ct);
+
     public Task<Student?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         db.Students.AsNoTracking().FirstOrDefaultAsync(student => student.Id == id, ct);
 

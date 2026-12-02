@@ -11,7 +11,7 @@
 | Students | 5003 | PostgreSQL | Students, guardians, device user id; publishes `StudentEnrolled` |
 | Attendance | 5004 | PostgreSQL | Class sessions, subject-wise attendance; consumes punches |
 | Devices | 5005 | MongoDB | Device registry, raw punch log; publishes `DevicePunchReceived` |
-| Accounts | 5006 | PostgreSQL | Fee invoices, payments, ledger (skeleton) |
+| Accounts | 5006 | PostgreSQL | Student fee invoices, payment receipts, balances and overdue tracking |
 | Exams | 5007 | PostgreSQL | Exams, marks, results (skeleton) |
 | RabbitMQ / Redis | 5672 / 6379 | - | Async events (MassTransit) / caching |
 
@@ -49,16 +49,27 @@ All APIs validate the same signed JWT. The checked-in key is development-only; n
 | `/api/students`, `/api/attendance`, `/api/exams` | Admin, Teacher |
 | `/api/devices` management | Admin |
 | `/api/fee-invoices` | Admin, Accountant |
+| `/api/students/finance-lookup` | Admin, Accountant (minimal active-student billing identity only) |
 | `/api/devices/{serial}/punches` | Device key (`X-Device-Key`), not JWT |
 
 Student and Guardian tokens intentionally do not receive broad read access yet: the current model has no user-to-student/guardian ownership relation to enforce safely.
+
+## Finance
+
+Open `/finance` as an Admin or Accountant. Search for an active learner by name or student number, select the learner, and create an invoice with an amount in BDT and a due date. The Accounts service verifies the learner with the Students service and keeps a billing identity snapshot. Accountant access to this lookup does not grant access to student contact details, photos, or student management.
+
+Invoices support partial collections by Cash, bKash, Nagad, or Bank. Each payment creates an immutable receipt; resubmitting the same payment request ID and values returns the existing receipt. Overpayments are rejected, and concurrent collections are checked against the invoice revision. Unpaid invoices can be cancelled with a reason; invoices that already have payments retain their payment history and cannot be cancelled.
+
+Use the search, status filter, and pagination to review invoices. Summary amounts cover all matching invoices, exclude cancelled amounts, and retain two decimal places. An invoice with an unpaid balance becomes overdue after its due date in `Asia/Dhaka`. Print an invoice with its collection history or an individual receipt from the selected invoice.
+
+The API remains under `/api/fee-invoices`: list/create, `GET /{id}`, `POST /{id}/payments`, `POST /{id}/cancel`, and `GET /students?search=...`. Configure `ServiceUrls:Students` on Accounts if the Students service is not at the standard development or Docker address. Accounts startup adds the finance schema to an existing local database without deleting invoices. Apply managed migrations before a production rollout.
 
 > The development database lifecycle uses `EnsureCreated`, not EF migrations. Startup includes a compatibility step that creates the refresh-token table in an existing local `identity_db`, but it will not add other schema changes such as the unique email index. Reset a disposable local database or apply proper EF migrations before upgrading a persistent deployment.
 
 ## Status / next steps
 Fully worked: Attendance, Devices, Students->Attendance event sync, gateway, compose, Angular attendance feature.
-Skeleton only (generic list/create over the entity): Academic, Students, Accounts, Exams.
+Finance supports student invoices, partial payments, immutable receipts, overdue balances and cancellation of unpaid invoices.
 Not done yet: FluentValidation pipeline behavior (validators exist but are not wired into MediatR),
 EF migrations (dev uses EnsureCreated), transactional outbox, Academic timetable -> auto-generate ClassSessions,
-Accounts payments/ledger, Exam marks/results, Notification service (SMS to guardians), absent-marking job at session end,
+Finance expense accounting and payment reversals, Notification service (SMS to guardians), absent-marking job at session end,
 real device adapters (ZKTeco ADMS push / SDK bridge). Run `scripts/create-solution.sh` to regenerate the solution, restore, build, and test it.

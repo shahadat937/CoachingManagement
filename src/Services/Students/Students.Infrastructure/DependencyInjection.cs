@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<StudentsDbContext>());
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IStudentStore, StudentStore>();
+        services.AddScoped<IStudentFinanceLookupStore, StudentStore>();
         services.AddScoped<IStudentEventOutbox, StudentEventOutbox>();
         services.AddHostedService<StudentEventOutboxDispatcher>();
         services.AddRabbitMqMessaging(config, queuePrefix: "students");

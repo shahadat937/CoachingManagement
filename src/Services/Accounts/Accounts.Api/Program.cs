@@ -49,4 +49,6 @@ app.MapHealthChecks("/health");
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<AccountsDbContext>().Database.EnsureCreated();
 
+app.Services.EnsureAccountsSchema();
+
 app.Run();
