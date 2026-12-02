@@ -97,7 +97,7 @@ public class CreateSessionValidator : AbstractValidator<CreateSessionCommand>
 {
     public CreateSessionValidator()
     {
-        RuleFor(x => x.ClassLevel).InclusiveBetween(1, 12);
+        RuleFor(x => x.ClassLevel).GreaterThan(0);
         RuleFor(x => x.RoomCode).NotEmpty();
         RuleFor(x => x.EndsAt).GreaterThan(x => x.StartsAt);
     }
@@ -136,7 +136,7 @@ public class CreateBatchAttendanceSessionValidator : AbstractValidator<CreateBat
 {
     public CreateBatchAttendanceSessionValidator()
     {
-        RuleFor(x => x.ClassLevel).InclusiveBetween(1, 12);
+        RuleFor(x => x.ClassLevel).GreaterThan(0);
         RuleFor(x => x.RoomCode).NotEmpty();
         RuleFor(x => x.EndsAt).GreaterThan(x => x.StartsAt);
     }
@@ -667,8 +667,8 @@ internal static class AttendanceInput
 
     private static void ValidateClassLevel(int classLevel)
     {
-        if (classLevel is < 1 or > 12)
-            throw new AttendanceInputException("classLevel", "Class level must be between 1 and 12.");
+        if (classLevel < 1)
+            throw new AttendanceInputException("classLevel", "Select a valid class level.");
     }
 
     private static string NormalizeRequired(string? value, string field, string displayName, int maximumLength)

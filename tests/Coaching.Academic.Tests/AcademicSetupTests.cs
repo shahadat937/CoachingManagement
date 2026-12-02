@@ -23,6 +23,7 @@ public class AcademicSetupTests
         var stored = Assert.Single(store.Subjects);
         Assert.Equal(subject.Name, stored.Name);
         Assert.Equal(subject.Code, stored.Code);
+        Assert.Equal(8, Assert.Single(store.Classes).ClassLevel);
         Assert.Equal(1, store.SaveChangesCount);
     }
 
@@ -67,6 +68,7 @@ public class AcademicSetupTests
         Assert.Equal(9, classNineMorning.ClassLevel);
         Assert.Equal("name", duplicate.Field);
         Assert.Equal(3, store.Batches.Count);
+        Assert.Equal(new[] { 8, 9 }, store.Classes.Select(item => item.ClassLevel));
     }
 
     [Fact]
@@ -101,6 +103,7 @@ public class AcademicSetupTests
         });
         Assert.Equal(2, store.Subjects.Count);
         Assert.Equal(2, store.Batches.Count);
+        Assert.Equal(8, Assert.Single(store.Classes).ClassLevel);
         Assert.Equal(1, store.SaveChangesCount);
     }
 
@@ -201,6 +204,7 @@ public class AcademicSetupTests
                 CancellationToken.None));
 
         Assert.Equal("subjects", duplicate.Field);
+        Assert.Empty(store.Classes);
         Assert.Empty(store.Subjects);
         Assert.Empty(store.Batches);
         Assert.Equal(0, store.SaveChangesCount);
@@ -222,6 +226,7 @@ public class AcademicSetupTests
                 CancellationToken.None));
 
         Assert.Equal("subjects", duplicate.Field);
+        Assert.Empty(store.Classes);
         Assert.Single(store.Subjects);
         Assert.Empty(store.Batches);
         Assert.Equal(0, store.SaveChangesCount);
@@ -410,9 +415,14 @@ public class AcademicSetupTests
     }
 
     [Fact]
-    public async Task Class_summary_returns_all_levels_with_class_scoped_counts()
+    public async Task Class_summary_returns_only_configured_levels_with_class_scoped_counts()
     {
         var store = new InMemoryAcademicStore();
+        store.Classes.AddRange([
+            new AcademicClass { ClassLevel = 10, Name = "Class 10" },
+            new AcademicClass { ClassLevel = 8, Name = "Class 8" },
+            new AcademicClass { ClassLevel = 1, Name = "Class 1" },
+        ]);
         store.Subjects.AddRange([
             Subject(8, "Mathematics", "MATH-08"),
             Subject(8, "English", "ENG-08"),
@@ -427,10 +437,158 @@ public class AcademicSetupTests
             new ListAcademicClassesQuery(),
             CancellationToken.None);
 
-        Assert.Equal(12, classes.Count);
-        Assert.Equal(new AcademicClassResponse(8, 2, 2), classes.Single(item => item.ClassLevel == 8));
-        Assert.Equal(new AcademicClassResponse(10, 1, 0), classes.Single(item => item.ClassLevel == 10));
-        Assert.Equal(new AcademicClassResponse(1, 0, 0), classes.Single(item => item.ClassLevel == 1));
+        Assert.Equal(new[] { 1, 8, 10 }, classes.Select(item => item.ClassLevel));
+        Assert.Equal(new AcademicClassResponse(8, 2, 2, "Class 8"), classes.Single(item => item.ClassLevel == 8));
+        Assert.Equal(new AcademicClassResponse(10, 1, 0, "Class 10"), classes.Single(item => item.ClassLevel == 10));
+        Assert.Equal(new AcademicClassResponse(1, 0, 0, "Class 1"), classes.Single(item => item.ClassLevel == 1));
+    }
+
+    [Fact]
+    public async Task Class_catalogue_starts_empty_and_can_create_a_class_before_adding_subjects_or_batches()
+    {
+        var store = new InMemoryAcademicStore();
+        var list = new ListAcademicClassesHandler(store);
+        Assert.Empty(await list.Handle(new ListAcademicClassesQuery(), CancellationToken.None));
+
+        var created = await new CreateAcademicClassHandler(store).Handle(
+            new CreateAcademicClassCommand(7), CancellationToken.None);
+
+        Assert.Equal(new AcademicClassResponse(7, 0, 0, "Class 7"), created);
+        Assert.Equal(created, Assert.Single(await list.Handle(new ListAcademicClassesQuery(), CancellationToken.None)));
+        Assert.Equal(1, store.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task Class_creation_rejects_duplicates_without_writing()
+    {
+        var store = new InMemoryAcademicStore();
+        store.Classes.Add(new AcademicClass { ClassLevel = 8, Name = "Class 8" });
+
+        var exception = await Assert.ThrowsAsync<AcademicConflictException>(() =>
+            new CreateAcademicClassHandler(store).Handle(new CreateAcademicClassCommand(8), CancellationToken.None));
+
+        Assert.Equal("classLevel", exception.Field);
+        Assert.Single(store.Classes);
+        Assert.Equal(0, store.SaveChangesCount);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(13)]
+    public async Task Class_creation_rejects_unsupported_levels_before_writing(int classLevel)
+    {
+        var store = new InMemoryAcademicStore();
+
+        var exception = await Assert.ThrowsAsync<AcademicInputException>(() =>
+            new CreateAcademicClassHandler(store).Handle(new CreateAcademicClassCommand(classLevel), CancellationToken.None));
+
+        Assert.Equal("classLevel", exception.Field);
+        Assert.Empty(store.Classes);
+        Assert.Equal(0, store.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task Existing_setup_flows_reuse_an_explicitly_created_class()
+    {
+        var store = new InMemoryAcademicStore();
+        await new CreateAcademicClassHandler(store).Handle(new CreateAcademicClassCommand(8), CancellationToken.None);
+        await new CreateSubjectHandler(store).Handle(new CreateSubjectCommand(8, "Mathematics", "MATH-08"), CancellationToken.None);
+        await new CreateBatchHandler(store).Handle(new CreateBatchCommand(8, "Morning", "M-8"), CancellationToken.None);
+
+        var summary = Assert.Single(await new ListAcademicClassesHandler(store).Handle(
+            new ListAcademicClassesQuery(), CancellationToken.None));
+
+        Assert.Equal(new AcademicClassResponse(8, 1, 1, "Class 8"), summary);
+        Assert.Single(store.Classes);
+    }
+
+    [Fact]
+    public async Task Custom_class_names_are_normalized_and_allocated_after_numbered_classes()
+    {
+        var store = new InMemoryAcademicStore();
+        var handler = new CreateAcademicClassHandler(store);
+        await handler.Handle(new CreateAcademicClassCommand(8), CancellationToken.None);
+
+        var nursery = await handler.Handle(new CreateAcademicClassCommand(Name: "  Nursery   Morning  "), CancellationToken.None);
+        var admission = await handler.Handle(new CreateAcademicClassCommand(Name: "Admission"), CancellationToken.None);
+
+        Assert.Equal(new AcademicClassResponse(13, 0, 0, "Nursery Morning"), nursery);
+        Assert.Equal(new AcademicClassResponse(14, 0, 0, "Admission"), admission);
+        Assert.Equal(new[] { 8, 13, 14 }, store.Classes.Select(item => item.ClassLevel));
+    }
+
+    [Fact]
+    public async Task Class_names_are_unique_ignoring_case_and_repeated_whitespace()
+    {
+        var store = new InMemoryAcademicStore();
+        var handler = new CreateAcademicClassHandler(store);
+        await handler.Handle(new CreateAcademicClassCommand(Name: "Nursery Morning"), CancellationToken.None);
+        await handler.Handle(new CreateAcademicClassCommand(8), CancellationToken.None);
+
+        var duplicateCustom = await Assert.ThrowsAsync<AcademicConflictException>(() =>
+            handler.Handle(new CreateAcademicClassCommand(Name: " nursery   MORNING "), CancellationToken.None));
+        var duplicateNumberedName = await Assert.ThrowsAsync<AcademicConflictException>(() =>
+            handler.Handle(new CreateAcademicClassCommand(Name: "class 8"), CancellationToken.None));
+
+        Assert.Equal("name", duplicateCustom.Field);
+        Assert.Equal("name", duplicateNumberedName.Field);
+        Assert.Equal(2, store.Classes.Count);
+        Assert.Equal(2, store.SaveChangesCount);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task A_custom_class_requires_a_name(string? name)
+    {
+        var store = new InMemoryAcademicStore();
+
+        var exception = await Assert.ThrowsAsync<AcademicInputException>(() =>
+            new CreateAcademicClassHandler(store).Handle(new CreateAcademicClassCommand(Name: name), CancellationToken.None));
+
+        Assert.Equal("name", exception.Field);
+        Assert.Empty(store.Classes);
+        Assert.Equal(0, store.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task Class_names_cannot_exceed_100_characters()
+    {
+        var store = new InMemoryAcademicStore();
+
+        var exception = await Assert.ThrowsAsync<AcademicInputException>(() =>
+            new CreateAcademicClassHandler(store).Handle(
+                new CreateAcademicClassCommand(Name: new string('A', 101)), CancellationToken.None));
+
+        Assert.Equal("name", exception.Field);
+        Assert.Empty(store.Classes);
+        Assert.Equal(0, store.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task Custom_classes_support_subjects_batches_and_class_scoped_queries_without_losing_their_names()
+    {
+        var store = new InMemoryAcademicStore();
+        var created = await new CreateAcademicClassHandler(store).Handle(
+            new CreateAcademicClassCommand(Name: "Admission"), CancellationToken.None);
+        await new CreateSubjectHandler(store).Handle(
+            new CreateSubjectCommand(created.ClassLevel, "Mathematics", "MATH-ADM"), CancellationToken.None);
+        await new CreateBatchHandler(store).Handle(
+            new CreateBatchCommand(created.ClassLevel, "Morning", "AM-ADM"), CancellationToken.None);
+
+        var subject = Assert.Single(await new ListSubjectsHandler(store).Handle(
+            new ListSubjectsQuery(created.ClassLevel), CancellationToken.None));
+        var batch = Assert.Single(await new ListBatchesHandler(store).Handle(
+            new ListBatchesQuery(created.ClassLevel), CancellationToken.None));
+        var summary = Assert.Single(await new ListAcademicClassesHandler(store).Handle(
+            new ListAcademicClassesQuery(), CancellationToken.None));
+
+        Assert.Equal(created.ClassLevel, subject.ClassLevel);
+        Assert.Equal(created.ClassLevel, batch.ClassLevel);
+        Assert.Equal(new AcademicClassResponse(created.ClassLevel, 1, 1, "Admission"), summary);
+        Assert.Equal("Admission", Assert.Single(store.Classes).Name);
     }
 
     [Fact]
@@ -443,7 +601,7 @@ public class AcademicSetupTests
         var subjects = await new ListSubjectsHandler(store).Handle(new ListSubjectsQuery(8), CancellationToken.None);
         var batches = await new ListBatchesHandler(store).Handle(new ListBatchesQuery(7), CancellationToken.None);
         var invalid = await Assert.ThrowsAsync<AcademicInputException>(() =>
-            new ListSubjectsHandler(store).Handle(new ListSubjectsQuery(13), CancellationToken.None));
+            new ListSubjectsHandler(store).Handle(new ListSubjectsQuery(0), CancellationToken.None));
 
         Assert.Single(subjects);
         Assert.Equal(8, subjects[0].ClassLevel);
@@ -468,10 +626,29 @@ public class AcademicSetupTests
 
     private sealed class InMemoryAcademicStore : IAcademicStore
     {
+        public List<AcademicClass> Classes { get; } = [];
         public List<Subject> Subjects { get; } = [];
         public List<AcademicBatch> Batches { get; } = [];
         public List<BatchRoutineSlot> RoutineSlots { get; } = [];
         public int SaveChangesCount { get; private set; }
+
+        public Task<IReadOnlyList<AcademicClass>> ListClassesAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<AcademicClass>>(Classes.OrderBy(item => item.ClassLevel).ToArray());
+
+        public Task<AcademicClass?> FindClassByLevelAsync(int classLevel, CancellationToken ct = default) =>
+            Task.FromResult(Classes.FirstOrDefault(item => item.ClassLevel == classLevel));
+
+        public Task<AcademicClass?> FindClassByNameAsync(string name, CancellationToken ct = default) =>
+            Task.FromResult(Classes.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)));
+
+        public Task<int> NextCustomClassLevelAsync(CancellationToken ct = default) =>
+            Task.FromResult(Math.Max(12, Classes.Select(item => item.ClassLevel).DefaultIfEmpty(12).Max()) + 1);
+
+        public Task AddClassAsync(AcademicClass academicClass, CancellationToken ct = default)
+        {
+            Classes.Add(academicClass);
+            return Task.CompletedTask;
+        }
 
         public Task<IReadOnlyList<Subject>> ListSubjectsAsync(int? classLevel, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<Subject>>(Subjects

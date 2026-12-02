@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { I18nService } from '../../../core/i18n/i18n.service';
+import { AcademicApi } from '../../academic/data/academic.api';
+import { AcademicClassSummary } from '../../academic/data/academic.models';
 import { AttendanceApi } from '../data/attendance.api';
 import {
   AttendanceSource,
@@ -50,7 +52,7 @@ import {
       <header class="panel-head"><div><h2 id="attendance-history-filters">{{ i18n.t('attendance.historyFindLearner') }}</h2><p>{{ i18n.t('attendance.historyFindDescription') }}</p></div></header>
       <form class="search-form" (submit)="searchStudents($event)">
         <div class="field"><label for="history-student-search">{{ i18n.t('attendance.historySearchLabel') }}</label><input id="history-student-search" type="search" [ngModel]="searchText" (ngModelChange)="searchText = $event" name="studentSearch" [placeholder]="i18n.t('attendance.historySearchPlaceholder')" [disabled]="studentsLoading()" /></div>
-        <div class="field"><label for="history-class">{{ i18n.t('attendance.historyClassFilter') }}</label><select id="history-class" [ngModel]="classFilter" (ngModelChange)="classFilter = numberValue($event)" name="classFilter" [disabled]="studentsLoading()"><option [ngValue]="0">{{ i18n.t('attendance.historyAllClasses') }}</option>@for (level of classLevels; track level) { <option [ngValue]="level">{{ i18n.t('attendance.classLabel', { classLevel: level }) }}</option> }</select></div>
+        <div class="field"><label for="history-class">{{ i18n.t('attendance.historyClassFilter') }}</label><select id="history-class" [ngModel]="classFilter" (ngModelChange)="classFilter = numberValue($event)" name="classFilter" [disabled]="studentsLoading() || classesLoading()"><option [ngValue]="0">{{ i18n.t('attendance.historyAllClasses') }}</option>@for (level of classLevels(); track level) { <option [ngValue]="level">{{ classLabel(level) }}</option> }</select>@if (classesFailed()) { <span role="alert">{{ i18n.t('academic.error.unableLoadSetup') }}</span><button type="button" (click)="loadClasses()">{{ i18n.t('academic.refreshClasses') }}</button> }</div>
         <div class="field"><label for="history-month">{{ i18n.t('attendance.historyMonth') }}</label><input id="history-month" type="month" [ngModel]="month()" (ngModelChange)="setMonth($event)" name="month" [disabled]="historyLoading()" /></div>
         <button class="primary" type="submit" [disabled]="studentsLoading()">{{ studentsLoading() ? i18n.t('attendance.historySearching') : i18n.t('attendance.historySearch') }}</button>
       </form>
@@ -60,7 +62,7 @@ import {
         <div class="student-results" role="list" [attr.aria-label]="i18n.t('attendance.historyResults')">
           @for (student of students(); track student.studentId) {
             <button type="button" class="student-card" [class.selected]="selectedStudent()?.studentId === student.studentId" (click)="selectStudent(student)" [attr.aria-pressed]="selectedStudent()?.studentId === student.studentId">
-              <strong>{{ student.fullName }}</strong>@if (student.studentNo) { <span>{{ i18n.t('attendance.historyStudentNo', { studentNo: student.studentNo }) }}</span> }<span>{{ i18n.t('attendance.classLabel', { classLevel: student.classLevel }) }}</span>@if (!student.isActive) { <span class="inactive">{{ i18n.t('attendance.historyInactive') }}</span> }
+              <strong>{{ student.fullName }}</strong>@if (student.studentNo) { <span>{{ i18n.t('attendance.historyStudentNo', { studentNo: student.studentNo }) }}</span> }<span>{{ classLabel(student.classLevel) }}</span>@if (!student.isActive) { <span class="inactive">{{ i18n.t('attendance.historyInactive') }}</span> }
             </button>
           }
         </div>
@@ -74,7 +76,7 @@ import {
         <p class="loading"><i></i>{{ i18n.t('attendance.historyLoading') }}</p>
       } @else {
         @if (history(); as report) {
-        <header class="report-identity"><div><p class="eyebrow">{{ i18n.t('attendance.historySelected') }}</p><h2 id="attendance-history-report">{{ report.fullName }}</h2><p>@if (selectedStudent()?.studentNo; as studentNo) { {{ i18n.t('attendance.historyStudentNo', { studentNo }) }} · }{{ i18n.t('attendance.classLabel', { classLevel: report.classLevel }) }} · {{ formatMonth(report.month) }}</p></div><div class="identity-tags">@if (!report.isActive) { <span class="inactive-badge">{{ i18n.t('attendance.historyInactive') }}</span> }<span class="month-badge">{{ formatPercent(report.attendancePercentage) }}</span></div></header>
+        <header class="report-identity"><div><p class="eyebrow">{{ i18n.t('attendance.historySelected') }}</p><h2 id="attendance-history-report">{{ report.fullName }}</h2><p>@if (selectedStudent()?.studentNo; as studentNo) { {{ i18n.t('attendance.historyStudentNo', { studentNo }) }} · }{{ classLabel(report.classLevel) }} · {{ formatMonth(report.month) }}</p></div><div class="identity-tags">@if (!report.isActive) { <span class="inactive-badge">{{ i18n.t('attendance.historyInactive') }}</span> }<span class="month-badge">{{ formatPercent(report.attendancePercentage) }}</span></div></header>
         <section class="summary" [attr.aria-label]="i18n.t('attendance.historySummary')">
           <article class="metric rate"><span>{{ i18n.t('attendance.historyAttendanceRate') }}</span><strong>{{ formatPercent(report.attendancePercentage) }}</strong></article>
           <article class="metric"><span>{{ i18n.t('attendance.historyTotalSessions') }}</span><strong>{{ report.totalSessions }}</strong></article>
@@ -102,8 +104,12 @@ import {
 export class StudentAttendanceHistoryComponent implements OnInit {
   readonly i18n = inject(I18nService);
   private readonly attendanceApi = inject(AttendanceApi);
+  private readonly academicApi = inject(AcademicApi);
 
-  readonly classLevels = Array.from({ length: 12 }, (_, index) => index + 1);
+  readonly classSummaries = signal<AcademicClassSummary[]>([]);
+  readonly classLevels = computed(() => this.classSummaries().map((item) => item.classLevel));
+  readonly classesLoading = signal(false);
+  readonly classesFailed = signal(false);
   readonly students = signal<AttendanceStudent[]>([]);
   readonly selectedStudent = signal<AttendanceStudent | null>(null);
   readonly history = signal<MonthlyAttendanceHistory | null>(null);
@@ -118,7 +124,30 @@ export class StudentAttendanceHistoryComponent implements OnInit {
   private historyLoadVersion = 0;
 
   ngOnInit(): void {
+    this.loadClasses();
     this.loadStudents();
+  }
+
+  loadClasses(): void {
+    if (this.classesLoading()) {
+      return;
+    }
+    this.classesLoading.set(true);
+    this.classesFailed.set(false);
+    this.academicApi.classes().subscribe({
+      next: (classes) => {
+        this.classSummaries.set([...classes].sort((left, right) => left.classLevel - right.classLevel));
+        this.classesLoading.set(false);
+        if (this.classFilter && !this.classLevels().includes(this.classFilter)) {
+          this.classFilter = 0;
+          this.loadStudents();
+        }
+      },
+      error: () => {
+        this.classesLoading.set(false);
+        this.classesFailed.set(true);
+      },
+    });
   }
 
   searchStudents(event?: Event): void {
@@ -152,6 +181,13 @@ export class StudentAttendanceHistoryComponent implements OnInit {
 
   numberValue(value: string | number): number {
     return Number(value) || 0;
+  }
+
+  classLabel(classLevel: number): string {
+    const name = this.classSummaries().find((item) => item.classLevel === classLevel)?.name;
+    return name && name !== `Class ${classLevel}`
+      ? name
+      : this.i18n.t('attendance.classLabel', { classLevel });
   }
 
   clearError(): void {

@@ -3,7 +3,7 @@ using MediatR;
 
 namespace Coaching.Academic.Application.Features;
 
-public sealed record AcademicClassResponse(int ClassLevel, int SubjectCount, int BatchCount);
+public sealed record AcademicClassResponse(int ClassLevel, int SubjectCount, int BatchCount, string Name);
 
 public sealed record SubjectResponse(Guid Id, string Name, string Code, int ClassLevel)
 {
@@ -48,15 +48,46 @@ public sealed class ListAcademicClassesHandler(IAcademicStore store)
 {
     public async Task<IReadOnlyList<AcademicClassResponse>> Handle(ListAcademicClassesQuery query, CancellationToken ct)
     {
+        var classes = await store.ListClassesAsync(ct);
         var subjectCounts = await store.CountSubjectsByClassLevelAsync(ct);
         var batchCounts = await store.CountBatchesByClassLevelAsync(ct);
 
-        return Enumerable.Range(1, 12)
-            .Select(classLevel => new AcademicClassResponse(
-                classLevel,
-                subjectCounts.GetValueOrDefault(classLevel),
-                batchCounts.GetValueOrDefault(classLevel)))
+        return classes
+            .OrderBy(academicClass => academicClass.ClassLevel)
+            .Select(academicClass => new AcademicClassResponse(
+                academicClass.ClassLevel,
+                subjectCounts.GetValueOrDefault(academicClass.ClassLevel),
+                batchCounts.GetValueOrDefault(academicClass.ClassLevel),
+                academicClass.Name))
             .ToArray();
+    }
+}
+
+public sealed record CreateAcademicClassCommand(int? ClassLevel = null, string? Name = null) : IRequest<AcademicClassResponse>;
+
+public sealed class CreateAcademicClassHandler(IAcademicStore store)
+    : IRequestHandler<CreateAcademicClassCommand, AcademicClassResponse>
+{
+    public async Task<AcademicClassResponse> Handle(CreateAcademicClassCommand command, CancellationToken ct)
+    {
+        if (command.ClassLevel is not null)
+        {
+            if (command.ClassLevel is < 1 or > 12)
+                throw new AcademicInputException("classLevel", "Numbered class levels must be between 1 and 12. Use a class name to create another class.");
+            if (await store.FindClassByLevelAsync(command.ClassLevel.Value, ct) is not null)
+                throw new AcademicConflictException("classLevel", "This class level already exists.");
+        }
+
+        var name = AcademicInput.NormalizeClassName(command.Name
+            ?? (command.ClassLevel is not null ? $"Class {command.ClassLevel}" : null));
+        if (await store.FindClassByNameAsync(name, ct) is not null)
+            throw new AcademicConflictException("name", "A class with this name already exists.");
+
+        var classLevel = command.ClassLevel ?? await store.NextCustomClassLevelAsync(ct);
+
+        await store.AddClassAsync(new AcademicClass { ClassLevel = classLevel, Name = name }, ct);
+        await store.SaveChangesAsync(ct);
+        return new AcademicClassResponse(classLevel, 0, 0, name);
     }
 }
 
@@ -85,6 +116,7 @@ public sealed class CreateSubjectHandler(IAcademicStore store) : IRequestHandler
         if (await store.FindSubjectByClassLevelAndNameAsync(input.ClassLevel, input.Name, ct) is not null)
             throw new AcademicConflictException("name", "A subject with this name already exists for the selected class.");
 
+        await AcademicClassSetup.EnsureExistsAsync(store, input.ClassLevel, ct);
         var subject = new Subject { ClassLevel = input.ClassLevel, Name = input.Name, Code = input.Code };
         await store.AddSubjectAsync(subject, ct);
         await store.SaveChangesAsync(ct);
@@ -117,6 +149,7 @@ public sealed class CreateBatchHandler(IAcademicStore store) : IRequestHandler<C
         if (input.Code is not null && await store.FindBatchByClassLevelAndCodeAsync(input.ClassLevel, input.Code, ct) is not null)
             throw new AcademicConflictException("code", "A batch with this code already exists for the selected class.");
 
+        await AcademicClassSetup.EnsureExistsAsync(store, input.ClassLevel, ct);
         var batch = new AcademicBatch { ClassLevel = input.ClassLevel, Name = input.Name, Code = input.Code };
         await store.AddBatchAsync(batch, ct);
         await store.SaveChangesAsync(ct);
@@ -185,6 +218,7 @@ public sealed class SaveAcademicSetupHandler(IAcademicStore store)
         ValidateExistingSubjects(subjects, existingSubjects);
         ValidateExistingBatches(batches, existingBatches);
 
+        await AcademicClassSetup.EnsureExistsAsync(store, command.ClassLevel, ct);
         var subjectEntities = subjects
             .Select(input => new Subject { ClassLevel = input.ClassLevel, Name = input.Name, Code = input.Code })
             .ToArray();
@@ -267,6 +301,17 @@ public sealed class SaveAcademicSetupHandler(IAcademicStore store)
     }
 }
 
+internal static class AcademicClassSetup
+{
+    public static async Task EnsureExistsAsync(IAcademicStore store, int classLevel, CancellationToken ct)
+    {
+        // Existing subject/batch setup flows can still create their class in the
+        // same unit of work, while standalone empty classes remain configurable.
+        if (await store.FindClassByLevelAsync(classLevel, ct) is null)
+            await store.AddClassAsync(new AcademicClass { ClassLevel = classLevel, Name = $"Class {classLevel}" }, ct);
+    }
+}
+
 public sealed record ValidatedSubjectInput(int ClassLevel, string Name, string Code);
 public sealed record ValidatedBatchInput(int ClassLevel, string Name, string? Code);
 public sealed record ValidatedCoordinatorAssignment(Guid? CoordinatorUserId, string? CoordinatorName);
@@ -275,9 +320,12 @@ public static class AcademicInput
 {
     public static void ValidateClassLevel(int? classLevel)
     {
-        if (classLevel is not null && (classLevel < 1 || classLevel > 12))
-            throw new AcademicInputException("classLevel", "Class level must be between 1 and 12.");
+        if (classLevel is < 1)
+            throw new AcademicInputException("classLevel", "Select a valid class level.");
     }
+
+    public static string NormalizeClassName(string? name) =>
+        NormalizeRequired(name, "name", "Class name", 100);
 
     public static ValidatedSubjectInput ValidateSubject(int classLevel, string? name, string? code) => new(
         ValidateRequiredClassLevel(classLevel),

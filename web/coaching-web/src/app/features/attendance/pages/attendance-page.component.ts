@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { AcademicApi } from '../../academic/data/academic.api';
-import { AcademicBatch, AcademicSubject } from '../../academic/data/academic.models';
+import { AcademicBatch, AcademicClassSummary, AcademicSubject } from '../../academic/data/academic.models';
 import { AttendanceApi } from '../data/attendance.api';
 import {
   AttendanceRegister,
@@ -43,7 +43,7 @@ import {
       </div>
       <div class="head-actions">
         <a class="report-link" routerLink="/attendance/history">{{ i18n.t('attendance.monthlyHistory') }}</a>
-        <div class="today">{{ i18n.t('attendance.classSelected', { classLevel: selectedClassLevel() }) }}</div>
+        @if (selectedClassLevel()) { <div class="today">{{ i18n.t('academic.selectedClass') }}: {{ classLabel(selectedClassLevel()) }}</div> }
       </div>
     </section>
 
@@ -53,15 +53,18 @@ import {
     <section class="class-panel" aria-labelledby="attendance-class-title">
       <header class="section-head">
         <div><h2 id="attendance-class-title">{{ i18n.t('attendance.chooseClass') }}</h2><p>{{ i18n.t('attendance.classDescription') }}</p></div>
-        @if (subjectsLoading() || batchesLoading() || sessionsLoading()) { <span class="loading"><i></i>{{ i18n.t('attendance.refreshing') }}</span> }
+        @if (classesLoading() || subjectsLoading() || batchesLoading() || sessionsLoading()) { <span class="loading"><i></i>{{ i18n.t('attendance.refreshing') }}</span> }
       </header>
       <div class="class-grid" role="list" [attr.aria-label]="i18n.t('attendance.classLevels')">
-        @for (level of classLevels; track level) {
+        @for (level of classLevels(); track level) {
           <button type="button" class="class-choice" [class.selected]="selectedClassLevel() === level" (click)="selectClass(level)" [attr.aria-pressed]="selectedClassLevel() === level">{{ classLabel(level) }}</button>
         }
       </div>
+      @if (!classesLoading() && classesLoaded() && !classLevels().length) { <p class="empty">{{ i18n.t('academic.noConfiguredClasses') }} <a routerLink="/academic">{{ i18n.t('academic.title') }}</a></p> }
+      <button class="secondary" type="button" (click)="loadClasses()" [disabled]="classesLoading() || creating() || savingRegister()">{{ i18n.t('academic.refreshClasses') }}</button>
     </section>
 
+    @if (classLevels().length) {
     <section class="workspace">
       <section class="panel" aria-labelledby="new-session-title">
         <header class="panel-head">
@@ -220,6 +223,7 @@ import {
     } @else {
       <section class="register-panel"><p class="empty">{{ i18n.t('attendance.selectSessionPrompt') }}</p></section>
     }
+    }
   `,
 })
 export class AttendancePageComponent implements OnInit {
@@ -227,9 +231,12 @@ export class AttendancePageComponent implements OnInit {
   private readonly attendanceApi = inject(AttendanceApi);
   private readonly academicApi = inject(AcademicApi);
 
-  readonly classLevels = Array.from({ length: 12 }, (_, index) => index + 1);
+  readonly classSummaries = signal<AcademicClassSummary[]>([]);
+  readonly classLevels = computed(() => this.classSummaries().map((item) => item.classLevel));
+  readonly classesLoading = signal(false);
+  readonly classesLoaded = signal(false);
   readonly statuses: AttendanceStatus[] = ['Present', 'Late', 'Absent', 'Excused'];
-  readonly selectedClassLevel = signal(1);
+  readonly selectedClassLevel = signal(0);
   readonly selectedDate = signal(localDateInput());
   readonly subjects = signal<AcademicSubject[]>([]);
   readonly batches = signal<AcademicBatch[]>([]);
@@ -281,11 +288,46 @@ export class AttendancePageComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.loadClassContext();
+    this.loadClasses();
+  }
+
+  loadClasses(): void {
+    if (this.classesLoading() || this.creating() || this.savingRegister()) {
+      return;
+    }
+    this.classesLoading.set(true);
+    this.clearFeedback();
+    this.academicApi.classes().subscribe({
+      next: (classes) => {
+        this.classSummaries.set([...classes].sort((left, right) => left.classLevel - right.classLevel));
+        this.classesLoaded.set(true);
+        this.classesLoading.set(false);
+        const previous = this.selectedClassLevel();
+        const selected = this.classLevels().includes(previous) ? previous : this.classLevels()[0] ?? 0;
+        if (selected !== previous) {
+          this.selectedClassLevel.set(selected);
+          this.selectedSubjectId = '';
+          this.selectedBatchId = '';
+          this.sessionListBatchId = '';
+          this.resetSelectedSession();
+        }
+        if (selected) {
+          this.loadClassContext();
+        } else {
+          this.subjects.set([]);
+          this.batches.set([]);
+          this.sessions.set([]);
+        }
+      },
+      error: () => {
+        this.classesLoading.set(false);
+        this.error.set(this.i18n.t('academic.error.unableLoadSetup'));
+      },
+    });
   }
 
   selectClass(classLevel: number): void {
-    if (classLevel === this.selectedClassLevel()) {
+    if (!this.classLevels().includes(classLevel) || classLevel === this.selectedClassLevel() || this.creating() || this.savingRegister()) {
       return;
     }
 
@@ -640,6 +682,10 @@ export class AttendancePageComponent implements OnInit {
   }
 
   classLabel(classLevel: number): string {
+    const name = this.classSummaries().find((item) => item.classLevel === classLevel)?.name;
+    if (name && name !== `Class ${classLevel}`) {
+      return name;
+    }
     return this.i18n.t('attendance.classLabel', { classLevel });
   }
 
@@ -811,6 +857,9 @@ export class AttendancePageComponent implements OnInit {
   }
 
   private loadClassContext(): void {
+    if (!this.selectedClassLevel()) {
+      return;
+    }
     this.loadSubjects();
     this.loadBatches();
     this.loadSessions();
@@ -875,6 +924,9 @@ export class AttendancePageComponent implements OnInit {
 
   private loadSessions(selectAfterLoad: string | null = null): void {
     const classLevel = this.selectedClassLevel();
+    if (!classLevel) {
+      return;
+    }
     const date = this.selectedDate();
     const batchId = this.sessionListBatchId || undefined;
     const { startsFrom, startsTo } = dayRange(date);

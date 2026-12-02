@@ -30,6 +30,16 @@ public static class AcademicDemoDataSeeder
             .CreateLogger("AcademicDemoDataSeeder");
         var demoData = AcademicDemoDataGenerator.Create();
 
+        var existingClassLevels = await db.AcademicClasses.AsNoTracking()
+            .Select(academicClass => academicClass.ClassLevel)
+            .ToHashSetAsync(ct);
+        var classesToAdd = demoData.Subjects.Select(subject => subject.ClassLevel)
+            .Concat(demoData.Batches.Select(batch => batch.ClassLevel))
+            .Distinct()
+            .Where(classLevel => !existingClassLevels.Contains(classLevel))
+            .Select(classLevel => new AcademicClass { ClassLevel = classLevel, Name = $"Class {classLevel}" })
+            .ToArray();
+
         var existingSubjects = await db.Subjects
             .AsNoTracking()
             .Select(subject => new AcademicRecordKey(subject.ClassLevel, subject.Name, subject.Code))
@@ -75,11 +85,13 @@ public static class AcademicDemoDataSeeder
             })
             .ToArray();
 
+        if (classesToAdd.Length > 0)
+            await db.AcademicClasses.AddRangeAsync(classesToAdd, ct);
         if (subjectsToAdd.Length > 0)
             await db.Subjects.AddRangeAsync(subjectsToAdd, ct);
         if (batchesToAdd.Length > 0)
             await db.AcademicBatches.AddRangeAsync(batchesToAdd, ct);
-        if (subjectsToAdd.Length > 0 || batchesToAdd.Length > 0)
+        if (classesToAdd.Length > 0 || subjectsToAdd.Length > 0 || batchesToAdd.Length > 0)
             await db.SaveChangesAsync(ct);
 
         var subjectIds = (await db.Subjects

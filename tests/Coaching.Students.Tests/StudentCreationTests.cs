@@ -92,7 +92,8 @@ public class StudentCreationTests
     [Theory]
     [InlineData("", "Amina Rahman", 8, "+8801712345678", "studentNo")]
     [InlineData("ST-001", "", 8, "+8801712345678", "fullName")]
-    [InlineData("ST-001", "Amina Rahman", 13, "+8801712345678", "classLevel")]
+    [InlineData("ST-001", "Amina Rahman", 0, "+8801712345678", "classLevel")]
+    [InlineData("ST-001", "Amina Rahman", -1, "+8801712345678", "classLevel")]
     [InlineData("ST-001", "Amina Rahman", 8, "phone", "guardianPhone")]
     public async Task Create_rejects_invalid_input(string studentNo, string fullName, int classLevel, string guardianPhone, string field)
     {
@@ -103,6 +104,20 @@ public class StudentCreationTests
             CancellationToken.None));
 
         Assert.Equal(field, exception.Field);
+    }
+
+    [Fact]
+    public async Task Custom_class_keys_are_preserved_in_enrollment_and_its_integration_event()
+    {
+        var store = new InMemoryStudentStore();
+        var outbox = new RecordingStudentOutbox();
+        var created = await new CreateStudentHandler(store, outbox).Handle(
+            new CreateStudentCommand("NUR-001", "Amina Rahman", 13, "+8801712345678", null,
+                Guid.NewGuid(), "Nursery Morning"), CancellationToken.None);
+
+        Assert.Equal(13, created.ClassLevel);
+        Assert.Equal(13, Assert.Single(store.Students).ClassLevel);
+        Assert.Equal(13, Assert.Single(outbox.Events).ClassLevel);
     }
 
     [Fact]

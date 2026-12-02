@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of, switchMap } from 'rxjs';
 import { AuthFacade } from '../../../core/auth/auth.facade';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { AcademicApi } from '../data/academic.api';
@@ -21,7 +21,7 @@ import {
   imports: [ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
-    :host { display: block; } * { box-sizing: border-box; }
+    :host { display: block; } * { box-sizing: border-box; } .academic-workspace { border: 0; margin: 0; min-width: 0; padding: 0; }
     .page-head { align-items: end; display: flex; gap: 1.5rem; justify-content: space-between; margin: .3rem 0 1.45rem; } .eyebrow { color: #7169eb; font-size: .72rem; font-weight: 800; letter-spacing: .09em; margin: 0 0 .48rem; text-transform: uppercase; } h1 { color: #162945; font-size: clamp(1.55rem, 3vw, 2.1rem); letter-spacing: -.045em; line-height: 1.08; margin: 0; } .description { color: #708099; font-size: .9rem; line-height: 1.55; margin: .55rem 0 0; max-width: 44rem; } .class-caption { background: #eeecff; border-radius: .75rem; color: #5650c5; font-size: .78rem; font-weight: 800; padding: .75rem .9rem; text-align: center; white-space: nowrap; }
     .notice { align-items: center; border-radius: .72rem; display: flex; font-size: .78rem; gap: .7rem; justify-content: space-between; margin: 0 0 1rem; padding: .75rem .9rem; } .notice.success { background: #effbf6; border: 1px solid #ccefe1; color: #197451; } .notice.error { background: #fff4f4; border: 1px solid #ffd8dc; color: #a74753; } .notice button { background: transparent; border: 0; color: inherit; cursor: pointer; font: inherit; font-weight: 800; padding: .15rem; }
     .class-picker { background: #fff; border: 1px solid #e8edf6; border-radius: 1rem; margin-bottom: 1rem; padding: 1rem; } .class-picker-head { align-items: center; display: flex; gap: 1rem; justify-content: space-between; margin: 0 0 .8rem; } .class-picker-head h2 { color: #31445f; font-size: .95rem; margin: 0; } .class-picker-head p { color: #8391a5; font-size: .72rem; margin: .2rem 0 0; } .class-grid { display: grid; gap: .55rem; grid-template-columns: repeat(6, minmax(0, 1fr)); } .class-choice { background: #fafbfe; border: 1px solid #e5eaf4; border-radius: .72rem; color: #51627b; cursor: pointer; display: grid; gap: .2rem; padding: .7rem .45rem; text-align: left; transition: border-color .16s ease, background .16s ease, transform .16s ease; } .class-choice:hover { border-color: #bdb8f8; transform: translateY(-1px); } .class-choice.selected { background: linear-gradient(135deg, #655de8, #746bea); border-color: #655de8; box-shadow: 0 8px 17px rgba(91, 80, 224, .2); color: #fff; } .class-choice strong { font-size: .78rem; } .class-choice small { color: #8391a5; font-size: .64rem; line-height: 1.25; } .class-choice.selected small { color: #eeedff; }
@@ -44,7 +44,7 @@ import {
         <h1>{{ i18n.t('academic.title') }}</h1>
         <p class="description">{{ i18n.t('academic.description') }}</p>
       </div>
-      <div class="class-caption">{{ i18n.t('academic.classSelected', { classLevel: selectedClassLevel() }) }}</div>
+      @if (selectedClassLevel()) { <div class="class-caption">{{ i18n.t('academic.selectedClass') }}: {{ classLabel(selectedClassLevel()) }}</div> }
     </section>
 
     @if (success(); as message) { <div class="notice success" role="status"><span>{{ message }}</span><button type="button" (click)="clearFeedback()" [attr.aria-label]="i18n.t('academic.dismissSuccess')">{{ i18n.t('academic.close') }}</button></div> }
@@ -56,14 +56,32 @@ import {
         @if (loading()) { <span class="loading"><i></i>{{ i18n.t('academic.refreshingSetup') }}</span> }
       </div>
       <div class="class-grid" role="list" [attr.aria-label]="i18n.t('academic.classLevels')">
-        @for (level of classLevels; track level) {
-          <button class="class-choice" [class.selected]="selectedClassLevel() === level" type="button" (click)="selectClass(level)" [attr.aria-pressed]="selectedClassLevel() === level">
+        @for (level of classLevels(); track level) {
+          <button class="class-choice" [class.selected]="selectedClassLevel() === level" type="button" (click)="selectClass(level)" [disabled]="classSaving()" [attr.aria-pressed]="selectedClassLevel() === level">
             <strong>{{ classLabel(level) }}</strong><small>{{ classSummaryLabel(level) }}</small>
           </button>
         }
       </div>
+      @if (!loading() && classesLoaded() && !classLevels().length) { <p class="empty">{{ i18n.t('academic.noConfiguredClasses') }}</p> }
+      <button class="secondary" type="button" (click)="refresh()" [disabled]="loading() || saving() || classSaving()">{{ i18n.t('academic.refreshClasses') }}</button>
+      @if (canManage()) {
+        <form class="entry" [formGroup]="classForm" (ngSubmit)="createClass()" novalidate>
+          <h3>{{ i18n.t('academic.addClassLevel') }}</h3>
+          <fieldset class="academic-workspace" [disabled]="classSaving()">
+            <div class="field"><label for="academic-class-type">{{ i18n.t('academic.classType') }}</label><select id="academic-class-type" [value]="classCreationMode()" (change)="classCreationMode.set($any($event.target).value)"><option value="numbered">{{ i18n.t('academic.numberedClass') }}</option><option value="custom">{{ i18n.t('academic.customClass') }}</option></select></div>
+            @if (classCreationMode() === 'numbered') {
+              <div class="field"><label for="academic-class-level">{{ i18n.t('academic.classLevelNumber') }}</label><input id="academic-class-level" type="number" min="1" max="12" step="1" formControlName="classLevel" />@if (classForm.controls.classLevel.invalid && classForm.controls.classLevel.touched) { <small class="field-error">{{ i18n.t('academic.classLevelRequired') }}</small> }</div>
+            } @else {
+              <div class="field"><label for="academic-class-name">{{ i18n.t('academic.customClassName') }}</label><input id="academic-class-name" formControlName="name" maxlength="100" [placeholder]="i18n.t('academic.customClassPlaceholder')" />@if (classForm.controls.name.invalid && classForm.controls.name.touched) { <small class="field-error">{{ i18n.t('academic.customClassNameRequired') }}</small> }</div>
+            }
+          </fieldset>
+          <div class="entry-actions"><button class="primary" type="submit" [disabled]="classSaving() || loading() || saving() || routineSaving() || !!pendingItemCount()">{{ classSaving() ? i18n.t('academic.saving') : i18n.t('academic.saveClassLevel') }}</button></div>
+        </form>
+      }
     </section>
 
+    @if (selectedClassLevel()) {
+    <fieldset class="academic-workspace" [disabled]="classSaving()" [attr.aria-label]="i18n.t('academic.selectedClassSummary')">
     <section class="summary" [attr.aria-label]="i18n.t('academic.selectedClassSummary')">
       <article class="metric indigo"><span>{{ i18n.t('academic.selectedClass') }}</span><strong>{{ classLabel(selectedClassLevel()) }}</strong><small>{{ i18n.t('academic.matchesStudentClass') }}</small></article>
       <article class="metric cyan"><span>{{ i18n.t('academic.classSubjects') }}</span><strong>{{ currentSummary().subjectCount }}</strong><small>{{ i18n.t('academic.availableToEveryBatch') }}</small></article>
@@ -241,6 +259,8 @@ import {
         <button class="primary" type="button" (click)="saveAll()" [disabled]="saving()">{{ saving() ? i18n.t('academic.savingAll') : i18n.t('academic.saveAll') }}</button>
       </section>
     }
+    </fieldset>
+    }
   `,
 })
 export class AcademicPageComponent implements OnInit {
@@ -251,7 +271,7 @@ export class AcademicPageComponent implements OnInit {
   private loadVersion = 0;
   private routineLoadVersion = 0;
 
-  readonly classLevels = Array.from({ length: 12 }, (_, index) => index + 1);
+  readonly classLevels = computed(() => this.classSummaries().map((item) => item.classLevel));
   readonly routineDays = [
     { value: 1 },
     { value: 2 },
@@ -261,8 +281,11 @@ export class AcademicPageComponent implements OnInit {
     { value: 6 },
     { value: 7 },
   ] as const;
-  readonly selectedClassLevel = signal(1);
-  readonly classSummaries = signal<AcademicClassSummary[]>(this.classLevels.map((classLevel) => ({ classLevel, subjectCount: 0, batchCount: 0 })));
+  readonly selectedClassLevel = signal(0);
+  readonly classSummaries = signal<AcademicClassSummary[]>([]);
+  readonly classSaving = signal(false);
+  readonly classCreationMode = signal<'numbered' | 'custom'>('numbered');
+  readonly classesLoaded = signal(false);
   readonly subjects = signal<AcademicSubject[]>([]);
   readonly batches = signal<AcademicBatch[]>([]);
   readonly coordinators = signal<AcademicCoordinator[]>([]);
@@ -309,6 +332,10 @@ export class AcademicPageComponent implements OnInit {
   readonly canPrintRoutine = computed(() => !!this.selectedRoutineBatch()
     && !this.routineLoading()
     && this.routineEntries().length > 0);
+  readonly classForm = this.formBuilder.nonNullable.group({
+    classLevel: [0, [Validators.required, Validators.min(1), Validators.max(12), Validators.pattern(/^\d+$/)]],
+    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
+  });
   readonly subjectForm = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(120)]],
     code: ['', [Validators.required, Validators.maxLength(32), Validators.pattern(/^[A-Za-z0-9_-]+$/)]],
@@ -334,7 +361,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   selectClass(level: number): void {
-    if (level === this.selectedClassLevel() || this.saving() || this.routineSaving()) {
+    if (!this.classLevels().includes(level) || level === this.selectedClassLevel() || this.saving() || this.routineSaving() || this.classSaving()) {
       return;
     }
 
@@ -368,23 +395,75 @@ export class AcademicPageComponent implements OnInit {
     this.refresh();
   }
 
+  createClass(): void {
+    if (!this.canManage() || this.loading() || this.classSaving() || this.saving() || this.routineSaving() || this.coordinatorSavingBatchId() !== null || this.pendingItemCount()) {
+      return;
+    }
+    const control = this.classCreationMode() === 'numbered' ? this.classForm.controls.classLevel : this.classForm.controls.name;
+    if (control.invalid) {
+      control.markAsTouched();
+      return;
+    }
+    if (this.editingRoutineId() || this.routineForm.dirty) {
+      this.clearFeedback();
+      this.error.set(this.i18n.t('academic.error.saveOrCancelBeforeClass'));
+      return;
+    }
+    this.classSaving.set(true);
+    this.clearFeedback();
+    const request = this.classCreationMode() === 'numbered'
+      ? { classLevel: this.classForm.controls.classLevel.value }
+      : { name: normalizeName(this.classForm.controls.name.value) };
+    this.api.createClass(request).subscribe({
+      next: (created) => {
+        this.classSaving.set(false);
+        this.classForm.reset({ classLevel: 0, name: '' });
+        this.classSummaries.update((classes) => [...classes.filter((item) => item.classLevel !== created.classLevel), created]
+          .sort((left, right) => left.classLevel - right.classLevel));
+        this.selectedClassLevel.set(created.classLevel);
+        this.subjects.set([]);
+        this.batches.set([]);
+        this.selectedRoutineBatchId.set(null);
+        this.routineEntries.set([]);
+        this.routineLoadVersion++;
+        this.resetRoutineForm();
+        this.success.set(this.i18n.t('academic.success.classCreated', { className: this.classLabel(created.classLevel) }));
+        this.refresh();
+      },
+      error: (error: unknown) => {
+        this.classSaving.set(false);
+        this.error.set(this.apiError(error, 'academic.error.unableCreateClass'));
+      },
+    });
+  }
+
   refresh(): void {
-    const level = this.selectedClassLevel();
     const version = ++this.loadVersion;
     this.loading.set(true);
     this.error.set(null);
 
-    forkJoin({
-      classes: this.api.classes(),
-      subjects: this.api.subjects(level),
-      batches: this.api.batches(level),
-    }).subscribe({
-      next: ({ classes, subjects, batches }) => {
+    this.api.classes().pipe(switchMap((classes) => {
+      if (version !== this.loadVersion) {
+        return of(null);
+      }
+      this.classSummaries.set([...classes].sort((left, right) => left.classLevel - right.classLevel));
+      this.classesLoaded.set(true);
+      const selected = this.selectedClassLevel();
+      const level = classes.some((item) => item.classLevel === selected) ? selected : classes[0]?.classLevel ?? 0;
+      this.selectedClassLevel.set(level);
+      return level
+        ? forkJoin({ subjects: this.api.subjects(level), batches: this.api.batches(level) })
+        : of({ subjects: [] as AcademicSubject[], batches: [] as AcademicBatch[] });
+    })).subscribe({
+      next: (setup) => {
         if (version !== this.loadVersion) {
           return;
         }
 
-        this.classSummaries.set(this.withAllClassLevels(classes));
+        if (!setup) {
+          return;
+        }
+        const { subjects, batches } = setup;
         this.subjects.set(subjects);
         this.batches.set(batches);
         const selectedBatchId = this.selectedRoutineBatchId();
@@ -413,7 +492,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   queueSubject(): void {
-    if (!this.canManage() || this.saving()) {
+    if (!this.canManage() || this.saving() || this.classSaving() || !this.selectedClassLevel()) {
       return;
     }
 
@@ -440,7 +519,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   queueBatch(): void {
-    if (!this.canManage() || this.saving()) {
+    if (!this.canManage() || this.saving() || this.classSaving() || !this.selectedClassLevel()) {
       return;
     }
 
@@ -467,19 +546,19 @@ export class AcademicPageComponent implements OnInit {
   }
 
   removeQueuedSubject(index: number): void {
-    if (!this.saving()) {
+    if (!this.saving() && !this.classSaving()) {
       this.pendingSubjects.update((items) => items.filter((_, itemIndex) => itemIndex !== index));
     }
   }
 
   removeQueuedBatch(index: number): void {
-    if (!this.saving()) {
+    if (!this.saving() && !this.classSaving()) {
       this.pendingBatches.update((items) => items.filter((_, itemIndex) => itemIndex !== index));
     }
   }
 
   saveAll(): void {
-    if (!this.canManage() || this.saving() || !this.pendingItemCount()) {
+    if (!this.canManage() || this.saving() || this.classSaving() || !this.selectedClassLevel() || !this.pendingItemCount()) {
       return;
     }
 
@@ -508,7 +587,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   assignCoordinator(batch: AcademicBatch, coordinatorUserId: string): void {
-    if (!this.canManage() || this.coordinatorSavingBatchId() !== null) {
+    if (!this.canManage() || this.classSaving() || this.coordinatorSavingBatchId() !== null) {
       return;
     }
 
@@ -549,7 +628,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   selectRoutineBatch(batchId: string): void {
-    if (batchId === this.selectedRoutineBatchId() || this.routineSaving()) {
+    if (batchId === this.selectedRoutineBatchId() || this.routineSaving() || this.classSaving()) {
       return;
     }
 
@@ -566,7 +645,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   saveRoutine(): void {
-    if (!this.canManage() || this.routineSaving()) {
+    if (!this.canManage() || this.routineSaving() || this.classSaving()) {
       return;
     }
 
@@ -619,7 +698,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   editRoutine(slot: AcademicRoutineSlot): void {
-    if (!this.canManage() || this.routineSaving()) {
+    if (!this.canManage() || this.routineSaving() || this.classSaving()) {
       return;
     }
 
@@ -638,14 +717,14 @@ export class AcademicPageComponent implements OnInit {
   }
 
   cancelRoutineEdit(): void {
-    if (!this.routineSaving()) {
+    if (!this.routineSaving() && !this.classSaving()) {
       this.resetRoutineForm();
       this.clearFeedback();
     }
   }
 
   deleteRoutine(slot: AcademicRoutineSlot): void {
-    if (!this.canManage() || this.routineSaving()) {
+    if (!this.canManage() || this.routineSaving() || this.classSaving()) {
       return;
     }
 
@@ -715,6 +794,10 @@ export class AcademicPageComponent implements OnInit {
   }
 
   classLabel(level: number): string {
+    const name = this.classSummaries().find((item) => item.classLevel === level)?.name;
+    if (name && name !== `Class ${level}`) {
+      return name;
+    }
     return this.i18n.t('academic.classLabel', { classLevel: level });
   }
 
@@ -869,7 +952,7 @@ export class AcademicPageComponent implements OnInit {
 
   classSummaryFor(level: number): AcademicClassSummary {
     return this.classSummaries().find((summary) => summary.classLevel === level)
-      ?? { classLevel: level, subjectCount: 0, batchCount: 0 };
+      ?? { classLevel: level, name: `Class ${level}`, subjectCount: 0, batchCount: 0 };
   }
 
   clearFeedback(): void {
@@ -942,11 +1025,6 @@ export class AcademicPageComponent implements OnInit {
     return [...this.batches(), ...this.pendingBatches()].some((batch) =>
       nameKey(batch.name) === nameKey(candidate.name)
       || (candidate.code !== null && batch.code !== null && normalizeCode(batch.code) === candidate.code));
-  }
-
-  private withAllClassLevels(summaries: AcademicClassSummary[]): AcademicClassSummary[] {
-    return this.classLevels.map((classLevel) => summaries.find((summary) => summary.classLevel === classLevel)
-      ?? { classLevel, subjectCount: 0, batchCount: 0 });
   }
 
   private apiError(error: unknown, fallbackKey: string): string {

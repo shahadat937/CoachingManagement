@@ -82,7 +82,7 @@ public class ClassSession : Entity
         Guid? batchId,
         string? batchName)
     {
-        if (classLevel is < 1 or > 12) throw new ArgumentOutOfRangeException(nameof(classLevel), "Class must be 1-12");
+        if (classLevel < 1) throw new ArgumentOutOfRangeException(nameof(classLevel), "Select a valid class level");
         if (endsAt <= startsAt) throw new ArgumentException("Session must end after it starts");
         if (!Enum.IsDefined(sessionKind)) throw new ArgumentOutOfRangeException(nameof(sessionKind), "Session kind is invalid");
         if (string.IsNullOrWhiteSpace(roomCode)) throw new ArgumentException("Room is required", nameof(roomCode));

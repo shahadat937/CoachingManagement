@@ -7,6 +7,11 @@ namespace Coaching.Academic.Application;
 /// </summary>
 public interface IAcademicStore
 {
+    Task<IReadOnlyList<AcademicClass>> ListClassesAsync(CancellationToken ct = default);
+    Task<AcademicClass?> FindClassByLevelAsync(int classLevel, CancellationToken ct = default);
+    Task<AcademicClass?> FindClassByNameAsync(string name, CancellationToken ct = default);
+    Task<int> NextCustomClassLevelAsync(CancellationToken ct = default);
+    Task AddClassAsync(AcademicClass academicClass, CancellationToken ct = default);
     Task<IReadOnlyList<Subject>> ListSubjectsAsync(int? classLevel, CancellationToken ct = default);
     Task<IReadOnlyList<AcademicBatch>> ListBatchesAsync(int? classLevel, CancellationToken ct = default);
     Task<IReadOnlyDictionary<int, int>> CountSubjectsByClassLevelAsync(CancellationToken ct = default);

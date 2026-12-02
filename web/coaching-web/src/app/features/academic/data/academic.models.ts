@@ -1,7 +1,13 @@
 export interface AcademicClassSummary {
   classLevel: number;
+  name: string;
   subjectCount: number;
   batchCount: number;
+}
+
+export interface CreateAcademicClassRequest {
+  classLevel?: number;
+  name?: string;
 }
 
 export interface AcademicSubject {

@@ -15,6 +15,26 @@ public static class AcademicSetupSchemaInitializer
         var db = scope.ServiceProvider.GetRequiredService<AcademicDbContext>();
 
         db.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS "AcademicClasses" (
+                "ClassLevel" integer NOT NULL,
+                "Name" character varying(100) NOT NULL,
+                CONSTRAINT "PK_AcademicClasses" PRIMARY KEY ("ClassLevel"),
+                CONSTRAINT "CK_AcademicClasses_ClassLevel" CHECK ("ClassLevel" > 0)
+            );
+
+            ALTER TABLE "AcademicClasses"
+                ADD COLUMN IF NOT EXISTS "Name" character varying(100) NULL;
+            UPDATE "AcademicClasses" SET "Name" = 'Class ' || "ClassLevel"
+                WHERE "Name" IS NULL OR btrim("Name") = '';
+            ALTER TABLE "AcademicClasses" ALTER COLUMN "Name" SET NOT NULL;
+            ALTER TABLE "AcademicClasses" DROP CONSTRAINT IF EXISTS "CK_AcademicClasses_ClassLevel";
+            ALTER TABLE "AcademicClasses" ADD CONSTRAINT "CK_AcademicClasses_ClassLevel" CHECK ("ClassLevel" > 0);
+            ALTER TABLE "AcademicClasses"
+                ADD COLUMN IF NOT EXISTS "NormalizedName" character varying(100)
+                    GENERATED ALWAYS AS (upper("Name")) STORED;
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_AcademicClasses_NormalizedName"
+                ON "AcademicClasses" ("NormalizedName");
+
             CREATE TABLE IF NOT EXISTS "AcademicBatches" (
                 "Id" uuid NOT NULL,
                 "CreatedAt" timestamp with time zone NOT NULL,
@@ -41,6 +61,33 @@ public static class AcademicSetupSchemaInitializer
                 ON "Subjects" ("ClassLevel", "Name");
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_Subjects_ClassLevel_Code"
                 ON "Subjects" ("ClassLevel", "Code");
+
+            -- Preserve only class levels that existing academic records use.
+            -- A new academy can configure its offered classes explicitly.
+            INSERT INTO "AcademicClasses" ("ClassLevel", "Name")
+                SELECT "ClassLevel", 'Class ' || "ClassLevel" FROM "Subjects" WHERE "ClassLevel" > 0
+                UNION
+                SELECT "ClassLevel", 'Class ' || "ClassLevel" FROM "AcademicBatches" WHERE "ClassLevel" > 0
+                ON CONFLICT ("ClassLevel") DO NOTHING;
+
+            CREATE SEQUENCE IF NOT EXISTS "AcademicClassLevelSequence"
+                AS integer MINVALUE 13 START WITH 13;
+            DO $class_sequence$
+            DECLARE
+                highest_class integer;
+                sequence_value bigint;
+            BEGIN
+                -- Use the same transaction-scoped lock as allocation, so a
+                -- restart cannot reset the sequence behind concurrent requests.
+                PERFORM pg_advisory_xact_lock(81039321);
+                SELECT GREATEST(COALESCE(MAX("ClassLevel"), 12), 12)
+                    INTO highest_class FROM "AcademicClasses";
+                SELECT last_value INTO sequence_value FROM "AcademicClassLevelSequence";
+                IF sequence_value <= highest_class THEN
+                    PERFORM setval('"AcademicClassLevelSequence"', highest_class, true);
+                END IF;
+            END
+            $class_sequence$;
 
             CREATE TABLE IF NOT EXISTS "BatchRoutineSlots" (
                 "Id" uuid NOT NULL,

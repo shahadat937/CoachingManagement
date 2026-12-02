@@ -26,7 +26,7 @@ public class AttendanceFlowTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(13)]
+    [InlineData(-1)]
     public void Class_session_rejects_invalid_class_levels(int classLevel)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new ClassSession(
@@ -36,6 +36,24 @@ public class AttendanceFlowTests
             "A-101",
             SessionStart,
             SessionStart.AddHours(1)));
+    }
+
+    [Fact]
+    public async Task Custom_class_keys_support_both_subject_and_batch_attendance()
+    {
+        var store = new InMemoryAttendanceStore();
+        var batchId = Guid.NewGuid();
+        await new CreateSessionHandler(store).Handle(new CreateSessionCommand(
+            13, Guid.NewGuid(), "Early literacy", "N-101", SessionStart,
+            SessionStart.AddHours(1), batchId, "Nursery Morning"), CancellationToken.None);
+        await new CreateBatchAttendanceSessionHandler(store).Handle(new CreateBatchAttendanceSessionCommand(
+            13, batchId, "Nursery Morning", "N-101", SessionStart.AddDays(1),
+            SessionStart.AddDays(1).AddHours(1)), CancellationToken.None);
+
+        Assert.Equal(2, store.Sessions.Count);
+        Assert.All(store.Sessions, session => Assert.Equal(13, session.ClassLevel));
+        Assert.Contains(store.Sessions, session => session.SessionKind == AttendanceSessionKind.Subject);
+        Assert.Contains(store.Sessions, session => session.SessionKind == AttendanceSessionKind.Batch);
     }
 
     [Fact]

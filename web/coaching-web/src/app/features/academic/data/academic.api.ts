@@ -8,6 +8,7 @@ import {
   AcademicRoutineSlot,
   AcademicSubject,
   CreateAcademicBatchRequest,
+  CreateAcademicClassRequest,
   CreateAcademicSubjectRequest,
   SaveAcademicSetupRequest,
   SaveAcademicSetupResponse,
@@ -22,6 +23,10 @@ export class AcademicApi {
 
   classes(): Observable<AcademicClassSummary[]> {
     return this.http.get<AcademicClassSummary[]>(`${this.baseUrl}/classes`);
+  }
+
+  createClass(request: CreateAcademicClassRequest): Observable<AcademicClassSummary> {
+    return this.http.post<AcademicClassSummary>(`${this.baseUrl}/classes`, request);
   }
 
   subjects(classLevel: number): Observable<AcademicSubject[]> {

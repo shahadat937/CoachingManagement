@@ -8,6 +8,40 @@ namespace Coaching.Academic.Infrastructure;
 
 public sealed class AcademicStore(AcademicDbContext db) : IAcademicStore
 {
+    public async Task<IReadOnlyList<AcademicClass>> ListClassesAsync(CancellationToken ct = default) =>
+        await db.AcademicClasses.AsNoTracking()
+            .OrderBy(academicClass => academicClass.ClassLevel)
+            .ToListAsync(ct);
+
+    public async Task<AcademicClass?> FindClassByLevelAsync(int classLevel, CancellationToken ct = default) =>
+        await db.AcademicClasses.FindAsync([classLevel], ct);
+
+    public Task<AcademicClass?> FindClassByNameAsync(string name, CancellationToken ct = default) =>
+        db.AcademicClasses.FirstOrDefaultAsync(academicClass => academicClass.Name.ToUpper() == name.ToUpper(), ct);
+
+    public async Task<int> NextCustomClassLevelAsync(CancellationToken ct = default)
+    {
+        // Sequence allocation is separate from the later class save: gaps are
+        // harmless, while concurrent requests must never choose the same key.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("""
+            SELECT pg_advisory_xact_lock(81039321);
+            SELECT setval('"AcademicClassLevelSequence"', configured.highest_class, true)
+            FROM (SELECT GREATEST(COALESCE(MAX("ClassLevel"), 12), 12) AS highest_class
+                  FROM "AcademicClasses") AS configured,
+                 "AcademicClassLevelSequence" AS allocation_sequence
+            WHERE allocation_sequence.last_value <= configured.highest_class;
+            """, ct);
+        var classLevel = await db.Database.SqlQueryRaw<int>("""
+            SELECT nextval('"AcademicClassLevelSequence"')::integer AS "Value"
+            """).SingleAsync(ct);
+        await transaction.CommitAsync(ct);
+        return classLevel;
+    }
+
+    public async Task AddClassAsync(AcademicClass academicClass, CancellationToken ct = default) =>
+        await db.AcademicClasses.AddAsync(academicClass, ct);
+
     public async Task<IReadOnlyList<Subject>> ListSubjectsAsync(int? classLevel, CancellationToken ct = default)
     {
         var query = db.Subjects.AsNoTracking();
@@ -102,6 +136,16 @@ public sealed class AcademicStore(AcademicDbContext db) : IAcademicStore
         try
         {
             return await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            { SqlState: "23505", ConstraintName: "PK_AcademicClasses" })
+        {
+            throw new AcademicConflictException("classLevel", "This class level already exists.");
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            { SqlState: "23505", ConstraintName: "IX_AcademicClasses_NormalizedName" })
+        {
+            throw new AcademicConflictException("name", "A class with this name already exists.");
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: "23505" })
         {

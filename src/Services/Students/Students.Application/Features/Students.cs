@@ -363,8 +363,8 @@ internal static class StudentInputValidation
         var normalizedDeviceUserId = NormalizeOptional(deviceUserId, "deviceUserId", "Device user ID", 128);
         var batch = NormalizeBatch(batchId, batchName);
 
-        if (classLevel is < 1 or > 12)
-            throw new StudentInputException("classLevel", "Class level must be between 1 and 12.");
+        if (classLevel < 1)
+            throw new StudentInputException("classLevel", "Select a valid class level.");
 
         return new ValidatedStudentInput(
             normalizedStudentNo,

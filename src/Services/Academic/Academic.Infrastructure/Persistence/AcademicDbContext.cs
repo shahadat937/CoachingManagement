@@ -5,12 +5,26 @@ namespace Coaching.Academic.Infrastructure;
 
 public class AcademicDbContext(DbContextOptions<AcademicDbContext> options) : DbContext(options)
 {
+    public DbSet<AcademicClass> AcademicClasses => Set<AcademicClass>();
     public DbSet<Subject> Subjects => Set<Subject>();
     public DbSet<AcademicBatch> AcademicBatches => Set<AcademicBatch>();
     public DbSet<BatchRoutineSlot> BatchRoutineSlots => Set<BatchRoutineSlot>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        builder.Entity<AcademicClass>(entity =>
+        {
+            entity.HasKey(academicClass => academicClass.ClassLevel);
+            entity.Property(academicClass => academicClass.ClassLevel).ValueGeneratedNever();
+            entity.Property(academicClass => academicClass.Name).HasMaxLength(100).IsRequired();
+            entity.Property<string>("NormalizedName")
+                .HasMaxLength(100)
+                .HasComputedColumnSql("upper(\"Name\")", stored: true);
+            entity.HasIndex("NormalizedName").IsUnique();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_AcademicClasses_ClassLevel", "\"ClassLevel\" > 0"));
+        });
+
         builder.Entity<Subject>(entity =>
         {
             entity.Property(subject => subject.Name).HasMaxLength(120);
