@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net9.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><RootNamespace>Coaching.Exams.Infrastructure</RootNamespace></PropertyGroup>
 <ItemGroup><PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.2"/></ItemGroup>
+<ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App"/></ItemGroup>
 <ItemGroup><ProjectReference Include="..\Exams.Application\Exams.Application.csproj"/>
 <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Persistence\BuildingBlocks.Persistence.csproj"/>
 <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Messaging\BuildingBlocks.Messaging.csproj"/></ItemGroup></Project>

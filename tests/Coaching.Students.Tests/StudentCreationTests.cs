@@ -471,6 +471,77 @@ public class StudentCreationTests
     }
 
     [Fact]
+    public async Task Roster_returns_only_active_learners_in_the_selected_class_and_batch()
+    {
+        var batchId = Guid.NewGuid();
+        var first = new Student { StudentNo = "NUR-001", FullName = "Amina Rahman", ClassLevel = 13, BatchId = batchId, GuardianPhone = "+8801712345678" };
+        var second = new Student { StudentNo = "NUR-002", FullName = "Amina Rahman", ClassLevel = 13, BatchId = batchId, GuardianPhone = "+8801712345679" };
+        var store = new InMemoryStudentStore
+        {
+            Students =
+            [
+                second,
+                new Student { StudentNo = "NUR-003", FullName = "Inactive Learner", ClassLevel = 13, BatchId = batchId, IsActive = false },
+                new Student { StudentNo = "NUR-004", FullName = "Other Batch", ClassLevel = 13, BatchId = Guid.NewGuid() },
+                new Student { StudentNo = "ST-005", FullName = "Other Class", ClassLevel = 8, BatchId = batchId },
+                new Student { StudentNo = "NUR-006", FullName = "Unassigned", ClassLevel = 13, BatchId = null },
+                first,
+            ],
+        };
+
+        var result = await new GetStudentRosterHandler(store).Handle(
+            new GetStudentRosterQuery(13, batchId), CancellationToken.None);
+
+        Assert.Equal([first.Id, second.Id], result.Select(student => student.StudentId));
+        Assert.Equal("NUR-001", result[0].StudentNo);
+        Assert.Equal("Amina Rahman", result[0].FullName);
+        Assert.Empty(store.LastPhotoMetadataStudentIds);
+    }
+
+    [Fact]
+    public async Task Roster_returns_the_whole_batch_without_the_directory_page_size_limit()
+    {
+        var batchId = Guid.NewGuid();
+        var store = new InMemoryStudentStore
+        {
+            Students = Enumerable.Range(1, 105).Select(index => new Student
+            {
+                StudentNo = $"NUR-{index:D3}", FullName = $"Learner {index:D3}", ClassLevel = 13, BatchId = batchId,
+            }).ToList(),
+        };
+
+        var result = await new GetStudentRosterHandler(store).Handle(
+            new GetStudentRosterQuery(13, batchId), CancellationToken.None);
+
+        Assert.Equal(105, result.Count);
+        Assert.Equal("NUR-001", result[0].StudentNo);
+        Assert.Equal("NUR-105", result[^1].StudentNo);
+        Assert.Empty(store.LastPhotoMetadataStudentIds);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task Roster_rejects_invalid_class_keys(int classLevel)
+    {
+        var error = await Assert.ThrowsAsync<StudentInputException>(() =>
+            new GetStudentRosterHandler(new InMemoryStudentStore()).Handle(
+                new GetStudentRosterQuery(classLevel, Guid.NewGuid()), CancellationToken.None));
+
+        Assert.Equal("classLevel", error.Field);
+    }
+
+    [Fact]
+    public async Task Roster_requires_a_batch()
+    {
+        var error = await Assert.ThrowsAsync<StudentInputException>(() =>
+            new GetStudentRosterHandler(new InMemoryStudentStore()).Handle(
+                new GetStudentRosterQuery(13, Guid.Empty), CancellationToken.None));
+
+        Assert.Equal("batchId", error.Field);
+    }
+
+    [Fact]
     public async Task List_clamps_an_empty_result_set_to_the_first_page()
     {
         var result = await new ListStudentsHandler(new InMemoryStudentStore()).Handle(
@@ -584,6 +655,14 @@ public class StudentCreationTests
                 .ThenBy(student => student.Id)
                 .Skip(skip)
                 .Take(take)
+                .ToList());
+
+        public Task<IReadOnlyList<Student>> ListRosterAsync(int classLevel, Guid batchId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<Student>>(Students
+                .Where(student => student.IsActive && student.ClassLevel == classLevel && student.BatchId == batchId)
+                .OrderBy(student => student.FullName)
+                .ThenBy(student => student.StudentNo)
+                .ThenBy(student => student.Id)
                 .ToList());
 
         public Task<IReadOnlyDictionary<Guid, StudentPhotoMetadata>> ListPhotoMetadataAsync(

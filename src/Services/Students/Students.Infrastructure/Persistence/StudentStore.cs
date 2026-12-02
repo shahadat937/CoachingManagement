@@ -34,6 +34,15 @@ public sealed class StudentStore(StudentsDbContext db) : IStudentStore
             .Take(take)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Student>> ListRosterAsync(int classLevel, Guid batchId, CancellationToken ct = default) =>
+        await db.Students
+            .AsNoTracking()
+            .Where(student => student.IsActive && student.ClassLevel == classLevel && student.BatchId == batchId)
+            .OrderBy(student => student.FullName)
+            .ThenBy(student => student.StudentNo)
+            .ThenBy(student => student.Id)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyDictionary<Guid, StudentPhotoMetadata>> ListPhotoMetadataAsync(
         IReadOnlyCollection<Guid> studentIds,
         CancellationToken ct = default)

@@ -14,6 +14,7 @@ public interface IStudentStore
     Task<Student?> FindByDeviceUserIdAsync(string deviceUserId, CancellationToken ct = default);
     Task<int> CountAsync(bool isActive, CancellationToken ct = default);
     Task<IReadOnlyList<Student>> ListPageAsync(bool isActive, int skip, int take, CancellationToken ct = default);
+    Task<IReadOnlyList<Student>> ListRosterAsync(int classLevel, Guid batchId, CancellationToken ct = default);
     Task<IReadOnlyDictionary<Guid, StudentPhotoMetadata>> ListPhotoMetadataAsync(IReadOnlyCollection<Guid> studentIds, CancellationToken ct = default);
     Task<StudentPhotoMetadata?> GetPhotoMetadataAsync(Guid studentId, CancellationToken ct = default);
     Task<StudentPhoto?> GetPhotoAsync(Guid studentId, CancellationToken ct = default);

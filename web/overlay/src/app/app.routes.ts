@@ -32,7 +32,7 @@ export const routes: Routes = [
         data: MODULE_DATA['attendance'],
         loadChildren: () => import('./features/attendance/attendance.routes').then((m) => m.ATTENDANCE_ROUTES),
       },
-      { path: 'exams', title: 'Examinations', canActivate: [roleGuard], data: MODULE_DATA['exams'], loadComponent: () => import('./features/workspace/pages/module-page.component').then((m) => m.ModulePageComponent) },
+      { path: 'exams', title: 'Examinations', canActivate: [roleGuard], data: MODULE_DATA['exams'], loadComponent: () => import('./features/exams/pages/exams-page.component').then((m) => m.ExamsPageComponent) },
       { path: 'finance', title: 'Finance', canActivate: [roleGuard], data: MODULE_DATA['finance'], loadComponent: () => import('./features/workspace/pages/module-page.component').then((m) => m.ModulePageComponent) },
       { path: 'devices', title: 'Devices', canActivate: [roleGuard], data: MODULE_DATA['devices'], loadComponent: () => import('./features/workspace/pages/module-page.component').then((m) => m.ModulePageComponent) },
       { path: 'users', title: 'Team access', canActivate: [roleGuard], data: MODULE_DATA['users'], loadComponent: () => import('./features/workspace/pages/module-page.component').then((m) => m.ModulePageComponent) },

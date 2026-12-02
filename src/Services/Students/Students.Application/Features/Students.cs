@@ -82,6 +82,29 @@ public class ListStudentsHandler(IStudentStore store) : IRequestHandler<ListStud
     }
 }
 
+/// <summary>
+/// A minimal learner identity snapshot for class/batch workflows in other services.
+/// Contact details, device identifiers, and photos stay in the Students service.
+/// </summary>
+public sealed record StudentRosterResponse(Guid StudentId, string StudentNo, string FullName);
+
+public sealed record GetStudentRosterQuery(int ClassLevel, Guid BatchId) : IRequest<IReadOnlyList<StudentRosterResponse>>;
+
+public sealed class GetStudentRosterHandler(IStudentStore store)
+    : IRequestHandler<GetStudentRosterQuery, IReadOnlyList<StudentRosterResponse>>
+{
+    public async Task<IReadOnlyList<StudentRosterResponse>> Handle(GetStudentRosterQuery query, CancellationToken ct)
+    {
+        if (query.ClassLevel < 1)
+            throw new StudentInputException("classLevel", "Select a valid class level.");
+        if (query.BatchId == Guid.Empty)
+            throw new StudentInputException("batchId", "Select a valid batch.");
+
+        var students = await store.ListRosterAsync(query.ClassLevel, query.BatchId, ct);
+        return students.Select(student => new StudentRosterResponse(student.Id, student.StudentNo, student.FullName)).ToArray();
+    }
+}
+
 public record GetStudentQuery(Guid Id) : IRequest<StudentResponse?>;
 
 public class GetStudentHandler(IStudentStore store) : IRequestHandler<GetStudentQuery, StudentResponse?>

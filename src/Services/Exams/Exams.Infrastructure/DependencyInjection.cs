@@ -1,9 +1,11 @@
-using Coaching.BuildingBlocks;
 using Coaching.BuildingBlocks.Messaging;
-using Coaching.BuildingBlocks.Persistence;
+using Coaching.Exams.Application;
+using Coaching.Exams.Infrastructure.Integration;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Coaching.Exams.Infrastructure;
 
@@ -12,9 +14,32 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
         services.AddDbContext<ExamsDbContext>(o => o.UseNpgsql(config.GetConnectionString("Default")));
-        services.AddScoped<DbContext>(sp => sp.GetRequiredService<ExamsDbContext>());
-        services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
+        services.AddScoped<IExamStore, ExamStore>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<IExamSetupDirectory, HttpExamSetupDirectory>();
+        services.AddHttpClient(HttpExamSetupDirectory.AcademicClient, (provider, client) =>
+        {
+            var environment = provider.GetRequiredService<IHostEnvironment>();
+            client.BaseAddress = ServiceAddress(config, "Academic", environment.IsDevelopment() ? "http://localhost:5002/" : "http://academic-api:8080/");
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+        services.AddHttpClient(HttpExamSetupDirectory.StudentsClient, (provider, client) =>
+        {
+            var environment = provider.GetRequiredService<IHostEnvironment>();
+            client.BaseAddress = ServiceAddress(config, "Students", environment.IsDevelopment() ? "http://localhost:5003/" : "http://students-api:8080/");
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
         services.AddRabbitMqMessaging(config, queuePrefix: "exams");
         return services;
+    }
+
+    private static Uri ServiceAddress(IConfiguration configuration, string service, string fallback)
+    {
+        var address = configuration[$"ServiceUrls:{service}"] ?? fallback;
+        if (!Uri.TryCreate(address.TrimEnd('/') + "/", UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            || !string.IsNullOrEmpty(uri.UserInfo))
+            throw new InvalidOperationException($"ServiceUrls:{service} must be an HTTP or HTTPS service address.");
+        return uri;
     }
 }

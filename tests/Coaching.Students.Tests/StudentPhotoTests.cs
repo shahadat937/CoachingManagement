@@ -139,6 +139,14 @@ public class StudentPhotoHandlerTests
                 .Take(take)
                 .ToList());
 
+        public Task<IReadOnlyList<Student>> ListRosterAsync(int classLevel, Guid batchId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<Student>>(students
+                .Where(student => student.IsActive && student.ClassLevel == classLevel && student.BatchId == batchId)
+                .OrderBy(student => student.FullName)
+                .ThenBy(student => student.StudentNo)
+                .ThenBy(student => student.Id)
+                .ToList());
+
         public Task<IReadOnlyDictionary<Guid, StudentPhotoMetadata>> ListPhotoMetadataAsync(
             IReadOnlyCollection<Guid> studentIds,
             CancellationToken ct = default) =>

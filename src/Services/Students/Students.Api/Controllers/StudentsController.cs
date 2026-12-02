@@ -48,6 +48,23 @@ public class StudentsController(ISender sender) : ControllerBase
         }
     }
 
+    [HttpGet("roster")]
+    public async Task<IActionResult> Roster(
+        [FromQuery] int classLevel,
+        [FromQuery] Guid batchId,
+        CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await sender.Send(new GetStudentRosterQuery(classLevel, batchId), ct));
+        }
+        catch (StudentInputException exception)
+        {
+            return ValidationProblem(new ValidationProblemDetails(
+                new Dictionary<string, string[]> { [exception.Field] = [exception.Message] }));
+        }
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {

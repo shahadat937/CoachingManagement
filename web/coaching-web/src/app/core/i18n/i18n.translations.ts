@@ -2,6 +2,7 @@ import type { AppLanguage } from './i18n.service';
 import { ACADEMIC_TRANSLATIONS } from '../../features/academic/i18n/academic.translations';
 import { ATTENDANCE_TRANSLATIONS } from '../../features/attendance/i18n/attendance.translations';
 import { STUDENT_TRANSLATIONS } from '../../features/students/i18n/student.translations';
+import { EXAM_TRANSLATIONS } from '../../features/exams/i18n/exam.translations';
 
 export type TranslationCatalogue = Record<AppLanguage, Record<string, string>>;
 
@@ -14,6 +15,7 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     ...ACADEMIC_TRANSLATIONS.en,
     ...ATTENDANCE_TRANSLATIONS.en,
     ...STUDENT_TRANSLATIONS.en,
+    ...EXAM_TRANSLATIONS.en,
     'metric.collectedTodayDetail': '+12% · 18 payments',
     'metric.outstandingFeesDetail': '114 · learner accounts',
     'metric.dueThisWeekDetail': '74 · invoices',
@@ -274,6 +276,7 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     ...ACADEMIC_TRANSLATIONS.bn,
     ...ATTENDANCE_TRANSLATIONS.bn,
     ...STUDENT_TRANSLATIONS.bn,
+    ...EXAM_TRANSLATIONS.bn,
     'metric.collectedTodayDetail': '+১২% · ১৮টি পেমেন্ট',
     'metric.outstandingFeesDetail': '১১৪টি শিক্ষার্থী অ্যাকাউন্ট',
     'metric.dueThisWeekDetail': '৭৪টি চালান',
