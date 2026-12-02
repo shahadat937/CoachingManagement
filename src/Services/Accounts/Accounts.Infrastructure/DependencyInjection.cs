@@ -18,8 +18,23 @@ public static class DependencyInjection
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<AccountsDbContext>());
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IFinanceStore, FinanceStore>();
+        services.AddScoped<IStaffStore, StaffStore>();
+        services.AddScoped<ITeacherAssignmentStore, TeacherAssignmentStore>();
         services.AddHttpContextAccessor();
         services.AddScoped<IFinanceStudentDirectory, HttpFinanceStudentDirectory>();
+        services.AddScoped<ITeacherAcademicDirectory, HttpTeacherAcademicDirectory>();
+        services.AddHttpClient(HttpTeacherAcademicDirectory.ClientName, (provider, client) =>
+        {
+            var environment = provider.GetRequiredService<IHostEnvironment>();
+            var fallback = environment.IsDevelopment() ? "http://localhost:5002/" : "http://academic-api:8080/";
+            var address = config["ServiceUrls:Academic"] ?? fallback;
+            if (!Uri.TryCreate(address.TrimEnd('/') + "/", UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+                || !string.IsNullOrEmpty(uri.UserInfo))
+                throw new InvalidOperationException("ServiceUrls:Academic must be an HTTP or HTTPS service address.");
+            client.BaseAddress = uri;
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
         services.AddHttpClient(HttpFinanceStudentDirectory.ClientName, (provider, client) =>
         {
             var environment = provider.GetRequiredService<IHostEnvironment>();

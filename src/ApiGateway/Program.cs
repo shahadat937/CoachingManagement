@@ -1,4 +1,11 @@
 var builder = WebApplication.CreateBuilder(args);
+// Payroll belongs to Accounts; reuse its configured local or Docker destination.
+if (builder.Configuration["ReverseProxy:Routes:staff:ClusterId"] is null)
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["ReverseProxy:Routes:staff:ClusterId"] = "accounts",
+        ["ReverseProxy:Routes:staff:Match:Path"] = "/api/staff/{**rest}",
+    });
 builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 var app = builder.Build();

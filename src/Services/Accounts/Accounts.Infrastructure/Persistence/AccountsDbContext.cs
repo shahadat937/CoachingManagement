@@ -3,13 +3,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Coaching.Accounts.Infrastructure;
 
-public class AccountsDbContext(DbContextOptions<AccountsDbContext> options) : DbContext(options)
+public partial class AccountsDbContext(DbContextOptions<AccountsDbContext> options) : DbContext(options)
 {
     public DbSet<FeeInvoice> FeeInvoices => Set<FeeInvoice>();
     public DbSet<FeePayment> FeePayments => Set<FeePayment>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        ConfigureStaff(builder);
+        ConfigureTeacherAssignments(builder);
         builder.Entity<FeeInvoice>(entity =>
         {
             entity.Property(invoice => invoice.InvoiceNo).HasMaxLength(64).IsRequired();

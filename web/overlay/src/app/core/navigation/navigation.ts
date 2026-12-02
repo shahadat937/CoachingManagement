@@ -56,6 +56,7 @@ export const APP_NAVIGATION: NavigationItem[] = [
   { labelKey: 'nav.attendance', path: '/attendance', icon: 'attendance', roles: ['Admin', 'Teacher'], captionKey: 'nav.attendanceCaption' },
   { labelKey: 'nav.exams', path: '/exams', icon: 'exams', roles: ['Admin', 'Teacher'], captionKey: 'nav.examsCaption' },
   { labelKey: 'nav.finance', path: '/finance', icon: 'finance', roles: ['Admin', 'Accountant'], captionKey: 'nav.financeCaption' },
+  { labelKey: 'nav.staff', path: '/staff', icon: 'users', roles: ['Admin', 'Accountant'], captionKey: 'nav.staffCaption' },
   { labelKey: 'nav.devices', path: '/devices', icon: 'devices', roles: ['Admin'], captionKey: 'nav.devicesCaption' },
   { labelKey: 'nav.users', path: '/users', icon: 'users', roles: ['Admin'], captionKey: 'nav.usersCaption' },
 ];

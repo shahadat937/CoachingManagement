@@ -11,7 +11,7 @@
 | Students | 5003 | PostgreSQL | Students, guardians, device user id; publishes `StudentEnrolled` |
 | Attendance | 5004 | PostgreSQL | Class sessions, subject-wise attendance; consumes punches |
 | Devices | 5005 | MongoDB | Device registry, raw punch log; publishes `DevicePunchReceived` |
-| Accounts | 5006 | PostgreSQL | Student fee invoices, payment receipts, balances and overdue tracking |
+| Accounts | 5006 | PostgreSQL | Student fee collections, teacher/staff contracts, monthly payroll and payment vouchers |
 | Exams | 5007 | PostgreSQL | Exams, marks, results (skeleton) |
 | RabbitMQ / Redis | 5672 / 6379 | - | Async events (MassTransit) / caching |
 
@@ -49,6 +49,8 @@ All APIs validate the same signed JWT. The checked-in key is development-only; n
 | `/api/students`, `/api/attendance`, `/api/exams` | Admin, Teacher |
 | `/api/devices` management | Admin |
 | `/api/fee-invoices` | Admin, Accountant |
+| `/api/staff` | Admin, Accountant |
+| `/api/academic/teaching-options` | Admin, Accountant (class and batch identities only) |
 | `/api/students/finance-lookup` | Admin, Accountant (minimal active-student billing identity only) |
 | `/api/devices/{serial}/punches` | Device key (`X-Device-Key`), not JWT |
 
@@ -64,12 +66,27 @@ Use the search, status filter, and pagination to review invoices. Summary amount
 
 The API remains under `/api/fee-invoices`: list/create, `GET /{id}`, `POST /{id}/payments`, `POST /{id}/cancel`, and `GET /students?search=...`. Configure `ServiceUrls:Students` on Accounts if the Students service is not at the standard development or Docker address. Accounts startup adds the finance schema to an existing local database without deleting invoices. Apply managed migrations before a production rollout.
 
+## Teachers, office staff and payroll
+
+Open `/staff` as an Admin or Accountant. Register a teacher or office staff member with a staff number, joining date, designation and contact number. Employment type (full-time or part-time) and payment type (fixed monthly salary or per-class/work-session rate) are independent choices for both kinds of staff. These personnel records do not create sign-in accounts; login access is managed through Team access.
+
+Prepare payroll for a selected month. Fixed salary uses the full monthly rate, without automatic proration. For class-based pay, enter the number of completed classes or work sessions; the amount is the saved rate multiplied by that count. Counts are entered manually rather than inferred from the weekly routine. Only current or past months within the employment period can be prepared, with one payroll per person per month.
+
+Prepared payroll keeps the person's name and contract snapshot, so later profile or rate changes do not rewrite payroll history. Before the first payment, an incorrect rate or count can be corrected with a reason. Once a payment exists, those amounts are locked. Record partial or full payouts using Cash, bKash, Nagad or Bank, and print the saved payslip or an individual payment voucher. Retry IDs and concurrency checks prevent duplicate payouts and overpayment.
+
+Deactivate staff instead of deleting them. Their payroll and payment history remains available, including settlement of existing balances. Payroll payouts are expenses and do not increase the student fee collection totals. Accounts startup adds the staff and payroll tables to the existing database, and the gateway forwards `/api/staff` to the Accounts service.
+
+A teacher can cover multiple class levels and multiple batches within each class. Select the teacher, open Teaching assignments, choose the class levels and their batches, then save all assignments together. Custom academic class names are supported. A selected class with no batches records only the class assignment; it does not assign every batch. Office staff do not have teaching assignments, and a teacher's assignments must be cleared before changing their profile to office staff.
+
+Assignment changes are validated against Academic and saved atomically with the teacher's revision. Existing assignments remain readable for inactive teachers. Assignments describe teaching responsibility; completed class/session counts for payroll are still entered separately. The Accounts service forwards the caller's token to the minimal Academic teaching-options endpoint, allowing Accountants to manage assignments without broader Academic management access. Set `ServiceUrls:Academic` on Accounts when using a nonstandard Academic service address.
+
 > The development database lifecycle uses `EnsureCreated`, not EF migrations. Startup includes a compatibility step that creates the refresh-token table in an existing local `identity_db`, but it will not add other schema changes such as the unique email index. Reset a disposable local database or apply proper EF migrations before upgrading a persistent deployment.
 
 ## Status / next steps
 Fully worked: Attendance, Devices, Students->Attendance event sync, gateway, compose, Angular attendance feature.
 Finance supports student invoices, partial payments, immutable receipts, overdue balances and cancellation of unpaid invoices.
+Teacher and office staff management supports independent employment/payment types, monthly payroll, payouts and printable vouchers.
 Not done yet: FluentValidation pipeline behavior (validators exist but are not wired into MediatR),
 EF migrations (dev uses EnsureCreated), transactional outbox, Academic timetable -> auto-generate ClassSessions,
-Finance expense accounting and payment reversals, Notification service (SMS to guardians), absent-marking job at session end,
+General operating expenses and payment reversals, Notification service (SMS to guardians), absent-marking job at session end,
 real device adapters (ZKTeco ADMS push / SDK bridge). Run `scripts/create-solution.sh` to regenerate the solution, restore, build, and test it.
