@@ -1,35 +1,47 @@
 import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthFacade } from '../auth/auth.facade';
 import { I18nService } from '../i18n/i18n.service';
-import { APP_NAVIGATION, hasRole, NavigationIcon } from '../navigation/navigation';
+import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, hasRole, NavigationGroup, NavigationIcon } from '../navigation/navigation';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, forwardRef(() => NavIconComponent)],
+  imports: [RouterLink, RouterOutlet, forwardRef(() => NavIconComponent)],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { --ink: #10223e; --ink-soft: #233a5e; --accent: #6058ef; --line: #e6ebf4; --canvas: #f5f7fb; display: block; min-height: 100dvh; color: #1d2b44; }
     * { box-sizing: border-box; }
     .shell { min-height: 100dvh; background: var(--canvas); }
     .sidebar { background: linear-gradient(166deg, #10213d 0%, #13294a 62%, #172c52 100%); bottom: 0; color: #eaf0ff; display: flex; flex-direction: column; left: 0; padding: 1.25rem .9rem; position: fixed; top: 0; width: 17rem; z-index: 30; }
-    .brand { align-items: center; color: #fff; display: flex; gap: .75rem; margin: .25rem .4rem 2.1rem; text-decoration: none; }
+    .brand { align-items: center; color: #fff; display: flex; flex-shrink: 0; gap: .75rem; margin: .25rem .4rem 1.5rem; text-decoration: none; }
     .brand-mark { align-items: center; background: #fff; border-radius: .9rem; box-shadow: 0 10px 26px rgba(58, 197, 236, .22); display: inline-flex; height: 2.55rem; justify-content: center; overflow: hidden; padding: .16rem; width: 2.55rem; } .brand-mark img { display: block; height: 100%; object-fit: contain; width: 100%; }
     .brand-copy { display: grid; gap: .05rem; }
     .brand-copy strong { font-size: 1rem; letter-spacing: -.02em; }
     .brand-copy small { color: #aebbd4; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; }
     .nav-label { color: #7f91b1; font-size: .68rem; font-weight: 700; letter-spacing: .1em; margin: 0 .75rem .65rem; text-transform: uppercase; }
-    nav { display: grid; gap: .28rem; overflow-y: auto; padding: 0 .15rem; }
-    .nav-link { align-items: center; border: 1px solid transparent; border-radius: .75rem; color: #bdc9dd; display: grid; gap: .1rem .7rem; grid-template-columns: 1.75rem 1fr; min-height: 3.35rem; padding: .45rem .6rem; text-decoration: none; transition: background .18s ease, color .18s ease, transform .18s ease; }
+    nav { align-content: start; display: grid; flex: 1; gap: .28rem; min-height: 0; overflow-y: auto; padding: 0 .15rem .65rem; }
+    .nav-link { align-items: center; border: 1px solid transparent; border-radius: .75rem; color: #bdc9dd; display: grid; gap: .1rem .7rem; grid-template-columns: 1.75rem minmax(0, 1fr); min-height: 3.35rem; padding: .45rem .6rem; text-decoration: none; transition: background .18s ease, color .18s ease, transform .18s ease; }
     .nav-link:hover { background: rgba(255,255,255,.065); color: #fff; transform: translateX(2px); }
     .nav-link.is-active { background: linear-gradient(100deg, rgba(104, 93, 244, .8), rgba(91, 160, 242, .55)); border-color: rgba(198, 208, 255, .18); box-shadow: 0 9px 24px rgba(2, 12, 35, .18); color: #fff; }
     .nav-icon { align-items: center; display: flex; grid-row: span 2; height: 1.45rem; justify-content: center; width: 1.45rem; }
-    .nav-icon svg { fill: none; height: 1.25rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 1.25rem; }
-    .nav-link strong { font-size: .9rem; font-weight: 600; line-height: 1.1; }
-    .nav-link small { color: #91a2c0; font-size: .68rem; line-height: 1.1; }
+    .nav-link strong { font-size: .9rem; font-weight: 600; line-height: 1.35; }
+    .nav-link small { color: #91a2c0; font-size: .68rem; line-height: 1.35; }
     .nav-link.is-active small { color: #e7eaff; }
-    .sidebar-foot { border-top: 1px solid rgba(201, 213, 239, .12); color: #94a6c5; display: grid; gap: .28rem; font-size: .76rem; margin: auto .4rem .4rem; padding-top: 1rem; }
+    .nav-group { min-width: 0; }
+    .module-toggle { align-items: center; background: transparent; border: 1px solid transparent; border-radius: .75rem; color: #bdc9dd; cursor: pointer; display: grid; font: inherit; font-size: .88rem; font-weight: 600; gap: .7rem; grid-template-columns: 1.75rem minmax(0, 1fr) .85rem; line-height: 1.35; min-height: 3rem; padding: .6rem; text-align: left; width: 100%; }
+    .module-toggle:hover, .module-toggle.is-current { background: rgba(255,255,255,.065); color: #fff; }
+    .module-toggle .nav-icon { grid-row: auto; }
+    .module-chevron { fill: none; height: .85rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; transform: rotate(-90deg); transition: transform .18s ease; width: .85rem; }
+    .module-toggle[aria-expanded="true"] .module-chevron { transform: rotate(0); }
+    .module-links { border-left: 1px solid rgba(201, 213, 239, .2); display: grid; gap: .2rem; margin: .1rem 0 .4rem 1.45rem; padding: .15rem 0 .15rem .5rem; }
+    .module-links[hidden] { display: none; }
+    .module-links .nav-link { gap: .1rem .5rem; grid-template-columns: 1.4rem minmax(0, 1fr); min-height: 2.9rem; padding: .45rem .4rem; }
+    .module-links .nav-link strong { font-size: .8rem; }
+    .module-links .nav-icon { width: 1.3rem; }
+    .nav-link:focus-visible, .module-toggle:focus-visible { outline: 2px solid #8dddf8; outline-offset: -2px; }
+    .sidebar-foot { border-top: 1px solid rgba(201, 213, 239, .12); color: #94a6c5; display: grid; flex-shrink: 0; gap: .28rem; font-size: .76rem; margin: .4rem; padding-top: 1rem; }
     .sidebar-foot strong { color: #dce6fa; font-size: .8rem; }
     .content { margin-left: 17rem; min-height: 100dvh; }
     .topbar { align-items: center; background: rgba(255,255,255,.92); border-bottom: 1px solid var(--line); display: flex; gap: 1rem; height: 4.75rem; justify-content: space-between; padding: 0 clamp(1rem, 3vw, 2.6rem); position: sticky; top: 0; z-index: 20; }
@@ -57,25 +69,43 @@ import { APP_NAVIGATION, hasRole, NavigationIcon } from '../navigation/navigatio
     .profile-menu button:hover { background: #f2f4fb; }
     .view { padding: clamp(1rem, 2.8vw, 2.5rem); }
     .backdrop { display: none; }
-    @media (max-width: 880px) { .sidebar { box-shadow: 18px 0 40px rgba(10, 25, 52, .28); transform: translateX(-105%); transition: transform .22s ease; width: min(18rem, 82vw); } .sidebar.open { transform: translateX(0); } .content { margin-left: 0; } .menu-toggle { display: inline-flex; align-items: center; justify-content: center; } .backdrop.visible { background: rgba(12, 26, 51, .42); display: block; inset: 0; position: fixed; z-index: 25; } .search { display: none; } }
+    @media (max-width: 880px) { .sidebar { box-shadow: 18px 0 40px rgba(10, 25, 52, .28); transform: translateX(-105%); transition: transform .22s ease; visibility: hidden; width: min(18rem, 82vw); } .sidebar.open { transform: translateX(0); visibility: visible; } .content { margin-left: 0; } .menu-toggle { display: inline-flex; align-items: center; justify-content: center; } .backdrop.visible { background: rgba(12, 26, 51, .42); display: block; inset: 0; position: fixed; z-index: 25; } .search { display: none; } }
     @media (max-width: 520px) { .topbar { height: 4.25rem; padding: 0 .9rem; } .today, .profile-copy { display: none; } .view { padding: 1rem .85rem 2rem; } }
   `,
   template: `
     <div class="shell">
       <button class="backdrop" [class.visible]="mobileOpen()" type="button" [attr.aria-label]="i18n.t('shell.closeNavigation')" (click)="closeMobile()"></button>
-      <aside class="sidebar" [class.open]="mobileOpen()">
+      <aside id="workspace-sidebar" class="sidebar" [class.open]="mobileOpen()" (keydown.escape)="closeMobile()">
         <a class="brand" routerLink="/dashboard" (click)="closeMobile()">
           <span class="brand-mark"><img src="/care-academy-logo.jpg" alt=""></span>
           <span class="brand-copy"><strong>{{ i18n.t('app.name') }}</strong><small>{{ i18n.t('app.portal') }}</small></span>
         </a>
         <p class="nav-label">{{ i18n.t('shell.workspace') }}</p>
         <nav [attr.aria-label]="i18n.t('shell.mainNavigation')">
-          @for (item of navigation(); track item.path) {
-            <a class="nav-link" [routerLink]="item.path" routerLinkActive="is-active" (click)="closeMobile()">
-              <span class="nav-icon"><app-nav-icon [icon]="item.icon" /></span>
+          @if (overview(); as item) {
+            <a class="nav-link" [routerLink]="item.path" [class.is-active]="activePath() === item.path" [attr.aria-current]="activePath() === item.path ? 'page' : null" (click)="closeMobile()">
+              <span class="nav-icon" aria-hidden="true"><app-nav-icon [icon]="item.icon" /></span>
               <strong>{{ i18n.t(item.labelKey) }}</strong>
               @if (item.captionKey) { <small>{{ i18n.t(item.captionKey) }}</small> }
             </a>
+          }
+          @for (group of navigationGroups(); track group.id) {
+            <div class="nav-group">
+              <button class="module-toggle" type="button" [class.is-current]="isModuleActive(group)" [attr.aria-expanded]="isModuleExpanded(group)" [attr.aria-controls]="'nav-module-' + group.id" (click)="toggleModule(group)">
+                <span class="nav-icon" aria-hidden="true"><app-nav-icon [icon]="group.icon" /></span>
+                <span>{{ i18n.t(group.labelKey) }}</span>
+                <svg class="module-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+              </button>
+              <div class="module-links" [id]="'nav-module-' + group.id" [hidden]="!isModuleExpanded(group)">
+                @for (item of group.items; track item.path) {
+                  <a class="nav-link" [routerLink]="item.path" [class.is-active]="activePath() === item.path" [attr.aria-current]="activePath() === item.path ? 'page' : null" (click)="closeMobile()">
+                    <span class="nav-icon" aria-hidden="true"><app-nav-icon [icon]="item.icon" /></span>
+                    <strong>{{ i18n.t(item.labelKey) }}</strong>
+                    @if (item.captionKey) { <small>{{ i18n.t(item.captionKey) }}</small> }
+                  </a>
+                }
+              </div>
+            </div>
           }
         </nav>
         <div class="sidebar-foot">
@@ -87,7 +117,7 @@ import { APP_NAVIGATION, hasRole, NavigationIcon } from '../navigation/navigatio
       <main class="content">
         <header class="topbar">
           <div class="topbar-left">
-            <button class="menu-toggle" type="button" [attr.aria-label]="i18n.t('shell.openNavigation')" (click)="toggleMobile()">
+            <button class="menu-toggle" type="button" aria-controls="workspace-sidebar" [attr.aria-expanded]="mobileOpen()" [attr.aria-label]="i18n.t(mobileOpen() ? 'shell.closeNavigation' : 'shell.openNavigation')" (click)="toggleMobile()">
               <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             </button>
             <span class="today">{{ today() }}</span>
@@ -134,11 +164,47 @@ export class AppShellComponent {
   readonly session = this.auth.session;
   readonly navigation = computed(() => APP_NAVIGATION.filter((item) =>
     hasRole(this.session()?.user.role, item.roles)));
+  readonly overview = computed(() => this.navigation().find((item) => item.path === '/dashboard'));
+  readonly navigationGroups = computed(() => APP_NAVIGATION_GROUPS
+    .map((group) => ({ ...group, items: group.items.filter((item) => hasRole(this.session()?.user.role, item.roles)) }))
+    .filter((group) => group.items.length > 0));
+  private readonly currentUrl = signal(this.router.url);
+  private readonly moduleExpansion = signal<Record<string, boolean>>({});
+  readonly activePath = computed(() => {
+    this.currentUrl();
+    return this.navigation()
+      .filter((item) => this.router.isActive(item.path, { paths: 'subset', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }))
+      .sort((a, b) => b.path.length - a.path.length)[0]?.path;
+  });
   readonly userName = computed(() => this.session()?.user.fullName || this.i18n.t('app.name'));
   readonly roleLabel = computed(() => this.i18n.t(`roles.${this.session()?.user.role || 'Member'}`));
   readonly initials = computed(() => this.userName().split(' ').filter(Boolean).slice(0, 2)
     .map((part) => part[0]).join('').toUpperCase() || 'CA');
   readonly today = computed(() => this.i18n.formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }));
+
+  constructor() {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationEnd) {
+        this.currentUrl.set(event.urlAfterRedirects);
+        const group = this.navigationGroups().find((item) => this.isModuleActive(item));
+        if (group) this.moduleExpansion.update((state) => ({ ...state, [group.id]: true }));
+        this.closeMobile();
+      }
+    });
+  }
+
+  isModuleActive(group: NavigationGroup): boolean {
+    return group.items.some((item) => item.path === this.activePath());
+  }
+
+  isModuleExpanded(group: NavigationGroup): boolean {
+    return this.moduleExpansion()[group.id] ?? this.isModuleActive(group);
+  }
+
+  toggleModule(group: NavigationGroup): void {
+    const expanded = !this.isModuleExpanded(group);
+    this.moduleExpansion.update((state) => ({ ...state, [group.id]: expanded }));
+  }
 
   toggleMobile(): void { this.mobileOpen.update((open) => !open); }
   closeMobile(): void { this.mobileOpen.set(false); }
@@ -154,6 +220,7 @@ export class AppShellComponent {
   selector: 'app-nav-icon',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `:host { display: flex; } svg { fill: none; height: 1.25rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 1.25rem; }`,
   template: `
     @switch (icon()) {
       @case ('dashboard') { <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg> }

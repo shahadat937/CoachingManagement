@@ -18,6 +18,13 @@ export interface NavigationItem {
   captionKey?: string;
 }
 
+export interface NavigationGroup {
+  id: string;
+  labelKey: string;
+  icon: NavigationIcon;
+  items: NavigationItem[];
+}
+
 export interface ModuleCard {
   labelKey: string;
   value: string;
@@ -54,12 +61,27 @@ export const APP_NAVIGATION: NavigationItem[] = [
   { labelKey: 'nav.students', path: '/students', icon: 'students', roles: ['Admin', 'Teacher'], captionKey: 'nav.studentsCaption' },
   { labelKey: 'nav.academic', path: '/academic', icon: 'academic', roles: ['Admin', 'Teacher'], captionKey: 'nav.academicCaption' },
   { labelKey: 'nav.attendance', path: '/attendance', icon: 'attendance', roles: ['Admin', 'Teacher'], captionKey: 'nav.attendanceCaption' },
+  { labelKey: 'nav.monthlyHistory', path: '/attendance/history', icon: 'attendance', roles: ['Admin', 'Teacher'], captionKey: 'nav.monthlyHistoryCaption' },
   { labelKey: 'nav.exams', path: '/exams', icon: 'exams', roles: ['Admin', 'Teacher'], captionKey: 'nav.examsCaption' },
   { labelKey: 'nav.finance', path: '/finance', icon: 'finance', roles: ['Admin', 'Accountant'], captionKey: 'nav.financeCaption' },
   { labelKey: 'nav.staff', path: '/staff', icon: 'users', roles: ['Admin', 'Accountant'], captionKey: 'nav.staffCaption' },
   { labelKey: 'nav.teacherAttendance', path: '/staff/attendance', icon: 'attendance', roles: ['Admin', 'Teacher', 'Accountant'], captionKey: 'nav.teacherAttendanceCaption' },
   { labelKey: 'nav.devices', path: '/devices', icon: 'devices', roles: ['Admin'], captionKey: 'nav.devicesCaption' },
   { labelKey: 'nav.users', path: '/users', icon: 'users', roles: ['Admin'], captionKey: 'nav.usersCaption' },
+];
+
+function groupedItem(path: string, labelKey?: string): NavigationItem {
+  const item = APP_NAVIGATION.find((entry) => entry.path === path)!;
+  return labelKey ? { ...item, labelKey } : item;
+}
+
+export const APP_NAVIGATION_GROUPS: NavigationGroup[] = [
+  { id: 'students', labelKey: 'nav.group.students', icon: 'students', items: [groupedItem('/students')] },
+  { id: 'academic', labelKey: 'nav.group.academic', icon: 'academic', items: [groupedItem('/academic'), groupedItem('/exams')] },
+  { id: 'attendance', labelKey: 'nav.group.attendance', icon: 'attendance', items: [groupedItem('/attendance', 'nav.studentAttendance'), groupedItem('/attendance/history')] },
+  { id: 'staff', labelKey: 'nav.group.staff', icon: 'users', items: [groupedItem('/staff', 'nav.staffDirectory'), groupedItem('/staff/attendance')] },
+  { id: 'finance', labelKey: 'nav.group.finance', icon: 'finance', items: [groupedItem('/finance')] },
+  { id: 'administration', labelKey: 'nav.group.administration', icon: 'devices', items: [groupedItem('/devices'), groupedItem('/users')] },
 ];
 
 const metric = (
