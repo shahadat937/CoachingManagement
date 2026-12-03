@@ -11,7 +11,8 @@ public sealed record StaffPage(IReadOnlyList<StaffDto> Items, int TotalCount, in
 public sealed record StaffDetail(StaffDto Staff, IReadOnlyList<PayrollDto> Payrolls, int Year);
 public sealed record PayrollDto(Guid Id, Guid StaffId, string StaffNo, string StaffName, string StaffType,
     string EmploymentType, string PaymentType, string Month, decimal Rate, int Units, decimal Amount,
-    decimal PaidAmount, decimal Balance, string Status, int Revision, DateTimeOffset CreatedAt, string? AdjustmentReason);
+    decimal PaidAmount, decimal Balance, string Status, int Revision, DateTimeOffset CreatedAt, string? AdjustmentReason,
+    bool IsAttendanceBased = false);
 public sealed record PayrollPaymentDto(Guid Id, Guid RequestId, string VoucherNo, decimal Amount,
     DateOnly PaidOn, string Method, string? Reference, string? Notes, DateTimeOffset CreatedAt);
 public sealed record PayrollDetail(PayrollDto Payroll, IReadOnlyList<PayrollPaymentDto> Payments);
@@ -52,7 +53,8 @@ public sealed class CreateStaffHandler(IStaffStore store, TimeProvider clock) : 
 }
 
 public sealed record UpdateStaffCommand(Guid Id, int Revision, StaffProfileInput Profile) : IRequest<StaffDto>;
-public sealed class UpdateStaffHandler(IStaffStore store, TimeProvider clock, ITeacherAssignmentStore teachingAssignments) : IRequestHandler<UpdateStaffCommand, StaffDto>
+public sealed class UpdateStaffHandler(IStaffStore store, TimeProvider clock, ITeacherAssignmentStore teachingAssignments,
+    ITeacherClassStore teacherClasses) : IRequestHandler<UpdateStaffCommand, StaffDto>
 {
     public async Task<StaffDto> Handle(UpdateStaffCommand command, CancellationToken ct)
     {
@@ -60,10 +62,18 @@ public sealed class UpdateStaffHandler(IStaffStore store, TimeProvider clock, IT
         var profile = StaffInput.Profile(command.Profile, FinanceReports.Today(clock));
         var staff = await store.GetStaffForUpdateAsync(command.Id, ct) ?? throw new FinanceNotFoundException("Staff member was not found.");
         StaffInput.Revision(staff.Revision, command.Revision);
-        if (staff.StaffType == "Teacher" && profile.StaffType != "Teacher" && await teachingAssignments.HasAssignmentsAsync(staff.Id, ct))
-            throw new FinanceConflictException("Remove this teacher's teaching assignments before changing to office staff.");
-        if (profile.JoinedOn != staff.JoinedOn && await store.HasPayrollAsync(staff.Id, ct))
+        var joiningDateChanged = profile.JoinedOn != staff.JoinedOn;
+        var changingTeacherToOfficeStaff = staff.StaffType == "Teacher" && profile.StaffType != "Teacher";
+        if (joiningDateChanged && await store.HasPayrollAsync(staff.Id, ct))
             throw new FinanceConflictException("The joining date cannot be changed after payroll has been prepared.");
+        var hasClassHistory = (joiningDateChanged || changingTeacherToOfficeStaff)
+            && await teacherClasses.HasHistoryAsync(staff.Id, ct);
+        if (joiningDateChanged && hasClassHistory)
+            throw new FinanceConflictException("The joining date cannot be changed after teacher class history has been recorded.");
+        if (changingTeacherToOfficeStaff && hasClassHistory)
+            throw new FinanceConflictException("This teacher has class history. Keep this teacher profile and create a separate office staff profile.");
+        if (changingTeacherToOfficeStaff && await teachingAssignments.HasAssignmentsAsync(staff.Id, ct))
+            throw new FinanceConflictException("Remove this teacher's teaching assignments before changing to office staff.");
         StaffInput.Apply(staff, profile);
         staff.Revision++;
         await store.SaveChangesAsync(ct);
@@ -104,7 +114,7 @@ public sealed class GetStaffDetailHandler(IStaffStore store, TimeProvider clock)
 }
 
 public sealed record PrepareStaffPayrollCommand(Guid StaffId, Guid RequestId, string? Month, int Units) : IRequest<PayrollDetail>;
-public sealed class PrepareStaffPayrollHandler(IStaffStore store, TimeProvider clock)
+public sealed class PrepareStaffPayrollHandler(IStaffStore store, TimeProvider clock, ITeacherClassStore teacherClasses)
     : IRequestHandler<PrepareStaffPayrollCommand, PayrollDetail>
 {
     public async Task<PayrollDetail> Handle(PrepareStaffPayrollCommand command, CancellationToken ct)
@@ -112,7 +122,7 @@ public sealed class PrepareStaffPayrollHandler(IStaffStore store, TimeProvider c
         StaffInput.Id(command.StaffId, "staffId");
         StaffInput.Id(command.RequestId, "requestId");
         var month = StaffInput.Month(command.Month);
-        if (command.Units is < 1 or > 1000) throw new FinanceInputException("units", "Enter between 1 and 1000 completed classes or work sessions.");
+        if (command.Units is < 0 or > 1000) throw new FinanceInputException("units", "Use verified teacher classes or enter between 1 and 1000 completed work sessions.");
         var existing = await store.PayrollByRequestIdAsync(command.RequestId, ct);
         if (existing is not null) return await ReplayAsync(existing, command, month, ct);
         var staff = await store.GetStaffForUpdateAsync(command.StaffId, ct) ?? throw new FinanceNotFoundException("Staff member was not found.");
@@ -124,19 +134,43 @@ public sealed class PrepareStaffPayrollHandler(IStaffStore store, TimeProvider c
         if (month < new DateOnly(staff.JoinedOn.Year, staff.JoinedOn.Month, 1)) throw new FinanceInputException("month", "Payroll cannot be prepared before the joining month.");
         if (!staff.IsActive && (staff.DeactivatedAt is null || month > StaffReports.MonthOf(staff.DeactivatedAt.Value)))
             throw new FinanceConflictException("Payroll cannot be prepared after this staff member's inactive month.");
-        var amount = StaffInput.PayrollAmount(staff.PaymentType, staff.Rate, command.Units);
         var existingMonth = await store.PayrollForMonthAsync(staff.Id, month, ct);
         if (existingMonth is not null)
         {
             if (existingMonth.RequestId == command.RequestId) return await ReplayAsync(existingMonth, command, month, ct);
             throw new FinanceConflictException("Payroll has already been prepared for this staff member and month.");
         }
+        var attendanceBased = staff.StaffType == "Teacher" && staff.PaymentType == "PerClass";
+        var units = command.Units;
+        IReadOnlyList<TeacherClassSession> verifiedClasses = [];
+        if (attendanceBased)
+        {
+            if (month >= new DateOnly(today.Year, today.Month, 1))
+                throw new FinanceInputException("month", "Verified class payroll can be prepared after the month has ended.");
+            var sessions = await teacherClasses.MonthForPayrollAsync(staff.Id, month, ct);
+            TeacherPayrollReports.RequireMonthScope(sessions, staff.Id, month);
+            if (sessions.Any(TeacherPayrollReports.IsPending))
+                throw new FinanceConflictException("Finish attendance and verify completed classes for this month before preparing payroll.");
+            verifiedClasses = sessions.Where(TeacherPayrollReports.IsVerified).ToArray();
+            if (verifiedClasses.Count == 0)
+                throw new FinanceConflictException("There are no verified completed classes for this teacher and month.");
+            if (verifiedClasses.Any(session => session.PayrollId is not null))
+                throw new FinanceConflictException("A verified class is already included in another payroll. Reload and check the month.");
+            units = verifiedClasses.Count;
+        }
+        var amount = StaffInput.PayrollAmount(staff.PaymentType, staff.Rate, units);
         var payroll = new StaffPayroll
         {
             StaffId = staff.Id, RequestId = command.RequestId, StaffNo = staff.StaffNo, StaffName = staff.FullName,
             StaffType = staff.StaffType, EmploymentType = staff.EmploymentType, PaymentType = staff.PaymentType,
-            Month = month, Rate = staff.Rate, Units = command.Units, OriginalUnits = command.Units, Amount = amount,
+            Month = month, Rate = staff.Rate, Units = units, OriginalUnits = command.Units, Amount = amount,
+            IsAttendanceBased = attendanceBased,
         };
+        foreach (var session in verifiedClasses)
+        {
+            session.PayrollId = payroll.Id;
+            session.Revision++;
+        }
         await store.AddPayrollAsync(payroll, ct);
         // Preparing and editing a contract must agree on the same profile revision.
         staff.Revision++;
@@ -179,6 +213,8 @@ public sealed class UpdateStaffPayrollHandler(IStaffStore store) : IRequestHandl
         var payroll = await store.GetPayrollForUpdateAsync(command.Id, ct) ?? throw new FinanceNotFoundException("Payroll was not found.");
         StaffInput.Revision(payroll.Revision, command.Revision);
         if (payroll.PaidAmount > 0) throw new FinanceConflictException("Payroll cannot be corrected after a payment has been recorded.");
+        if (payroll.IsAttendanceBased && command.Units != payroll.Units)
+            throw new FinanceConflictException("Verified class counts are locked to the teacher class register and cannot be changed in payroll.");
         var amount = StaffInput.PayrollAmount(payroll.PaymentType, command.Rate, command.Units);
         payroll.Rate = command.Rate;
         payroll.Units = command.Units;
@@ -258,7 +294,7 @@ public static class StaffReports
         payroll.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture), payroll.Rate, payroll.Units,
         payroll.Amount, payroll.PaidAmount, Math.Max(0, payroll.Amount - payroll.PaidAmount),
         payroll.PaidAmount >= payroll.Amount ? "Paid" : payroll.PaidAmount > 0 ? "Partial" : "Unpaid",
-        payroll.Revision, payroll.CreatedAt, payroll.AdjustmentReason);
+        payroll.Revision, payroll.CreatedAt, payroll.AdjustmentReason, payroll.IsAttendanceBased);
     public static async Task<PayrollDetail> ReadPayrollAsync(IStaffStore store, Guid id, CancellationToken ct)
     {
         var detail = await store.ReadPayrollDetailAsync(id, ct) ?? throw new FinanceNotFoundException("Payroll was not found.");

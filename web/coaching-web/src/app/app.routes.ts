@@ -4,6 +4,7 @@ import { roleGuard } from './core/auth/role.guard';
 import { MODULE_DATA } from './core/navigation/navigation';
 import { financeUnsavedGuard } from './features/finance/finance.guard';
 import { staffUnsavedGuard } from './features/staff/staff.guard';
+import { teacherAttendanceGuard } from './features/teacher-attendance/teacher-attendance.guard';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./features/auth/pages/login.component').then((m) => m.LoginComponent) },
@@ -36,6 +37,7 @@ export const routes: Routes = [
       },
       { path: 'exams', title: 'Examinations', canActivate: [roleGuard], data: MODULE_DATA['exams'], loadComponent: () => import('./features/exams/pages/exams-page.component').then((m) => m.ExamsPageComponent) },
       { path: 'finance', title: 'Finance', canActivate: [roleGuard], canDeactivate: [financeUnsavedGuard], data: MODULE_DATA['finance'], loadComponent: () => import('./features/finance/pages/finance-page.component').then((m) => m.FinancePageComponent) },
+      { path: 'staff/attendance', title: 'Teacher class attendance', canActivate: [roleGuard], canDeactivate: [teacherAttendanceGuard], data: { roles: ['Admin', 'Teacher', 'Accountant'] }, loadComponent: () => import('./features/teacher-attendance/pages/teacher-attendance-page.component').then((m) => m.TeacherAttendancePageComponent) },
       { path: 'staff', title: 'Teachers & staff', canActivate: [roleGuard], canDeactivate: [staffUnsavedGuard], data: { roles: ['Admin', 'Accountant'] }, loadComponent: () => import('./features/staff/pages/staff-page.component').then((m) => m.StaffPageComponent) },
       { path: 'devices', title: 'Devices', canActivate: [roleGuard], data: MODULE_DATA['devices'], loadComponent: () => import('./features/workspace/pages/module-page.component').then((m) => m.ModulePageComponent) },
       { path: 'users', title: 'Team access', canActivate: [roleGuard], data: MODULE_DATA['users'], loadComponent: () => import('./features/workspace/pages/module-page.component').then((m) => m.ModulePageComponent) },

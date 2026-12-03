@@ -45,15 +45,23 @@ public static class StaffSchemaInitializer
                 "Rate" numeric(12,2) NOT NULL,
                 "Units" integer NOT NULL,
                 "OriginalUnits" integer NOT NULL,
+                "IsAttendanceBased" boolean NOT NULL DEFAULT FALSE,
                 "Amount" numeric(12,2) NOT NULL,
                 "PaidAmount" numeric(12,2) NOT NULL DEFAULT 0,
                 "Revision" integer NOT NULL DEFAULT 0,
                 "AdjustmentReason" character varying(500) NULL,
                 CONSTRAINT "FK_StaffPayrolls_StaffMembers_StaffId" FOREIGN KEY ("StaffId") REFERENCES "StaffMembers" ("Id") ON DELETE RESTRICT,
                 CONSTRAINT "CK_StaffPayrolls_Balance" CHECK ("Rate" > 0 AND "Amount" = "Rate" * "Units" AND "Amount" <= 10000000 AND "PaidAmount" >= 0 AND "PaidAmount" <= "Amount"),
-                CONSTRAINT "CK_StaffPayrolls_Units" CHECK ("Units" BETWEEN 1 AND 1000 AND "OriginalUnits" BETWEEN 1 AND 1000 AND ("PaymentType" <> 'FixedSalary' OR "Units" = 1)),
+                CONSTRAINT "CK_StaffPayrolls_Units" CHECK ("Units" BETWEEN 1 AND 1000 AND "OriginalUnits" BETWEEN 0 AND 1000 AND ("IsAttendanceBased" OR "OriginalUnits" >= 1) AND ("PaymentType" <> 'FixedSalary' OR "Units" = 1) AND (NOT "IsAttendanceBased" OR ("StaffType" = 'Teacher' AND "PaymentType" = 'PerClass'))),
                 CONSTRAINT "CK_StaffPayrolls_Month" CHECK (EXTRACT(DAY FROM "Month") = 1)
             );
+            ALTER TABLE "StaffPayrolls" ADD COLUMN IF NOT EXISTS "IsAttendanceBased" boolean NOT NULL DEFAULT FALSE;
+            ALTER TABLE "StaffPayrolls" DROP CONSTRAINT IF EXISTS "CK_StaffPayrolls_Units";
+            ALTER TABLE "StaffPayrolls" ADD CONSTRAINT "CK_StaffPayrolls_Units"
+                CHECK ("Units" BETWEEN 1 AND 1000 AND "OriginalUnits" BETWEEN 0 AND 1000
+                    AND ("IsAttendanceBased" OR "OriginalUnits" >= 1)
+                    AND ("PaymentType" <> 'FixedSalary' OR "Units" = 1)
+                    AND (NOT "IsAttendanceBased" OR ("StaffType" = 'Teacher' AND "PaymentType" = 'PerClass')));
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_StaffPayrolls_StaffId_Month" ON "StaffPayrolls" ("StaffId","Month");
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_StaffPayrolls_RequestId" ON "StaffPayrolls" ("RequestId");
             CREATE TABLE IF NOT EXISTS "StaffPayrollPayments" (

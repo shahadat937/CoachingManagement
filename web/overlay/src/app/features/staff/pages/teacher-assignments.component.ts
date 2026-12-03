@@ -46,7 +46,18 @@ export class TeacherAssignmentsComponent implements OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges): void {
     const previous = changes['staff']?.previousValue as StaffProfile | undefined;
-    if (!changes['staff']) return;
+    if (!changes['staff']) {
+      // A detail request can temporarily block this panel's first read. Resume
+      // when it finishes, even if the parent keeps the same profile object.
+      const loadedRevision = this.saved()?.staff.revision ?? -1;
+      if (changes['blocked'] && !this.blocked && this.staff.staffType === 'Teacher'
+        && !this.saving() && !this.loading() && !this.failed() && !this.dirty()
+        && this.staff.revision > loadedRevision) {
+        this.closeEditor();
+        this.loadAssignments();
+      }
+      return;
+    }
     if (previous?.id !== this.staff.id) {
       ++this.requestVersion; ++this.optionsVersion;
       this.saved.set(null); this.options.set(null); this.optionsLoading.set(false); this.optionsFailed.set(false);
@@ -144,6 +155,10 @@ export class TeacherAssignmentsComponent implements OnChanges, OnDestroy {
   discard(): void { if (!this.blocked && !this.saving()) this.closeEditor(); }
   private closeEditor(): void { this.editing.set(false); this.drafts.set([]); this.conflict.set(false); this.dirtyChange.emit(false); }
   private canEdit(): boolean { return this.editing() && this.staff.isActive && !this.blocked && !this.saving(); }
+  canSaveAssignments(): boolean {
+    return !!this.saved() && this.canEdit() && !this.conflict() && this.dirty()
+      && (this.drafts().length === 0 || (!!this.options() && !this.optionsLoading() && !this.optionsFailed()));
+  }
   private emitDirty(): void { this.dirtyChange.emit(this.dirty()); this.success.set(false); }
   batchesFor(level: number) { return (this.options()?.batches ?? []).filter((batch) => batch.classLevel === level); }
   className(level: number): string { return this.options()?.classes.find((item) => item.classLevel === level)?.name

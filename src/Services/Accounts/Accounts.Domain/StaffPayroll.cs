@@ -16,6 +16,7 @@ public class StaffPayroll : Entity
     public int Units { get; set; }
     // Original request values remain immutable when an unpaid statement is corrected.
     public int OriginalUnits { get; set; }
+    public bool IsAttendanceBased { get; set; }
     public decimal Amount { get; set; }
     public decimal PaidAmount { get; set; }
     public int Revision { get; set; }

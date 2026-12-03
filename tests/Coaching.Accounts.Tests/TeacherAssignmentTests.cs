@@ -171,10 +171,10 @@ public sealed class TeacherAssignmentTests
         var profile = new StaffProfileInput(teacher.StaffNo, teacher.FullName, "OfficeStaff", teacher.EmploymentType, teacher.PaymentType,
             teacher.Rate, null, null, teacher.JoinedOn);
         var clock = new FixedClock();
-        await Assert.ThrowsAsync<FinanceConflictException>(() => new UpdateStaffHandler(store, clock, store).Handle(new(teacher.Id, 0, profile), default));
+        await Assert.ThrowsAsync<FinanceConflictException>(() => new UpdateStaffHandler(store, clock, store, new TeacherPayrollClassStore()).Handle(new(teacher.Id, 0, profile), default));
         Assert.Equal("Teacher", teacher.StaffType);
         await Handler(store).Handle(new(teacher.Id, 0, []), default);
-        var updated = await new UpdateStaffHandler(store, clock, store).Handle(new(teacher.Id, 1, profile), default);
+        var updated = await new UpdateStaffHandler(store, clock, store, new TeacherPayrollClassStore()).Handle(new(teacher.Id, 1, profile), default);
         Assert.Equal("OfficeStaff", updated.StaffType);
     }
 

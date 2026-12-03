@@ -23,6 +23,7 @@ export interface StaffPayroll {
   employmentType: EmploymentType; paymentType: StaffPaymentType; month: string; rate: number; units: number;
   amount: number; paidAmount: number; balance: number; status: PayrollStatus; revision: number;
   createdAt: string; adjustmentReason: string | null;
+  isAttendanceBased?: boolean;
 }
 export interface PayrollPayment {
   id: string; requestId: string; voucherNo: string; amount: number; paidOn: string;
@@ -30,6 +31,10 @@ export interface PayrollPayment {
 }
 export interface PayrollDetail { payroll: StaffPayroll; payments: PayrollPayment[]; }
 export interface PreparePayrollRequest { requestId: string; month: string; units: number; }
+export interface TeacherPayrollPreview {
+  teacherId: string; month: string; verifiedClasses: number; pendingClasses: number; totalClasses: number;
+  isPastMonth: boolean; hasPayroll: boolean; isAttendanceBasedPayroll: boolean; canPrepare: boolean;
+}
 export interface CorrectPayrollRequest { revision: number; rate: number; units: number; reason: string; }
 export interface PayPayrollRequest {
   requestId: string; amount: number; paidOn: string; method: StaffPaymentMethod;

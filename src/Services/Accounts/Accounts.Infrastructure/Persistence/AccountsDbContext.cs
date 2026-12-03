@@ -12,6 +12,7 @@ public partial class AccountsDbContext(DbContextOptions<AccountsDbContext> optio
     {
         ConfigureStaff(builder);
         ConfigureTeacherAssignments(builder);
+        ConfigureTeacherClasses(builder);
         builder.Entity<FeeInvoice>(entity =>
         {
             entity.Property(invoice => invoice.InvoiceNo).HasMaxLength(64).IsRequired();

@@ -47,7 +47,7 @@ public partial class AccountsDbContext
             entity.ToTable(table =>
             {
                 table.HasCheckConstraint("CK_StaffPayrolls_Balance", "\"Rate\" > 0 AND \"Amount\" = \"Rate\" * \"Units\" AND \"Amount\" <= 10000000 AND \"PaidAmount\" >= 0 AND \"PaidAmount\" <= \"Amount\"");
-                table.HasCheckConstraint("CK_StaffPayrolls_Units", "\"Units\" BETWEEN 1 AND 1000 AND \"OriginalUnits\" BETWEEN 1 AND 1000 AND (\"PaymentType\" <> 'FixedSalary' OR \"Units\" = 1)");
+                table.HasCheckConstraint("CK_StaffPayrolls_Units", "\"Units\" BETWEEN 1 AND 1000 AND \"OriginalUnits\" BETWEEN 0 AND 1000 AND (\"IsAttendanceBased\" OR \"OriginalUnits\" >= 1) AND (\"PaymentType\" <> 'FixedSalary' OR \"Units\" = 1) AND (NOT \"IsAttendanceBased\" OR (\"StaffType\" = 'Teacher' AND \"PaymentType\" = 'PerClass'))");
                 table.HasCheckConstraint("CK_StaffPayrolls_Month", "EXTRACT(DAY FROM \"Month\") = 1");
             });
         });

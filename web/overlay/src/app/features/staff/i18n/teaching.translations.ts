@@ -1,5 +1,7 @@
 export const TEACHING_TRANSLATIONS = {
   en: {
+    'staff.assignments.addTeacher': 'Add teacher',
+    'staff.assignments.startHint': 'To assign classes and batches, save a Teacher profile first. Then choose Edit classes & batches in that teacher’s details.',
     'staff.assignments.title': 'Teaching assignments',
     'staff.assignments.hint': 'Assign this teacher to multiple class levels and the batches they teach in each class.',
     'staff.assignments.edit': 'Edit classes & batches',
@@ -29,6 +31,8 @@ export const TEACHING_TRANSLATIONS = {
     'staff.assignments.clearBeforeOffice': 'Remove teaching assignments before changing this teacher to office staff.',
   },
   bn: {
+    'staff.assignments.addTeacher': 'শিক্ষক যোগ করুন',
+    'staff.assignments.startHint': 'ক্লাস ও ব্যাচ নির্ধারণ করতে প্রথমে শিক্ষক প্রোফাইল সংরক্ষণ করুন। তারপর শিক্ষকের বিবরণে ক্লাস ও ব্যাচ পরিবর্তন বেছে নিন।',
     'staff.assignments.title': 'শিক্ষকের ক্লাস ও ব্যাচ',
     'staff.assignments.hint': 'একজন শিক্ষককে একাধিক শ্রেণি এবং প্রতিটি শ্রেণির একাধিক ব্যাচে যুক্ত করুন।',
     'staff.assignments.edit': 'ক্লাস ও ব্যাচ পরিবর্তন',

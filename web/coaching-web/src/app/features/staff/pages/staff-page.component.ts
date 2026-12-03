@@ -2,10 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { StaffApi } from '../data/staff.api';
 import { TeacherAssignmentsComponent } from './teacher-assignments.component';
-import { EmploymentType, PayPayrollRequest, PayrollDetail, PayrollPayment, PreparePayrollRequest, StaffDetail, StaffFilters, StaffPage, StaffPaymentMethod, StaffPaymentType, StaffProfile, StaffProfileRequest, StaffType } from '../data/staff.models';
+import { EmploymentType, PayPayrollRequest, PayrollDetail, PayrollPayment, PreparePayrollRequest, StaffDetail, StaffFilters, StaffPage, StaffPaymentMethod, StaffPaymentType, StaffProfile, StaffProfileRequest, StaffType, TeacherPayrollPreview } from '../data/staff.models';
 
 interface ProfileDraft {
   staffNo: string; fullName: string; staffType: StaffType; employmentType: EmploymentType;
@@ -15,7 +16,7 @@ interface PaymentDraft { amount: string; paidOn: string; method: StaffPaymentMet
 interface CorrectionDraft { rate: string; units: string; reason: string; }
 
 @Component({
-  selector: 'app-staff-page', standalone: true, imports: [FormsModule, TeacherAssignmentsComponent],
+  selector: 'app-staff-page', standalone: true, imports: [FormsModule, RouterLink, TeacherAssignmentsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './staff-page.component.html', styleUrl: './staff-page.component.scss',
 })
@@ -34,6 +35,9 @@ export class StaffPageComponent implements OnInit {
   readonly staffFailed = signal(false);
   readonly payrollLoading = signal(false);
   readonly payrollFailed = signal(false);
+  readonly payrollPreview = signal<TeacherPayrollPreview | null>(null);
+  readonly previewLoading = signal(false);
+  readonly previewFailed = signal(false);
   readonly savingProfile = signal(false);
   readonly changingStatus = signal(false);
   readonly preparing = signal(false);
@@ -80,6 +84,7 @@ export class StaffPageComponent implements OnInit {
   private listVersion = 0;
   private staffVersion = 0;
   private payrollVersion = 0;
+  private previewVersion = 0;
   private prepareAttempt: { staffId: string; fingerprint: string; request: PreparePayrollRequest } | null = null;
   private paymentAttempt: { payrollId: string; fingerprint: string; request: PayPayrollRequest } | null = null;
 
@@ -115,6 +120,7 @@ export class StaffPageComponent implements OnInit {
     if (this.locked() || (id === this.selectedStaffId() && this.staffDetail()) || !this.canLeaveDetail()) return;
     this.closeDrafts(); this.clearFeedback(); this.selectedStaffId.set(id); this.staffDetail.set(null);
     this.assignmentCount.set(null);
+    ++this.previewVersion; this.payrollPreview.set(null); this.previewLoading.set(false); this.previewFailed.set(false);
     this.clearPayroll(); this.loadStaffDetail(id, true);
   }
 
@@ -151,6 +157,7 @@ export class StaffPageComponent implements OnInit {
         const staff = current?.staff.id === id && current.staff.revision > detail.staff.revision ? current.staff : detail.staff;
         this.staffDetail.set({ ...detail, staff, payrolls: [...merged.values()].sort((left, right) => right.month.localeCompare(left.month)) });
         if (initializePrepare && !this.prepareAttempt) this.prepareUnits = detail.staff.paymentType === 'FixedSalary' ? '1' : '';
+        this.loadPayrollPreview();
       },
       error: (error: unknown) => { if (version !== this.staffVersion || id !== this.selectedStaffId()) return; this.staffLoading.set(false); this.staffFailed.set(true); this.error.set(this.apiError(error, 'staff.error.detail')); },
     });
@@ -192,6 +199,7 @@ export class StaffPageComponent implements OnInit {
         if (staff.id === this.selectedStaffId() && this.staffDetail()) this.staffDetail.update((detail) => detail ? { ...detail, staff } : detail);
         else { this.selectedStaffId.set(staff.id); this.clearPayroll(); this.staffDetail.set({ staff, payrolls: [], year: this.historyYear }); this.loadStaffDetail(staff.id); }
         this.prepareAttempt = null; this.prepareUnits = staff.paymentType === 'FixedSalary' ? '1' : '';
+        this.loadPayrollPreview();
         this.success.set(this.i18n.t('staff.success.profile')); this.loadStaff(1);
       },
       error: (error: unknown) => { this.savingProfile.set(false); this.error.set(this.apiError(error, 'staff.error.save')); },
@@ -204,28 +212,54 @@ export class StaffPageComponent implements OnInit {
     this.profileOpen.set(false); this.editingProfile.set(null);
     this.changingStatus.set(true); ++this.staffVersion; this.clearFeedback();
     this.api.setActive(staff.id, !staff.isActive, staff.revision).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (updated) => { this.changingStatus.set(false); this.staffDetail.update((detail) => detail ? { ...detail, staff: updated } : detail); this.success.set(this.i18n.t('staff.success.status')); this.loadStaff(); },
+      next: (updated) => { this.changingStatus.set(false); this.staffDetail.update((detail) => detail ? { ...detail, staff: updated } : detail); this.loadPayrollPreview(); this.success.set(this.i18n.t('staff.success.status')); this.loadStaff(); },
       error: (error: unknown) => { this.changingStatus.set(false); this.error.set(this.apiError(error, 'staff.error.status')); },
     });
   }
 
   setPrepare(field: 'month' | 'units', value: string): void {
     if (this.locked() || this.staffLoading()) return;
-    if (field === 'month') this.prepareMonth = value; else this.prepareUnits = value;
+    if (field === 'month') { this.prepareMonth = value; this.loadPayrollPreview(); }
+    else if (!this.usesVerifiedClasses()) this.prepareUnits = value;
+  }
+  usesVerifiedClasses(): boolean {
+    const staff = this.staffDetail()?.staff;
+    return staff?.staffType === 'Teacher' && staff.paymentType === 'PerClass';
+  }
+  loadPayrollPreview(): void {
+    const staff = this.staffDetail()?.staff; const month = this.prepareMonth; const version = ++this.previewVersion;
+    this.payrollPreview.set(null); this.previewLoading.set(false); this.previewFailed.set(false);
+    if (!staff || !this.usesVerifiedClasses() || !validMonth(month)) return;
+    this.previewLoading.set(true);
+    this.api.payrollPreview(staff.id, month).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (preview) => {
+        if (version !== this.previewVersion || staff.id !== this.selectedStaffId() || month !== this.prepareMonth || !this.usesVerifiedClasses()) return;
+        this.previewLoading.set(false);
+        if (preview.teacherId !== staff.id || preview.month !== month) { this.previewFailed.set(true); return; }
+        this.payrollPreview.set(preview);
+      },
+      error: (error: unknown) => { if (version !== this.previewVersion) return; this.previewLoading.set(false); this.previewFailed.set(true); this.error.set(this.apiError(error, 'staff.previewFailed')); },
+    });
+  }
+  verifiedPayrollReady(): boolean {
+    const preview = this.payrollPreview();
+    return !!preview && preview.teacherId === this.selectedStaffId() && preview.month === this.prepareMonth && preview.canPrepare && !this.previewLoading() && !this.previewFailed();
   }
   prepareAmount(): number {
     const staff = this.staffDetail()?.staff; if (!staff) return 0;
-    const units = staff.paymentType === 'FixedSalary' ? 1 : Number(this.prepareUnits);
+    const units = staff.paymentType === 'FixedSalary' ? 1 : this.usesVerifiedClasses() ? (this.payrollPreview()?.verifiedClasses ?? 0) : Number(this.prepareUnits);
     return Number.isFinite(units) ? Math.round(staff.rate * units * 100) / 100 : 0;
   }
   preparePayroll(): void {
     const staff = this.staffDetail()?.staff;
     if (!staff || this.busy() || this.paymentUncertain() || this.staffLoading() || !this.canLeaveOtherDrafts()) return;
     if (!this.prepareUncertain()) {
-      const units = staff.paymentType === 'FixedSalary' ? 1 : Number(this.prepareUnits);
+      const attendanceBased = this.usesVerifiedClasses();
+      if (attendanceBased && !this.verifiedPayrollReady()) { this.showError('staff.error.verifiedPayroll'); return; }
+      const units = staff.paymentType === 'FixedSalary' ? 1 : attendanceBased ? 0 : Number(this.prepareUnits);
       if (!validMonth(this.prepareMonth) || this.prepareMonth > businessDate().slice(0, 7) || this.prepareMonth < staff.joinedOn.slice(0, 7)
         || (!staff.isActive && !!staff.deactivatedAt && this.prepareMonth > businessDate(new Date(staff.deactivatedAt)).slice(0, 7))
-        || !Number.isInteger(units) || units < 1 || units > 1000 || this.prepareAmount() > 10000000) { this.showError('staff.error.prepareInput'); return; }
+        || !Number.isInteger(units) || (!attendanceBased && units < 1) || units > 1000 || this.prepareAmount() > 10000000) { this.showError('staff.error.prepareInput'); return; }
       const payload = { month: this.prepareMonth, units }; const fingerprint = JSON.stringify(payload);
       if (!this.prepareAttempt || this.prepareAttempt.staffId !== staff.id || this.prepareAttempt.fingerprint !== fingerprint)
         this.prepareAttempt = { staffId: staff.id, fingerprint, request: { requestId: crypto.randomUUID(), ...payload } };
@@ -270,12 +304,12 @@ export class StaffPageComponent implements OnInit {
     const draft = { rate: String(payroll.rate), units: String(payroll.units), reason: '' };
     this.correction.set(draft); this.correctionBaseline.set(JSON.stringify(draft)); this.correctionOpen.set(true);
   }
-  setCorrection(field: keyof CorrectionDraft, value: string): void { if (!this.locked()) this.correction.update((draft) => ({ ...draft, [field]: value })); }
+  setCorrection(field: keyof CorrectionDraft, value: string): void { if (!this.locked() && !(field === 'units' && this.payrollDetail()?.payroll.isAttendanceBased)) this.correction.update((draft) => ({ ...draft, [field]: value })); }
   discardCorrection(): void { if (!this.locked()) this.correctionOpen.set(false); }
   saveCorrection(): void {
     const payroll = this.payrollDetail()?.payroll; const draft = this.correction();
     if (!payroll || this.locked() || this.payrollLoading() || payroll.paidAmount !== 0 || this.profileDirty() || this.paymentDirty()) return;
-    const units = payroll.paymentType === 'FixedSalary' ? 1 : Number(draft.units); const reason = normalized(draft.reason);
+    const units = payroll.paymentType === 'FixedSalary' ? 1 : payroll.isAttendanceBased ? payroll.units : Number(draft.units); const reason = normalized(draft.reason);
     if (!positiveMoney(draft.rate, 10000000) || !Number.isInteger(units) || units < 1 || units > 1000 || Number(draft.rate) * units > 10000000 || reason.length < 2 || reason.length > 500) { this.showError('staff.error.correctionInput'); return; }
     this.correcting.set(true); ++this.payrollVersion; this.clearFeedback();
     this.api.correct(payroll.id, { revision: payroll.revision, rate: Number(draft.rate), units, reason }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -369,7 +403,7 @@ export class StaffPageComponent implements OnInit {
     const notes = saved?.notes ? `<p>${t('notes')}: ${e(saved.notes)}</p>` : '';
     const correction = payroll.adjustmentReason ? `<p>${t('adjustmentReason')}: ${e(payroll.adjustmentReason)}</p>` : '';
     popup.document.open();
-    popup.document.write(`<!doctype html><html lang="${this.i18n.language()}"><head><meta charset="utf-8"><title>${e(title)}</title><style>@page{size:A4;margin:16mm}body{font:14px Arial,sans-serif;color:#203148;line-height:1.5}h1,h2{overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:18px 0}th,td{border:1px solid #dce3ec;padding:9px;text-align:left;overflow-wrap:anywhere}th{background:#f4f6fa}.totals{display:flex;gap:25px;flex-wrap:wrap}button{padding:10px 18px;background:#6159e9;color:white;border:0;cursor:pointer}@media print{button{display:none}}</style></head><body><button onclick="window.print()">${t('print')}</button><h1>${e(this.i18n.t('app.name'))}</h1><h2>${e(title)} · ${e(this.month(payroll.month))}</h2>${saved ? `<p>${e(saved.voucherNo)}</p>` : ''}<p><strong>${e(payroll.staffName)}</strong> · ${e(payroll.staffNo)}<br>${e(this.label(payroll.staffType))} · ${e(this.label(payroll.employmentType))} · ${e(this.label(payroll.paymentType))}</p><table><thead><tr><th>${t('rate')}</th><th>${t('units')}</th><th>${t('earned')}</th></tr></thead><tbody><tr><td>${e(this.money(payroll.rate))}</td><td>${e(this.i18n.formatNumber(payroll.units))}</td><td>${e(this.money(payroll.amount))}</td></tr></tbody></table><div class="totals"><p>${t('paid')}: <strong>${e(this.money(payroll.paidAmount))}</strong></p><p>${t('balance')}: <strong>${e(this.money(payroll.balance))}</strong></p><p>${t('status')}: <strong>${e(this.label(payroll.status))}</strong></p></div>${correction}<h2>${t('payments')}</h2><table><thead><tr><th>${t('voucherNo')}</th><th>${t('paidOn')}</th><th>${t('method')}</th><th>${t('reference')}</th><th>${t('amount')}</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${t('noPayments')}</td></tr>`}</tbody></table>${notes}<p>${t('savedRecord')}</p></body></html>`);
+    popup.document.write(`<!doctype html><html lang="${this.i18n.language()}"><head><meta charset="utf-8"><title>${e(title)}</title><style>@page{size:A4;margin:16mm}body{font:14px Arial,sans-serif;color:#203148;line-height:1.5}h1,h2{overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:18px 0}th,td{border:1px solid #dce3ec;padding:9px;text-align:left;overflow-wrap:anywhere}th{background:#f4f6fa}.totals{display:flex;gap:25px;flex-wrap:wrap}button{padding:10px 18px;background:#6159e9;color:white;border:0;cursor:pointer}@media print{button{display:none}}</style></head><body><button onclick="window.print()">${t('print')}</button><h1>${e(this.i18n.t('app.name'))}</h1><h2>${e(title)} · ${e(this.month(payroll.month))}</h2>${saved ? `<p>${e(saved.voucherNo)}</p>` : ''}<p><strong>${e(payroll.staffName)}</strong> · ${e(payroll.staffNo)}<br>${e(this.label(payroll.staffType))} · ${e(this.label(payroll.employmentType))} · ${e(this.label(payroll.paymentType))}</p><table><thead><tr><th>${t('rate')}</th><th>${t('units')}</th><th>${t('earned')}</th></tr></thead><tbody><tr><td>${e(this.money(payroll.rate))}</td><td>${e(this.i18n.formatNumber(payroll.units))}</td><td>${e(this.money(payroll.amount))}</td></tr></tbody></table><div class="totals"><p>${t('paid')}: <strong>${e(this.money(payroll.paidAmount))}</strong></p><p>${t('balance')}: <strong>${e(this.money(payroll.balance))}</strong></p><p>${t('status')}: <strong>${e(this.label(payroll.status))}</strong></p></div>${payroll.paymentType === 'PerClass' ? `<p>${t(payroll.isAttendanceBased ? 'attendanceSource' : 'manualSource')}</p>` : ''}${correction}<h2>${t('payments')}</h2><table><thead><tr><th>${t('voucherNo')}</th><th>${t('paidOn')}</th><th>${t('method')}</th><th>${t('reference')}</th><th>${t('amount')}</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${t('noPayments')}</td></tr>`}</tbody></table>${notes}<p>${t('savedRecord')}</p></body></html>`);
     popup.document.close(); popup.focus();
   }
 }

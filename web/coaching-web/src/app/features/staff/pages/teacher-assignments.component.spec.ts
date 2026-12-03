@@ -50,6 +50,29 @@ describe('Teacher class and batch assignments', () => {
     expect(component.dirty()).toBeFalse(); expect(component.saved()?.staff.rate).toBe(500.25);
   });
 
+  it('shows a working Save all assignments button beside the editor heading', () => {
+    component.beginEdit(); fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.assignment-head .assignment-save-top') as HTMLButtonElement;
+    expect(button.textContent).toContain('Save all assignments');
+    expect(button.disabled).toBeTrue();
+    component.toggleBatch(9, 'evening-9', true); fixture.detectChanges();
+    expect(button.disabled).toBeFalse(); button.click();
+    expect(api.saveTeachingAssignments).toHaveBeenCalledOnceWith('teacher-1', {
+      revision: 0, assignments: [{ classLevel: 9, batchIds: ['morning-9', 'evening-9'] }],
+    });
+  });
+
+  it('loads assignments when the initial block clears without changing the teacher input', () => {
+    const nextTeacher = teacher({ id: 'teacher-2' });
+    fixture.componentRef.setInput('blocked', true);
+    fixture.componentRef.setInput('staff', nextTeacher); fixture.detectChanges();
+    expect(component.saved()).toBeNull(); api.teachingAssignments.calls.reset();
+    fixture.componentRef.setInput('blocked', false); fixture.detectChanges();
+    expect(api.teachingAssignments).toHaveBeenCalledOnceWith('teacher-2');
+    expect(component.saved()?.staff.id).toBe('teacher-2');
+    component.beginEdit(); expect(component.editing()).toBeTrue();
+  });
+
   it('renders saved custom class names and explicit class-only assignments', () => {
     component.saved.set({ staff: teacher(), assignments: [{ classLevel: 13, className: 'Nursery', batches: [] }] });
     fixture.detectChanges(); const text = fixture.nativeElement.textContent as string;

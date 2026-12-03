@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { CorrectPayrollRequest, PayPayrollRequest, PayrollDetail, PreparePayrollRequest, SaveTeacherAssignmentsRequest, StaffDetail, StaffFilters, StaffPage, StaffProfile, StaffProfileRequest, TeacherAssignments, TeachingOptions } from './staff.models';
+import { CorrectPayrollRequest, PayPayrollRequest, PayrollDetail, PreparePayrollRequest, SaveTeacherAssignmentsRequest, StaffDetail, StaffFilters, StaffPage, StaffProfile, StaffProfileRequest, TeacherAssignments, TeacherPayrollPreview, TeachingOptions } from './staff.models';
 
 @Injectable({ providedIn: 'root' })
 export class StaffApi {
@@ -19,6 +19,7 @@ export class StaffApi {
   detail(id: string, year: number): Observable<StaffDetail> { return this.http.get<StaffDetail>(this.url(id), { params: { year } }); }
   setActive(id: string, active: boolean, revision: number): Observable<StaffProfile> { return this.http.post<StaffProfile>(this.url(id) + (active ? '/activate' : '/deactivate'), { revision }); }
   prepare(id: string, request: PreparePayrollRequest): Observable<PayrollDetail> { return this.http.post<PayrollDetail>(this.url(id) + '/payrolls', request); }
+  payrollPreview(id: string, month: string): Observable<TeacherPayrollPreview> { return this.http.get<TeacherPayrollPreview>(this.url(id) + '/payroll-preview', { params: { month } }); }
   payroll(id: string): Observable<PayrollDetail> { return this.http.get<PayrollDetail>(this.payrollUrl(id)); }
   correct(id: string, request: CorrectPayrollRequest): Observable<PayrollDetail> { return this.http.put<PayrollDetail>(this.payrollUrl(id), request); }
   pay(id: string, request: PayPayrollRequest): Observable<PayrollDetail> { return this.http.post<PayrollDetail>(this.payrollUrl(id) + '/payments', request); }

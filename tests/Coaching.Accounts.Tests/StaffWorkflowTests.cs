@@ -86,10 +86,10 @@ public class StaffWorkflowTests
     {
         var staff = Member(); staff.Revision = 2;
         var store = new FakeStore(staff);
-        await Assert.ThrowsAsync<FinanceConflictException>(() => new UpdateStaffHandler(store, Clock, store).Handle(new(staff.Id, 1, Profile() with { Rate = 30000 }), default));
+        await Assert.ThrowsAsync<FinanceConflictException>(() => new UpdateStaffHandler(store, Clock, store, new TeacherPayrollClassStore()).Handle(new(staff.Id, 1, Profile() with { Rate = 30000 }), default));
         Assert.Equal(15000.50m, staff.Rate);
         Assert.Equal(0, store.Saves);
-        var updated = await new UpdateStaffHandler(store, Clock, store).Handle(new(staff.Id, 2, Profile() with { Rate = 30000 }), default);
+        var updated = await new UpdateStaffHandler(store, Clock, store, new TeacherPayrollClassStore()).Handle(new(staff.Id, 2, Profile() with { Rate = 30000 }), default);
         Assert.Equal(30000, updated.Rate);
         Assert.Equal(3, updated.Revision);
     }
@@ -98,16 +98,83 @@ public class StaffWorkflowTests
     public async Task Joining_date_cannot_be_moved_after_payroll_history_exists()
     {
         var staff = Member(); var store = new FakeStore(staff); store.Payrolls.Add(Payroll(staff));
-        await Assert.ThrowsAsync<FinanceConflictException>(() => new UpdateStaffHandler(store, Clock, store)
+        await Assert.ThrowsAsync<FinanceConflictException>(() => new UpdateStaffHandler(store, Clock, store, new TeacherPayrollClassStore())
             .Handle(new(staff.Id, 0, Profile() with { JoinedOn = new(2026, 2, 1) }), default));
         Assert.Equal(new DateOnly(2026, 1, 15), staff.JoinedOn);
     }
 
-    [Fact]
-    public async Task Per_class_payroll_uses_completed_units_and_preserves_contract_snapshot_after_profile_edit()
+    [Theory]
+    [InlineData("Scheduled", "2026-01-01")]
+    [InlineData("Cancelled", "2026-02-01")]
+    [InlineData("Present", "2026-02-01")]
+    public async Task Any_teacher_class_history_preserves_the_joining_date_even_before_payroll(string status, string requestedDate)
     {
-        var staff = Member("PerClass", 750.25m); var store = new FakeStore(staff);
-        var result = await new PrepareStaffPayrollHandler(store, Clock).Handle(new(staff.Id, Guid.NewGuid(), "2026-12", 12), default);
+        var staff = Member("PerClass"); var store = new FakeStore(staff);
+        var classes = new TeacherPayrollClassStore(new TeacherClassSession { TeacherId = staff.Id, Status = status });
+
+        await Assert.ThrowsAsync<FinanceConflictException>(() => new UpdateStaffHandler(store, Clock, store, classes)
+            .Handle(new(staff.Id, 0, Profile(payment: "PerClass") with { JoinedOn = DateOnly.Parse(requestedDate) }), default));
+
+        Assert.Equal(new DateOnly(2026, 1, 15), staff.JoinedOn);
+        Assert.Empty(store.Payrolls);
+        Assert.Equal(0, staff.Revision);
+        Assert.Equal(0, store.Saves);
+    }
+
+    [Theory]
+    [InlineData("Scheduled")]
+    [InlineData("Absent")]
+    [InlineData("Cancelled")]
+    [InlineData("Present")]
+    public async Task Teacher_class_history_prevents_conversion_to_manual_office_payroll_even_without_assignments(string status)
+    {
+        var staff = Member("PerClass"); var store = new FakeStore(staff);
+        var classes = new TeacherPayrollClassStore(new TeacherClassSession { TeacherId = staff.Id, Status = status });
+
+        var error = await Assert.ThrowsAsync<FinanceConflictException>(() => new UpdateStaffHandler(store, Clock, store, classes)
+            .Handle(new(staff.Id, 0, Profile(staffType: "OfficeStaff", payment: "PerClass")), default));
+
+        Assert.Contains("separate office staff profile", error.Message);
+        Assert.Empty(staff.TeachingAssignments);
+        Assert.Equal("Teacher", staff.StaffType);
+        Assert.Equal(0, staff.Revision);
+        Assert.Equal(0, store.Saves);
+    }
+
+    [Fact]
+    public async Task Teacher_class_history_allows_other_profile_and_rate_corrections()
+    {
+        var staff = Member("PerClass"); var store = new FakeStore(staff);
+        var classes = new TeacherPayrollClassStore(new TeacherClassSession { TeacherId = staff.Id });
+
+        var updated = await new UpdateStaffHandler(store, Clock, store, classes)
+            .Handle(new(staff.Id, 0, Profile(payment: "PerClass", rate: 750) with { Phone = "01800000000" }), default);
+
+        Assert.Equal(750, updated.Rate);
+        Assert.Equal("01800000000", updated.Phone);
+        Assert.Equal("Teacher", updated.StaffType);
+        Assert.Equal(1, store.Saves);
+    }
+
+    [Fact]
+    public async Task Another_teachers_class_history_does_not_block_joining_date_or_role_changes()
+    {
+        var staff = Member(); var store = new FakeStore(staff);
+        var classes = new TeacherPayrollClassStore(new TeacherClassSession { TeacherId = Guid.NewGuid() });
+
+        var updated = await new UpdateStaffHandler(store, Clock, store, classes)
+            .Handle(new(staff.Id, 0, Profile(staffType: "OfficeStaff") with { JoinedOn = new(2026, 2, 1) }), default);
+
+        Assert.Equal("OfficeStaff", updated.StaffType);
+        Assert.Equal(new DateOnly(2026, 2, 1), updated.JoinedOn);
+        Assert.Equal(1, store.Saves);
+    }
+
+    [Fact]
+    public async Task Office_per_session_payroll_uses_manual_units_and_preserves_contract_snapshot_after_profile_edit()
+    {
+        var staff = Member("PerClass", 750.25m); staff.StaffType = "OfficeStaff"; var store = new FakeStore(staff);
+        var result = await new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore()).Handle(new(staff.Id, Guid.NewGuid(), "2026-12", 12), default);
         Assert.Equal(9003m, result.Payroll.Amount);
         Assert.Equal(12, result.Payroll.Units);
         Assert.Equal(1, staff.Revision);
@@ -124,8 +191,8 @@ public class StaffWorkflowTests
     public async Task Fixed_salary_requires_exactly_one_unit_and_uses_full_monthly_rate()
     {
         var staff = Member(); var store = new FakeStore(staff);
-        await Assert.ThrowsAsync<FinanceInputException>(() => new PrepareStaffPayrollHandler(store, Clock).Handle(new(staff.Id, Guid.NewGuid(), "2026-12", 2), default));
-        var result = await new PrepareStaffPayrollHandler(store, Clock).Handle(new(staff.Id, Guid.NewGuid(), "2026-12", 1), default);
+        await Assert.ThrowsAsync<FinanceInputException>(() => new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore()).Handle(new(staff.Id, Guid.NewGuid(), "2026-12", 2), default));
+        var result = await new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore()).Handle(new(staff.Id, Guid.NewGuid(), "2026-12", 1), default);
         Assert.Equal(15000.50m, result.Payroll.Amount);
         Assert.Equal("2026-12", result.Payroll.Month);
     }
@@ -142,7 +209,7 @@ public class StaffWorkflowTests
     public async Task Invalid_future_or_pre_joining_months_have_no_payroll_side_effects(string? month)
     {
         var staff = Member(); var store = new FakeStore(staff);
-        await Assert.ThrowsAsync<FinanceInputException>(() => new PrepareStaffPayrollHandler(store, Clock).Handle(new(staff.Id, Guid.NewGuid(), month, 1), default));
+        await Assert.ThrowsAsync<FinanceInputException>(() => new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore()).Handle(new(staff.Id, Guid.NewGuid(), month, 1), default));
         Assert.Empty(store.Payrolls);
         Assert.Equal(0, staff.Revision);
     }
@@ -151,25 +218,25 @@ public class StaffWorkflowTests
     [InlineData(0)]
     [InlineData(-1)]
     [InlineData(1001)]
-    public async Task Per_class_count_is_bounded(int units)
+    public async Task Office_per_session_count_is_bounded(int units)
     {
-        var staff = Member("PerClass", 500); var store = new FakeStore(staff);
-        await Assert.ThrowsAsync<FinanceInputException>(() => new PrepareStaffPayrollHandler(store, Clock).Handle(new(staff.Id, Guid.NewGuid(), "2026-12", units), default));
+        var staff = Member("PerClass", 500); staff.StaffType = "OfficeStaff"; var store = new FakeStore(staff);
+        await Assert.ThrowsAsync<FinanceInputException>(() => new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore()).Handle(new(staff.Id, Guid.NewGuid(), "2026-12", units), default));
         Assert.Empty(store.Payrolls);
     }
 
     [Fact]
     public async Task Excessive_rate_times_units_is_rejected_before_inserting_payroll()
     {
-        var staff = Member("PerClass", 10000000); var store = new FakeStore(staff);
-        await Assert.ThrowsAsync<FinanceInputException>(() => new PrepareStaffPayrollHandler(store, Clock).Handle(new(staff.Id, Guid.NewGuid(), "2026-12", 2), default));
+        var staff = Member("PerClass", 10000000); staff.StaffType = "OfficeStaff"; var store = new FakeStore(staff);
+        await Assert.ThrowsAsync<FinanceInputException>(() => new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore()).Handle(new(staff.Id, Guid.NewGuid(), "2026-12", 2), default));
         Assert.Empty(store.Payrolls);
     }
 
     [Fact]
     public async Task Replaying_prepare_is_idempotent_and_a_different_request_for_same_month_conflicts()
     {
-        var staff = Member("PerClass", 500); var store = new FakeStore(staff); var handler = new PrepareStaffPayrollHandler(store, Clock);
+        var staff = Member("PerClass", 500); staff.StaffType = "OfficeStaff"; var store = new FakeStore(staff); var handler = new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore());
         var request = new PrepareStaffPayrollCommand(staff.Id, Guid.NewGuid(), "2026-12", 12);
         var first = await handler.Handle(request, default);
         var retry = await handler.Handle(request, default);
@@ -183,7 +250,7 @@ public class StaffWorkflowTests
     [Fact]
     public async Task Original_prepare_retry_still_succeeds_after_unpaid_correction_or_profile_change()
     {
-        var staff = Member("PerClass", 500); var store = new FakeStore(staff); var handler = new PrepareStaffPayrollHandler(store, Clock);
+        var staff = Member("PerClass", 500); staff.StaffType = "OfficeStaff"; var store = new FakeStore(staff); var handler = new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore());
         var request = new PrepareStaffPayrollCommand(staff.Id, Guid.NewGuid(), "2026-12", 12);
         var first = await handler.Handle(request, default);
         await new UpdateStaffPayrollHandler(store).Handle(new(first.Payroll.Id, 0, 600, 10, "Corrected completed classes"), default);
@@ -202,7 +269,7 @@ public class StaffWorkflowTests
         var staff = Member(); var store = new FakeStore(staff); var request = new PrepareStaffPayrollCommand(staff.Id, Guid.NewGuid(), "2026-12", 1);
         var concurrent = Payroll(staff); concurrent.RequestId = request.RequestId;
         store.OnStaffRead = () => store.Payrolls.Add(concurrent);
-        var result = await new PrepareStaffPayrollHandler(store, Clock).Handle(request, default);
+        var result = await new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore()).Handle(request, default);
         Assert.Equal(concurrent.Id, result.Payroll.Id);
         Assert.Equal(0, store.Saves);
     }
@@ -213,7 +280,7 @@ public class StaffWorkflowTests
         var staff = Member(); var store = new FakeStore(staff); var request = new PrepareStaffPayrollCommand(staff.Id, Guid.NewGuid(), "2026-12", 1);
         var concurrent = Payroll(staff); concurrent.RequestId = request.RequestId;
         store.OnMonthRead = () => store.Payrolls.Add(concurrent);
-        var result = await new PrepareStaffPayrollHandler(store, Clock).Handle(request, default);
+        var result = await new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore()).Handle(request, default);
         Assert.Equal(concurrent.Id, result.Payroll.Id);
         Assert.Equal(0, store.Saves);
     }
@@ -222,7 +289,7 @@ public class StaffWorkflowTests
     public async Task Inactive_staff_can_finish_owed_month_but_cannot_prepare_a_later_month()
     {
         var staff = Member(); staff.IsActive = false; staff.DeactivatedAt = new DateTimeOffset(2026, 10, 15, 0, 0, 0, TimeSpan.Zero);
-        var store = new FakeStore(staff); var handler = new PrepareStaffPayrollHandler(store, Clock);
+        var store = new FakeStore(staff); var handler = new PrepareStaffPayrollHandler(store, Clock, new TeacherPayrollClassStore());
         var owed = await handler.Handle(new(staff.Id, Guid.NewGuid(), "2026-10", 1), default);
         Assert.Equal("2026-10", owed.Payroll.Month);
         await Assert.ThrowsAsync<FinanceConflictException>(() => handler.Handle(new(staff.Id, Guid.NewGuid(), "2026-11", 1), default));

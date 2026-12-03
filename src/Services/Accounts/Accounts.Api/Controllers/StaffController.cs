@@ -57,6 +57,10 @@ public sealed class StaffController(ISender sender) : ControllerBase
     public Task<IActionResult> Prepare(Guid id, PrepareStaffPayrollRequest request, CancellationToken ct) => Execute(async () =>
         Ok(await sender.Send(new PrepareStaffPayrollCommand(id, request.RequestId, request.Month, request.Units), ct)));
 
+    [HttpGet("{id:guid}/payroll-preview")]
+    public Task<IActionResult> PayrollPreview(Guid id, [FromQuery] string? month, CancellationToken ct) => Execute(async () =>
+        Ok(await sender.Send(new GetTeacherPayrollPreviewQuery(id, month), ct)));
+
     [HttpGet("payrolls/{id:guid}")]
     public Task<IActionResult> Payroll(Guid id, CancellationToken ct) => Execute(async () =>
         Ok(await sender.Send(new GetStaffPayrollQuery(id), ct)));

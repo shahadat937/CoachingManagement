@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { StaffApi } from '../data/staff.api';
-import { EmploymentType, PayrollDetail, StaffDetail, StaffPage, StaffPaymentType, StaffProfile, StaffType } from '../data/staff.models';
+import { EmploymentType, PayrollDetail, StaffDetail, StaffPage, StaffPaymentType, StaffProfile, StaffType, TeacherPayrollPreview } from '../data/staff.models';
 import { StaffPageComponent } from './staff-page.component';
 
 describe('Teachers and staff workflow', () => {
@@ -26,7 +27,7 @@ describe('Teachers and staff workflow', () => {
     component.setProfile('staffNo', 'T-001'); component.setProfile('fullName', ' Test   Teacher '); component.setProfile('rate', '100.25');
   }
   beforeEach(async () => {
-    api = jasmine.createSpyObj<StaffApi>('StaffApi', ['list', 'create', 'update', 'detail', 'setActive', 'prepare', 'payroll', 'correct', 'pay', 'teachingOptions', 'teachingAssignments', 'saveTeachingAssignments']);
+    api = jasmine.createSpyObj<StaffApi>('StaffApi', ['list', 'create', 'update', 'detail', 'setActive', 'prepare', 'payroll', 'correct', 'pay', 'payrollPreview', 'teachingOptions', 'teachingAssignments', 'saveTeachingAssignments']);
     api.list.and.returnValue(of(page()));
     api.detail.and.callFake((id, selectedYear) => of(detail(id, selectedYear)));
     api.payroll.and.callFake((id) => of(payroll(id)));
@@ -34,12 +35,13 @@ describe('Teachers and staff workflow', () => {
     api.update.and.returnValue(of(staff({ revision: 1 })));
     api.setActive.and.returnValue(of(staff({ isActive: false, revision: 1 })));
     api.prepare.and.returnValue(of(payroll()));
+    api.payrollPreview.and.callFake((id, selectedMonth) => of({ teacherId: id, month: selectedMonth, verifiedClasses: 3, pendingClasses: 0, totalClasses: 3, isPastMonth: selectedMonth < month, hasPayroll: false, isAttendanceBasedPayroll: true, canPrepare: selectedMonth < month }));
     api.correct.and.returnValue(of(payroll('payroll-1', { rate: 50.25, amount: 50.25, balance: 50.25, revision: 1, adjustmentReason: 'Correction' })));
     api.pay.and.returnValue(of(payroll('payroll-1', { paidAmount: 25, balance: 75.25, status: 'Partial', revision: 1 })));
     api.teachingOptions.and.returnValue(of({ classes: [], batches: [] }));
     api.teachingAssignments.and.callFake((id) => of({ staff: staff({ id }), assignments: [] }));
     api.saveTeachingAssignments.and.returnValue(of({ staff: staff({ revision: 1 }), assignments: [] }));
-    await TestBed.configureTestingModule({ imports: [StaffPageComponent], providers: [{ provide: StaffApi, useValue: api }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [StaffPageComponent], providers: [provideRouter([]), { provide: StaffApi, useValue: api }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(StaffPageComponent); component = fixture.componentInstance; fixture.detectChanges();
     component.selectStaff('staff-1'); component.selectPayroll('payroll-1');
@@ -93,14 +95,14 @@ describe('Teachers and staff workflow', () => {
     expect(component.prepareAmount()).toBe(100.25);
   });
 
-  it('calculates class-based pay from the manual completed count with cents', () => {
-    component.staffDetail.set({ ...detail(), staff: staff({ employmentType: 'PartTime', paymentType: 'PerClass', rate: 50.25 }) });
+  it('calculates office class-based pay from the manual completed count with cents', () => {
+    component.staffDetail.set({ ...detail(), staff: staff({ staffType: 'OfficeStaff', employmentType: 'PartTime', paymentType: 'PerClass', rate: 50.25 }) });
     component.prepareUnits = '3'; expect(component.prepareAmount()).toBe(150.75); component.preparePayroll();
     expect(api.prepare).toHaveBeenCalledWith('staff-1', jasmine.objectContaining({ units: 3 }));
   });
 
   it('rejects future or pre-joining months and fractional class counts', () => {
-    component.staffDetail.set({ ...detail(), staff: staff({ paymentType: 'PerClass', joinedOn: month + '-01' }) });
+    component.staffDetail.set({ ...detail(), staff: staff({ staffType: 'OfficeStaff', paymentType: 'PerClass', joinedOn: month + '-01' }) });
     component.prepareUnits = '2.5'; component.preparePayroll();
     component.prepareUnits = '2'; component.prepareMonth = '2100-12'; component.preparePayroll();
     component.prepareMonth = '2000-01'; component.preparePayroll(); expect(api.prepare).not.toHaveBeenCalled();
@@ -122,9 +124,9 @@ describe('Teachers and staff workflow', () => {
   });
 
   it('preserves class counts across a late profile refresh', () => {
-    component.staffDetail.set({ ...detail(), staff: staff({ paymentType: 'PerClass' }) });
+    component.staffDetail.set({ ...detail(), staff: staff({ staffType: 'OfficeStaff', paymentType: 'PerClass' }) });
     component.prepareUnits = '7'; const pending = new Subject<StaffDetail>(); api.detail.and.returnValue(pending);
-    component.refreshStaff(); pending.next({ ...detail(), staff: staff({ paymentType: 'PerClass', revision: 2 }) });
+    component.refreshStaff(); pending.next({ ...detail(), staff: staff({ staffType: 'OfficeStaff', paymentType: 'PerClass', revision: 2 }) });
     expect(component.prepareUnits).toBe('7');
   });
 
@@ -172,7 +174,7 @@ describe('Teachers and staff workflow', () => {
   });
 
   it('allows clearing both numeric count inputs without throwing', fakeAsync(() => {
-    component.staffDetail.set({ ...detail(), staff: staff({ paymentType: 'PerClass' }) }); fixture.detectChanges(); tick();
+    component.staffDetail.set({ ...detail(), staff: staff({ staffType: 'OfficeStaff', paymentType: 'PerClass' }) }); fixture.detectChanges(); tick();
     const prepareInput = fixture.nativeElement.querySelector('#payroll-units') as HTMLInputElement;
     prepareInput.value = ''; prepareInput.dispatchEvent(new Event('input')); tick();
     expect(component.prepareUnits).toBe('');
@@ -260,5 +262,80 @@ describe('Teachers and staff workflow', () => {
   it('requires clearing teaching assignments before converting a teacher to office staff', () => {
     component.assignmentCount.set(2); component.startEdit(); component.setProfile('staffType', 'OfficeStaff'); component.saveProfile();
     expect(api.update).not.toHaveBeenCalled(); expect(component.error()).toContain('Remove teaching assignments');
+  });
+
+  it('guides an empty directory to create a teacher before assigning classes and batches', () => {
+    component.page.set({ items: [], totalCount: 0, totalPages: 0, page: 1, pageSize: 10 });
+    fixture.detectChanges();
+    const empty = fixture.nativeElement.querySelector('.directory .empty') as HTMLElement;
+    expect(empty.textContent).toContain('save a Teacher profile first');
+    const add = empty.querySelector('button') as HTMLButtonElement;
+    expect(add.textContent).toContain('Add teacher'); add.click();
+    expect(component.profileOpen()).toBeTrue(); expect(component.profile().staffType).toBe('Teacher');
+  });
+
+  function chooseClassTeacher(): void {
+    component.staffDetail.set({ ...detail(), staff: staff({ paymentType: 'PerClass', rate: 50.25 }) });
+    component.setPrepare('month', (year - 1) + '-12');
+  }
+
+  it('uses verified teacher classes and sends zero client units even after attempted count inflation', () => {
+    chooseClassTeacher(); component.setPrepare('units', '999'); component.prepareUnits = '999';
+    expect(component.prepareAmount()).toBe(150.75);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#payroll-units')).toBeNull();
+    expect((fixture.nativeElement.querySelector('#verified-payroll-units') as HTMLInputElement).readOnly).toBeTrue();
+    component.preparePayroll();
+    expect(api.prepare).toHaveBeenCalledWith('staff-1', jasmine.objectContaining({ month: (year - 1) + '-12', units: 0 }));
+  });
+
+  it('blocks verified payroll when the current month or unfinished classes make it unavailable', () => {
+    chooseClassTeacher(); component.setPrepare('month', month); component.preparePayroll();
+    expect(api.prepare).not.toHaveBeenCalled();
+    component.setPrepare('month', (year - 1) + '-12');
+    component.payrollPreview.update((preview) => ({ ...preview!, pendingClasses: 1, canPrepare: false }));
+    component.preparePayroll(); expect(api.prepare).not.toHaveBeenCalled();
+  });
+
+  it('clears the old verified estimate while refreshing and ignores an older month response', () => {
+    chooseClassTeacher(); const pending = new Subject<TeacherPayrollPreview>(); api.payrollPreview.and.returnValue(pending);
+    component.setPrepare('month', (year - 1) + '-11');
+    expect(component.prepareAmount()).toBe(0); expect(component.verifiedPayrollReady()).toBeFalse();
+    api.payrollPreview.and.returnValue(of({ teacherId: 'staff-1', month: (year - 1) + '-10', verifiedClasses: 2, pendingClasses: 0, totalClasses: 2, isPastMonth: true, hasPayroll: false, isAttendanceBasedPayroll: true, canPrepare: true }));
+    component.setPrepare('month', (year - 1) + '-10');
+    pending.next({ teacherId: 'staff-1', month: (year - 1) + '-11', verifiedClasses: 99, pendingClasses: 0, totalClasses: 99, isPastMonth: true, hasPayroll: false, isAttendanceBasedPayroll: true, canPrepare: true });
+    expect(component.payrollPreview()?.verifiedClasses).toBe(2); expect(component.prepareAmount()).toBe(100.5);
+  });
+
+  it('ignores a teacher preview after changing staff and blocks preparation after preview failures', () => {
+    chooseClassTeacher(); const pending = new Subject<TeacherPayrollPreview>(); api.payrollPreview.and.returnValue(pending); component.loadPayrollPreview();
+    component.selectStaff('staff-2'); pending.next({ teacherId: 'staff-1', month: (year - 1) + '-12', verifiedClasses: 99, pendingClasses: 0, totalClasses: 99, isPastMonth: true, hasPayroll: false, isAttendanceBasedPayroll: true, canPrepare: true });
+    expect(component.payrollPreview()).toBeNull();
+    component.selectStaff('staff-1'); api.payrollPreview.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    chooseClassTeacher(); component.preparePayroll(); expect(component.previewFailed()).toBeTrue(); expect(api.prepare).not.toHaveBeenCalled();
+  });
+
+  it('retries the original verified payroll request when a refresh cannot establish its result', () => {
+    chooseClassTeacher(); api.prepare.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    component.preparePayroll(); const request = api.prepare.calls.mostRecent().args[1];
+    component.payrollPreview.set(null); component.previewFailed.set(true); component.setPrepare('units', '100');
+    api.prepare.and.returnValue(of(payroll())); component.preparePayroll();
+    expect(api.prepare.calls.mostRecent().args[1]).toEqual(request); expect(request.units).toBe(0);
+  });
+
+  it('keeps attendance-based correction units locked while allowing a justified rate correction', () => {
+    component.payrollDetail.set(payroll('payroll-1', { paymentType: 'PerClass', isAttendanceBased: true, units: 3, amount: 300.75, balance: 300.75 }));
+    component.startCorrection(); component.setCorrection('units', '999'); expect(component.correction().units).toBe('3');
+    component.correction.update((draft) => ({ ...draft, units: '999' }));
+    component.setCorrection('rate', '50.25'); component.setCorrection('reason', 'Rate correction'); component.saveCorrection();
+    expect(api.correct).toHaveBeenCalledWith('payroll-1', { revision: 0, rate: 50.25, units: 3, reason: 'Rate correction' });
+  });
+
+  it('prints the verified count source on an attendance-based payslip', () => {
+    component.payrollDetail.set(payroll('payroll-1', { paymentType: 'PerClass', isAttendanceBased: true, units: 3 }));
+    const write = jasmine.createSpy('write');
+    spyOn(window, 'open').and.returnValue({ document: { open: jasmine.createSpy(), write, close: jasmine.createSpy() }, focus: jasmine.createSpy() } as unknown as Window);
+    component.printPayroll();
+    expect(write.calls.mostRecent().args[0]).toContain(component.i18n.t('staff.attendanceSource'));
   });
 });

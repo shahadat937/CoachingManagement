@@ -20,9 +20,11 @@ public static class DependencyInjection
         services.AddScoped<IFinanceStore, FinanceStore>();
         services.AddScoped<IStaffStore, StaffStore>();
         services.AddScoped<ITeacherAssignmentStore, TeacherAssignmentStore>();
+        services.AddScoped<ITeacherClassStore, TeacherClassStore>();
         services.AddHttpContextAccessor();
         services.AddScoped<IFinanceStudentDirectory, HttpFinanceStudentDirectory>();
         services.AddScoped<ITeacherAcademicDirectory, HttpTeacherAcademicDirectory>();
+        services.AddScoped<ITeacherClassAcademicDirectory, HttpTeacherClassAcademicDirectory>();
         services.AddHttpClient(HttpTeacherAcademicDirectory.ClientName, (provider, client) =>
         {
             var environment = provider.GetRequiredService<IHostEnvironment>();

@@ -52,5 +52,6 @@ using (var scope = app.Services.CreateScope())
 app.Services.EnsureAccountsSchema();
 app.Services.EnsureStaffSchema();
 app.Services.EnsureTeacherAssignmentsSchema();
+app.Services.EnsureTeacherClassSchema();
 
 app.Run();

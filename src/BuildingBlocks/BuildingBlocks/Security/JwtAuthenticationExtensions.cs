@@ -37,6 +37,7 @@ public static class AuthorizationPolicies
     public const string AcademicWrite = nameof(AcademicWrite);
     public const string StudentManagement = nameof(StudentManagement);
     public const string AttendanceManagement = nameof(AttendanceManagement);
+    public const string TeacherClassManagement = nameof(TeacherClassManagement);
     public const string DeviceManagement = nameof(DeviceManagement);
     public const string FinanceManagement = nameof(FinanceManagement);
     public const string ExamManagement = nameof(ExamManagement);
@@ -127,6 +128,8 @@ public static class JwtAuthenticationExtensions
                 policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher));
             options.AddPolicy(AuthorizationPolicies.AttendanceManagement,
                 policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher));
+            options.AddPolicy(AuthorizationPolicies.TeacherClassManagement,
+                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Accountant));
             options.AddPolicy(AuthorizationPolicies.DeviceManagement,
                 policy => policy.RequireRole(AppRoles.Admin));
             options.AddPolicy(AuthorizationPolicies.FinanceManagement,

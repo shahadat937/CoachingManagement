@@ -50,7 +50,9 @@ All APIs validate the same signed JWT. The checked-in key is development-only; n
 | `/api/devices` management | Admin |
 | `/api/fee-invoices` | Admin, Accountant |
 | `/api/staff` | Admin, Accountant |
+| `/api/staff/class-register` | Admin, Accountant, and Teachers for batches they coordinate; no salary/contact data |
 | `/api/academic/teaching-options` | Admin, Accountant (class and batch identities only) |
+| `/api/academic/teacher-class-options` | Admin, Teacher, Accountant (class, batch/coordinator and subject identities) |
 | `/api/students/finance-lookup` | Admin, Accountant (minimal active-student billing identity only) |
 | `/api/devices/{serial}/punches` | Device key (`X-Device-Key`), not JWT |
 
@@ -70,15 +72,27 @@ The API remains under `/api/fee-invoices`: list/create, `GET /{id}`, `POST /{id}
 
 Open `/staff` as an Admin or Accountant. Register a teacher or office staff member with a staff number, joining date, designation and contact number. Employment type (full-time or part-time) and payment type (fixed monthly salary or per-class/work-session rate) are independent choices for both kinds of staff. These personnel records do not create sign-in accounts; login access is managed through Team access.
 
-Prepare payroll for a selected month. Fixed salary uses the full monthly rate, without automatic proration. For class-based pay, enter the number of completed classes or work sessions; the amount is the saved rate multiplied by that count. Counts are entered manually rather than inferred from the weekly routine. Only current or past months within the employment period can be prepared, with one payroll per person per month.
+Prepare payroll for a selected month. Fixed salary uses the full monthly rate, without automatic proration. Office staff paid per work session use a manually entered count. New per-class teacher payrolls use the server's count of verified completed classes from the teacher class register, and can be prepared after the month ends. The amount is the saved rate multiplied by the eligible count. There is one payroll per person per month; existing manual payrolls retain their original figures.
 
-Prepared payroll keeps the person's name and contract snapshot, so later profile or rate changes do not rewrite payroll history. Before the first payment, an incorrect rate or count can be corrected with a reason. Once a payment exists, those amounts are locked. Record partial or full payouts using Cash, bKash, Nagad or Bank, and print the saved payslip or an individual payment voucher. Retry IDs and concurrency checks prevent duplicate payouts and overpayment.
+Prepared payroll keeps the person's name and contract snapshot, so later profile or rate changes do not rewrite payroll history. Before the first payment, an incorrect rate can be corrected with a reason. Counts on manual payrolls can also be corrected; counts sourced from verified classes stay tied to their register records. Once a payment exists, those amounts are locked. Record partial or full payouts using Cash, bKash, Nagad or Bank, and print the saved payslip or an individual payment voucher. Retry IDs and concurrency checks prevent duplicate payouts and overpayment.
 
 Deactivate staff instead of deleting them. Their payroll and payment history remains available, including settlement of existing balances. Payroll payouts are expenses and do not increase the student fee collection totals. Accounts startup adds the staff and payroll tables to the existing database, and the gateway forwards `/api/staff` to the Accounts service.
 
 A teacher can cover multiple class levels and multiple batches within each class. Select the teacher, open Teaching assignments, choose the class levels and their batches, then save all assignments together. Custom academic class names are supported. A selected class with no batches records only the class assignment; it does not assign every batch. Office staff do not have teaching assignments, and a teacher's assignments must be cleared before changing their profile to office staff.
 
-Assignment changes are validated against Academic and saved atomically with the teacher's revision. Existing assignments remain readable for inactive teachers. Assignments describe teaching responsibility; completed class/session counts for payroll are still entered separately. The Accounts service forwards the caller's token to the minimal Academic teaching-options endpoint, allowing Accountants to manage assignments without broader Academic management access. Set `ServiceUrls:Academic` on Accounts when using a nonstandard Academic service address.
+Assignment changes are validated against Academic and saved atomically with the teacher's revision. Existing assignments remain readable for inactive teachers. Assignments describe teaching responsibility; actual classes are recorded and verified separately. The Accounts service forwards the caller's token to the minimal Academic teaching-options endpoint, allowing Accountants to manage assignments without broader Academic management access. Set `ServiceUrls:Academic` on Accounts when using a nonstandard Academic service address.
+
+## Teacher class attendance
+
+Open `/staff/attendance` from Teacher class attendance, or follow its link from the Staff page. Schedule a dated class with an active teacher, an explicitly assigned batch, its class level and subject, and local start/end times. Class and batch names come from Academic. Recurring routines currently contain teacher names rather than staff IDs, so dated register entries are scheduled explicitly.
+
+A coordinator records Present, Late, Absent or Cancelled and may enter the arrival time and notes. Present/Late alone records attendance. After the scheduled class ends, use Confirm completed to verify that teaching was delivered. The register keeps who scheduled, marked, confirmed or reopened the entry and when. Classes on future dates cannot be marked present/absent, and completion can only be confirmed after the scheduled end time. Unmarked classes remain pending instead of becoming absent automatically.
+
+Admin and Accountant users can manage the register. Teacher users can manage only batches for which Academic names them as coordinator. Their directory, options and register responses contain no salary or contact fields. Student attendance and its existing permissions remain separate. Use month, teacher, batch and status filters to view history and print a monthly register.
+
+For a per-class teacher, payroll preview shows verified completed classes and pending entries. Finish attendance and confirmations before preparing a past month's payroll. Only audited Present/Late entries confirmed as completed are counted. Preparing payroll claims those classes and locks that teacher's register month in the same transaction, preventing duplicate pay or later changes to the count. Fixed-salary payroll and office work-session counts keep their existing rules. Inactive teachers retain their class history and earned balances.
+
+Before payroll preparation, a confirmed entry can be reopened with a reason for correction. Teacher profiles with register history keep their teacher type and joining date so that earned classes remain attributable to the same employment record. Staff, attendance and payroll revisions protect simultaneous editing and preparation. All business dates and class times use `Asia/Dhaka`.
 
 > The development database lifecycle uses `EnsureCreated`, not EF migrations. Startup includes a compatibility step that creates the refresh-token table in an existing local `identity_db`, but it will not add other schema changes such as the unique email index. Reset a disposable local database or apply proper EF migrations before upgrading a persistent deployment.
 
