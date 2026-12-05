@@ -1,0 +1,18 @@
+.metrics { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); margin-bottom: 1rem; }
+.metric { background: #fff; border: 1px solid #e4eaf3; border-radius: .8rem; display: grid; gap: .5rem; padding: 1rem; }
+.metric span { color: #71819a; font-size: .75rem; }
+.metric strong { color: #263a58; font-size: 1.3rem; overflow-wrap: anywhere; }
+.metric.income strong, .income-text { color: #198262; }
+.metric.expense strong, .expense-text { color: #ac4d53; }
+.number { text-align: right; white-space: nowrap; }
+.ledger-table { min-width: 1000px; }
+.totals-grid { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
+.totals-grid .panel { align-self: start; }
+.opening-grid { display: grid; gap: .85rem; grid-template-columns: repeat(4, 1fr); }
+.opening-history { border-top: 1px solid #edf0f5; padding-top: 1rem; }
+.opening-history h3 { padding: 0 1.1rem 1rem; }
+.opening-history > .hint { padding: 0 1.1rem 1rem; }
+.export-status { color: #6058d9; font-size: .8rem; padding: .75rem 1rem; }
+.filters .field { flex: 1 1 155px; }
+@media (max-width: 900px) { .totals-grid { grid-template-columns: 1fr; } .opening-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .opening-grid { grid-template-columns: 1fr; } .page-head .tools { width: 100%; } }

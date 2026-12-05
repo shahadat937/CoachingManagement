@@ -68,6 +68,9 @@ export const APP_NAVIGATION: NavigationItem[] = [
   { labelKey: 'nav.teacherAttendance', path: '/staff/attendance', icon: 'attendance', roles: ['Admin', 'Teacher', 'Accountant'], captionKey: 'nav.teacherAttendanceCaption' },
   { labelKey: 'nav.devices', path: '/devices', icon: 'devices', roles: ['Admin'], captionKey: 'nav.devicesCaption' },
   { labelKey: 'nav.users', path: '/users', icon: 'users', roles: ['Admin'], captionKey: 'nav.usersCaption' },
+  { labelKey: 'ledger.nav.heads', path: '/finance/expense-heads', icon: 'finance', roles: ['Admin', 'Accountant'] },
+  { labelKey: 'ledger.nav.expenses', path: '/finance/expenses', icon: 'finance', roles: ['Admin', 'Accountant'] },
+  { labelKey: 'ledger.nav.report', path: '/finance/ledger', icon: 'finance', roles: ['Admin', 'Accountant'] },
 ];
 
 function groupedItem(path: string, labelKey?: string): NavigationItem {
@@ -80,7 +83,7 @@ export const APP_NAVIGATION_GROUPS: NavigationGroup[] = [
   { id: 'academic', labelKey: 'nav.group.academic', icon: 'academic', items: [groupedItem('/academic'), groupedItem('/exams')] },
   { id: 'attendance', labelKey: 'nav.group.attendance', icon: 'attendance', items: [groupedItem('/attendance', 'nav.studentAttendance'), groupedItem('/attendance/history')] },
   { id: 'staff', labelKey: 'nav.group.staff', icon: 'users', items: [groupedItem('/staff', 'nav.staffDirectory'), groupedItem('/staff/attendance')] },
-  { id: 'finance', labelKey: 'nav.group.finance', icon: 'finance', items: [groupedItem('/finance')] },
+  { id: 'finance', labelKey: 'nav.group.finance', icon: 'finance', items: [groupedItem('/finance'), groupedItem('/finance/expense-heads'), groupedItem('/finance/expenses'), groupedItem('/finance/ledger')] },
   { id: 'administration', labelKey: 'nav.group.administration', icon: 'devices', items: [groupedItem('/devices'), groupedItem('/users')] },
 ];
 

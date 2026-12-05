@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { FinanceApi } from '../data/finance.api';
@@ -34,7 +35,7 @@ describe('Finance workflow', () => {
     api.create.and.returnValue(of(detail('new-invoice')));
     api.recordPayment.and.returnValue(of(detail()));
     api.cancel.and.returnValue(of({ ...detail(), invoice: { ...detail().invoice, isCancelled: true, status: 'Cancelled', balance: 0, cancelReason: 'Issued by mistake' } }));
-    await TestBed.configureTestingModule({ imports: [FinancePageComponent], providers: [{ provide: FinanceApi, useValue: api }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [FinancePageComponent], providers: [provideRouter([]), { provide: FinanceApi, useValue: api }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(FinancePageComponent);
     component = fixture.componentInstance;

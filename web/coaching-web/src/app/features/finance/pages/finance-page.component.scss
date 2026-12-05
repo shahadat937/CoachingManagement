@@ -13,11 +13,12 @@ h3 { margin-bottom: .85rem; }
 .primary, .secondary, .text-button, .danger { border-radius: .6rem; cursor: pointer; font: inherit; font-size: .72rem; font-weight: 800; padding: .63rem .78rem; }
 .primary { background: #6159e9; border: 1px solid #6159e9; color: #fff; }
 .secondary { background: #fff; border: 1px solid #dce3ef; color: #5b6f8a; }
+.tools a { text-decoration: none; }
 .text-button { background: none; border: 0; color: #6159e9; padding: .3rem; }
 .danger { background: #b74154; border: 1px solid #b74154; color: white; }
 .danger-text { color: #b74154; margin-top: 1rem; }
 button:disabled { cursor: default; opacity: .55; }
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #bbb6fa; outline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #bbb6fa; outline-offset: 2px; }
 .notice { align-items: center; border: 1px solid; border-radius: .7rem; display: flex; font-size: .77rem; gap: .7rem; justify-content: space-between; margin-bottom: 1rem; padding: .72rem .85rem; }
 .notice.error { background: #fff4f4; border-color: #f8d2d7; color: #ab4350; }
 .notice.success { background: #eefaf4; border-color: #caecdd; color: #19714f; }

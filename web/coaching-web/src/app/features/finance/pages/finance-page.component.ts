@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { FinanceApi } from '../data/finance.api';
@@ -12,7 +13,7 @@ interface PaymentDraft { amount: string; paidOn: string; method: PaymentMethod; 
 @Component({
   selector: 'app-finance-page',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './finance-page.component.html',
   styleUrl: './finance-page.component.scss',

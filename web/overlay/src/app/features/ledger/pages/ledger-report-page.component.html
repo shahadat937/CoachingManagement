@@ -1,0 +1,66 @@
+<section class="page-head">
+  <div><p class="eyebrow">{{ i18n.t('ledgerReport.eyebrow') }}</p><h1>{{ i18n.t('ledgerReport.title') }}</h1><p class="description">{{ i18n.t('ledgerReport.basis') }}</p></div>
+  <div class="tools"><a class="secondary" routerLink="/finance/expenses">{{ i18n.t('ledgerReport.expenseEntries') }}</a><button class="secondary" type="button" (click)="toggleOpening()" [disabled]="locked()">{{ i18n.t('ledgerReport.openingSetup') }}</button><button class="secondary" type="button" (click)="refresh()" [disabled]="locked() || loading()">{{ i18n.t('ledgerReport.refresh') }}</button></div>
+</section>
+
+@if (error(); as message) { <div class="notice error" role="alert">{{ message }} <button type="button" class="text-button" (click)="clearFeedback()">{{ i18n.t('ledgerReport.dismiss') }}</button></div> }
+@if (success(); as message) { <div class="notice success" role="status">{{ message }}</div> }
+@if (headsFailed()) { <div class="notice warning">{{ i18n.t('ledgerReport.error.heads') }} <button class="text-button" type="button" (click)="loadHeads()">{{ i18n.t('ledgerReport.retry') }}</button></div> }
+@if (openingFailed()) { <div class="notice warning">{{ i18n.t('ledgerReport.error.opening') }} <button class="text-button" type="button" (click)="refresh()">{{ i18n.t('ledgerReport.retry') }}</button></div> }
+
+<form class="panel filters" (ngSubmit)="applyFilters()">
+  <div class="field"><label for="ledger-period-mode">{{ i18n.t('ledgerReport.period') }}</label><select id="ledger-period-mode" name="mode" [ngModel]="mode" (ngModelChange)="setMode($event)" [disabled]="locked()">@for (item of modes; track item) { <option [value]="item">{{ i18n.t('ledgerReport.mode.' + item) }}</option> }</select></div>
+  @if (mode === 'custom') {
+    <div class="field"><label for="ledger-from">{{ i18n.t('ledgerReport.from') }}</label><input id="ledger-from" name="customFrom" type="date" [(ngModel)]="customFrom" min="2000-01-01" max="2100-12-31" [disabled]="locked()" /></div>
+    <div class="field"><label for="ledger-to">{{ i18n.t('ledgerReport.to') }}</label><input id="ledger-to" name="customTo" type="date" [(ngModel)]="customTo" min="2000-01-01" max="2100-12-31" [disabled]="locked()" /></div>
+  } @else {
+    <div class="field"><label for="ledger-period">{{ i18n.t('ledgerReport.mode.' + mode) }}</label><input id="ledger-period" name="period" [type]="mode === 'day' ? 'date' : mode === 'month' ? 'month' : 'number'" [(ngModel)]="period" [attr.min]="mode === 'year' ? '2000' : mode === 'month' ? '2000-01' : '2000-01-01'" [attr.max]="mode === 'year' ? '2100' : mode === 'month' ? '2100-12' : '2100-12-31'" [disabled]="locked()" /></div>
+  }
+  <div class="field"><label for="ledger-head">{{ i18n.t('ledgerReport.head') }}</label><select id="ledger-head" name="headId" [(ngModel)]="headId" [disabled]="locked() || headsFailed()"><option value="">{{ i18n.t('ledgerReport.allHeads') }}</option>@for (head of heads(); track head.id) { <option [value]="head.id">{{ headName(head.code, head.name) }}{{ head.isActive ? '' : ' (' + i18n.t('ledgerReport.inactive') + ')' }}</option> }</select></div>
+  <div class="field"><label for="ledger-method">{{ i18n.t('ledgerReport.method') }}</label><select id="ledger-method" name="method" [(ngModel)]="method" [disabled]="locked()"><option value="">{{ i18n.t('ledgerReport.allMethods') }}</option>@for (item of methods; track item) { <option [value]="item">{{ methodName(item) }}</option> }</select></div>
+  <button class="primary" type="submit" [disabled]="locked() || loading()">{{ i18n.t('ledgerReport.apply') }}</button>
+</form>
+
+@if (openingVisible()) {
+<section class="panel opening-panel">
+  <header class="panel-head"><div><h2>{{ i18n.t('ledgerReport.openingSetup') }}</h2><p class="hint">{{ i18n.t('ledgerReport.openingHint') }}</p></div></header>
+  @if (openingLoading()) { <p class="empty" role="status">{{ i18n.t('ledgerReport.loading') }}</p> }
+  @else { @if (opening(); as state) {
+    <form class="composer" (ngSubmit)="saveOpening()" novalidate>
+      @if (openingUncertain()) { <p class="notice warning" role="alert">{{ i18n.t('ledgerReport.error.uncertain') }}</p> }
+      <fieldset [disabled]="locked()"><div class="field"><label for="opening-date">{{ i18n.t('ledgerReport.asOf') }}</label><input id="opening-date" name="asOf" type="date" [ngModel]="draft().asOf" (ngModelChange)="setOpening('asOf', $event)" min="2000-01-01" [max]="today" /></div>
+      <div class="opening-grid"><div class="field"><label for="opening-cash">{{ methodName('Cash') }}</label><input id="opening-cash" name="cash" inputmode="decimal" [ngModel]="draft().cash" (ngModelChange)="setOpening('cash', $event)" /></div><div class="field"><label for="opening-bank">{{ methodName('Bank') }}</label><input id="opening-bank" name="bank" inputmode="decimal" [ngModel]="draft().bank" (ngModelChange)="setOpening('bank', $event)" /></div><div class="field"><label for="opening-bkash">{{ methodName('bKash') }}</label><input id="opening-bkash" name="bKash" inputmode="decimal" [ngModel]="draft().bKash" (ngModelChange)="setOpening('bKash', $event)" /></div><div class="field"><label for="opening-nagad">{{ methodName('Nagad') }}</label><input id="opening-nagad" name="nagad" inputmode="decimal" [ngModel]="draft().nagad" (ngModelChange)="setOpening('nagad', $event)" /></div></div>
+      <div class="field"><label for="opening-reason">{{ i18n.t('ledgerReport.reason') }}</label><textarea id="opening-reason" name="reason" [ngModel]="draft().reason" (ngModelChange)="setOpening('reason', $event)" maxlength="500" rows="2"></textarea></div></fieldset>
+      <p class="hint">{{ i18n.t('ledgerReport.openingAuditHint') }}</p>
+      <div class="actions"><button class="primary" type="submit" [disabled]="busy() || (!openingUncertain() && !openingDirty())">{{ i18n.t(savingOpening() ? 'ledgerReport.saving' : openingUncertain() ? 'ledgerReport.retrySave' : 'ledgerReport.saveOpening') }}</button><button class="secondary" type="button" (click)="discardOpening()" [disabled]="locked() || !openingDirty()">{{ i18n.t('ledgerReport.discard') }}</button></div>
+    </form>
+    <div class="opening-history"><h3>{{ i18n.t('ledgerReport.openingHistory') }}</h3>
+    @if (state.history.length) { <div class="table-wrap"><table><thead><tr><th>{{ i18n.t('ledgerReport.revision') }}</th><th>{{ i18n.t('ledgerReport.asOf') }}</th><th>{{ i18n.t('ledgerReport.balances') }}</th><th>{{ i18n.t('ledgerReport.recordedBy') }}</th><th>{{ i18n.t('ledgerReport.reason') }}</th></tr></thead><tbody>@for (item of state.history; track item.id) { <tr><td>{{ i18n.formatNumber(item.revision) }}</td><td>{{ date(item.asOf) }}</td><td><small>{{ methodName('Cash') }}: {{ money(item.cash) }}</small><small>{{ methodName('Bank') }}: {{ money(item.bank) }}</small><small>{{ methodName('bKash') }}: {{ money(item.bKash) }}</small><small>{{ methodName('Nagad') }}: {{ money(item.nagad) }}</small></td><td>{{ item.createdByName }}<small>{{ timestamp(item.createdAt) }}</small></td><td>{{ item.reason }}</td></tr> }</tbody></table></div> } @else { <p class="hint">{{ i18n.t('ledgerReport.noOpeningHistory') }}</p> }
+    </div>
+  } }
+</section>
+}
+
+@if (openingLoading() && !report()) { <p class="empty" role="status">{{ i18n.t('ledgerReport.loading') }}</p> }
+@if (loading()) { <p class="empty" role="status">{{ i18n.t('ledgerReport.loading') }}</p> }
+@else if (failed()) { <div class="panel empty"><p>{{ i18n.t('ledgerReport.error.report') }}</p><button class="secondary" type="button" (click)="retryReport()" [disabled]="locked()">{{ i18n.t('ledgerReport.retry') }}</button></div> }
+@else { @if (report(); as current) {
+  @if (partialPeriod()) { <p class="notice info">{{ i18n.t('ledgerReport.partialPeriod') }} {{ date(current.from) }} — {{ date(current.to) }}</p> }
+  @if (!current.openingConfigured) { <div class="notice warning">{{ i18n.t('ledgerReport.noOpening') }} <button class="text-button" type="button" (click)="toggleOpening()" [disabled]="locked()">{{ i18n.t('ledgerReport.openingSetup') }}</button></div> }
+  @if (current.headId) { <p class="notice info">{{ i18n.t('ledgerReport.headScope') }}</p> }
+  @if (current.legacyStudentCollections || current.legacySalaryPayouts) { <div class="notice warning"><strong>{{ i18n.t('ledgerReport.legacy') }}</strong><p>{{ i18n.t('ledgerReport.legacyHint') }}</p><span>{{ i18n.t('ledgerReport.legacyStudents') }}: {{ money(current.legacyStudentCollections) }} &middot; {{ i18n.t('ledgerReport.legacySalaries') }}: {{ money(current.legacySalaryPayouts) }}</span></div> }
+  <section class="metrics" [attr.aria-label]="i18n.t('ledgerReport.summary')">
+    @if (current.openingBalance !== null) { <article class="metric"><span>{{ i18n.t('ledgerReport.opening') }}</span><strong>{{ money(current.openingBalance) }}</strong></article> }
+    <article class="metric income"><span>{{ i18n.t('ledgerReport.income') }}</span><strong>{{ money(current.totalIncome) }}</strong></article>
+    <article class="metric expense"><span>{{ i18n.t('ledgerReport.expense') }}</span><strong>{{ money(current.totalExpense) }}</strong></article>
+    <article class="metric"><span>{{ i18n.t(current.closingBalance === null ? 'ledgerReport.net' : 'ledgerReport.closing') }}</span><strong>{{ money(current.closingBalance ?? current.netMovement) }}</strong></article>
+  </section>
+  <section class="panel">
+    <header class="panel-head"><div><h2>{{ i18n.t('ledgerReport.transactions') }}</h2><p class="hint">{{ date(current.from) }} — {{ date(current.to) }} &middot; {{ filterHeadName(current) }} &middot; {{ current.method ? methodName(current.method) : i18n.t('ledgerReport.allMethods') }}</p><p class="hint">{{ i18n.t('ledgerReport.summaryHint') }}</p></div><div class="tools"><button class="secondary" type="button" (click)="exportReport('print')" [disabled]="!canExport()">{{ i18n.t('ledgerReport.print') }}</button><button class="secondary" type="button" (click)="exportReport('csv')" [disabled]="!canExport()">{{ i18n.t('ledgerReport.csv') }}</button></div></header>
+    @if (exporting()) { <p class="export-status" role="status">{{ i18n.t('ledgerReport.exporting', { count: i18n.formatNumber(exportedCount()), total: i18n.formatNumber(current.totalCount) }) }}</p> }
+    @if (current.items.length) { <div class="table-wrap"><table class="ledger-table"><thead><tr><th>{{ i18n.t('ledgerReport.date') }}</th><th>{{ i18n.t('ledgerReport.voucher') }}</th><th>{{ i18n.t('ledgerReport.head') }}</th><th>{{ i18n.t('ledgerReport.description') }}</th><th>{{ i18n.t('ledgerReport.method') }}</th><th class="number">{{ i18n.t('ledgerReport.income') }}</th><th class="number">{{ i18n.t('ledgerReport.expense') }}</th>@if (!current.headId) { <th class="number">{{ i18n.t('ledgerReport.balance') }}</th> }</tr></thead><tbody>@for (row of current.items; track row.source + row.id) { <tr><td>{{ date(row.date) }}</td><td>{{ row.voucherNo }}</td><td>{{ headName(row.headCode, row.headName) }}</td><td>{{ row.description }}<small>{{ row.party }}</small></td><td>{{ methodName(row.method) }}</td><td class="number income-text">{{ money(row.income) }}</td><td class="number expense-text">{{ money(row.expense) }}</td>@if (!current.headId) { <td class="number">{{ row.balance === null ? '—' : money(row.balance) }}</td> }</tr> }</tbody></table></div> } @else { <p class="empty">{{ i18n.t('ledgerReport.empty') }}</p> }
+    <footer class="pagination"><span>{{ i18n.t('ledgerReport.pageInfo', { page: i18n.formatNumber(current.page), pages: i18n.formatNumber(current.totalPages || 1), total: i18n.formatNumber(current.totalCount) }) }}</span><button class="secondary" type="button" (click)="changePage(current.page - 1)" [disabled]="locked() || current.page <= 1">{{ i18n.t('ledgerReport.previous') }}</button><button class="secondary" type="button" (click)="changePage(current.page + 1)" [disabled]="locked() || current.page >= current.totalPages">{{ i18n.t('ledgerReport.next') }}</button></footer>
+  </section>
+  <div class="totals-grid"><section class="panel"><header class="panel-head"><h2>{{ i18n.t('ledgerReport.headTotals') }}</h2></header><div class="table-wrap"><table><thead><tr><th>{{ i18n.t('ledgerReport.head') }}</th><th class="number">{{ i18n.t('ledgerReport.income') }}</th><th class="number">{{ i18n.t('ledgerReport.expense') }}</th></tr></thead><tbody>@for (head of current.headTotals; track head.headId) { <tr><td>{{ headName(head.headCode, head.headName) }}</td><td class="number">{{ money(head.income) }}</td><td class="number">{{ money(head.expense) }}</td></tr> }</tbody></table></div></section>
+  <section class="panel"><header class="panel-head"><h2>{{ i18n.t('ledgerReport.methodTotals') }}</h2></header><div class="table-wrap"><table><thead><tr><th>{{ i18n.t('ledgerReport.method') }}</th><th class="number">{{ i18n.t('ledgerReport.income') }}</th><th class="number">{{ i18n.t('ledgerReport.expense') }}</th></tr></thead><tbody>@for (item of current.methodTotals; track item.method) { <tr><td>{{ methodName(item.method) }}</td><td class="number">{{ money(item.income) }}</td><td class="number">{{ money(item.expense) }}</td></tr> }</tbody></table></div></section></div>
+} }

@@ -1,6 +1,11 @@
 <section class="page-head">
   <div><p class="eyebrow">{{ i18n.t('finance.eyebrow') }}</p><h1>{{ i18n.t('finance.title') }}</h1><p class="description">{{ i18n.t('finance.intro') }}</p></div>
-  <button class="secondary" type="button" (click)="loadInvoices()" [disabled]="loading() || busy()">{{ i18n.t('finance.refresh') }}</button>
+  <div class="tools">
+    <a class="secondary" routerLink="/finance/expense-heads">{{ i18n.t('ledger.nav.heads') }}</a>
+    <a class="secondary" routerLink="/finance/expenses">{{ i18n.t('ledger.nav.expenses') }}</a>
+    <a class="secondary" routerLink="/finance/ledger">{{ i18n.t('ledger.nav.report') }}</a>
+    <button class="secondary" type="button" (click)="loadInvoices()" [disabled]="loading() || busy()">{{ i18n.t('finance.refresh') }}</button>
+  </div>
 </section>
 
 @if (error(); as message) { <div class="notice error" role="alert"><span>{{ message }}</span><button type="button" (click)="clearFeedback()" [attr.aria-label]="i18n.t('finance.dismiss')">&times;</button></div> }

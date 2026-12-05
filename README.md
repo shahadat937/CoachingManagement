@@ -49,6 +49,7 @@ All APIs validate the same signed JWT. The checked-in key is development-only; n
 | `/api/students`, `/api/attendance`, `/api/exams` | Admin, Teacher |
 | `/api/devices` management | Admin |
 | `/api/fee-invoices` | Admin, Accountant |
+| `/api/ledger` | Admin, Accountant |
 | `/api/staff` | Admin, Accountant |
 | `/api/staff/class-register` | Admin, Accountant, and Teachers for batches they coordinate; no salary/contact data |
 | `/api/academic/teaching-options` | Admin, Accountant (class and batch identities only) |
@@ -67,6 +68,22 @@ Invoices support partial collections by Cash, bKash, Nagad, or Bank. Each paymen
 Use the search, status filter, and pagination to review invoices. Summary amounts cover all matching invoices, exclude cancelled amounts, and retain two decimal places. An invoice with an unpaid balance becomes overdue after its due date in `Asia/Dhaka`. Print an invoice with its collection history or an individual receipt from the selected invoice.
 
 The API remains under `/api/fee-invoices`: list/create, `GET /{id}`, `POST /{id}/payments`, `POST /{id}/cancel`, and `GET /students?search=...`. Configure `ServiceUrls:Students` on Accounts if the Students service is not at the standard development or Docker address. Accounts startup adds the finance schema to an existing local database without deleting invoices. Apply managed migrations before a production rollout.
+
+## Organization income and expense ledger
+
+Finance contains Expense heads (`/finance/expense-heads`), Expense vouchers (`/finance/expenses`), and Organization ledger (`/finance/ledger`). Admin and Accountant users can use these pages. Student payment receipts supply the Student payments income head automatically. Actual salary payout vouchers supply Teacher salary and Office staff salary using the payroll's saved staff type. Invoice amounts and prepared salaries do not create cash movements.
+
+Create custom expense heads such as Rent, Electricity, Internet, Printing, and Maintenance. Record a paid expense with its payment date, head, payee, amount, payment method, description, and optional reference/notes. Student and salary heads are automatic and cannot be used for manual vouchers. Heads can be renamed or deactivated; saved expense vouchers retain their original head name. Incorrect expense vouchers can be voided with a reason, preserving the voucher and who voided it. Voided vouchers are excluded from cash totals. These actions record payments already made; they do not transfer funds.
+
+The ledger offers daily, monthly, yearly, and custom date ranges, payment-method and head filters, running balances, head and method totals, printing, and CSV export. Payments are ordered by payment date with a stable order for entries on the same day. Totals cover the entire matching period, and the running balance includes earlier pages. Printing and exporting include every matching page; if the underlying records change during the export, reload the report and try again.
+
+Opening balance setup records Cash, Bank, bKash, and Nagad balances at the **start** of the chosen date. Those figures replace all earlier cash movements; payments on and after that date are counted once. Choose an opening date and reconciled balances that match the records you want to maintain. Corrections require a reason and the current revision, and the full opening-balance history is retained. Without setup, reports assume a zero starting balance and show recorded movements rather than a reconciled cash position.
+
+For an organization report, closing balance equals opening balance plus receipts minus paid expenses. A payment-method filter uses that method's opening balance. A head-filtered report shows the selected head's income, expenses, and net movement; it does not claim an organization cash balance. Business dates use `Asia/Dhaka`, and amounts retain two decimal places.
+
+Older invoice or payroll paid totals may have no corresponding dated receipt or payout voucher. The report shows these unreconciled amounts separately and never invents dates or counts both the aggregate and its vouchers. Reconcile older amounts into the opening figures or an audited import before using the report as a complete cash position. Cash, Bank, bKash, and Nagad are the existing payment-method buckets; this module is a management cash ledger, not a double-entry general ledger or bank reconciliation system.
+
+The Accounts service owns `/api/ledger/heads`, `/expenses`, `/opening`, and `/report`, forwarded through the existing gateway. Startup adds the ledger schema and automatic heads without replacing existing finance, staff, or attendance records. Financial creation requests use idempotency keys, and concurrent updates are checked against revisions.
 
 ## Teachers, office staff and payroll
 
@@ -102,5 +119,5 @@ Finance supports student invoices, partial payments, immutable receipts, overdue
 Teacher and office staff management supports independent employment/payment types, monthly payroll, payouts and printable vouchers.
 Not done yet: FluentValidation pipeline behavior (validators exist but are not wired into MediatR),
 EF migrations (dev uses EnsureCreated), transactional outbox, Academic timetable -> auto-generate ClassSessions,
-General operating expenses and payment reversals, Notification service (SMS to guardians), absent-marking job at session end,
+Payment reversals for student receipts and salary payouts, Notification service (SMS to guardians), absent-marking job at session end,
 real device adapters (ZKTeco ADMS push / SDK bridge). Run `scripts/create-solution.sh` to regenerate the solution, restore, build, and test it.

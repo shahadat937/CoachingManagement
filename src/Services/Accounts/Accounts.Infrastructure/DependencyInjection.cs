@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<IStaffStore, StaffStore>();
         services.AddScoped<ITeacherAssignmentStore, TeacherAssignmentStore>();
         services.AddScoped<ITeacherClassStore, TeacherClassStore>();
+        services.AddScoped<IOrganizationLedgerStore, OrganizationLedgerStore>();
         services.AddHttpContextAccessor();
         services.AddScoped<IFinanceStudentDirectory, HttpFinanceStudentDirectory>();
         services.AddScoped<ITeacherAcademicDirectory, HttpTeacherAcademicDirectory>();

@@ -82,6 +82,13 @@ describe('Module navigation', () => {
     expect(activePaths()).toEqual(['/attendance/history']);
   });
 
+  it('opens the finance module and highlights only the organization ledger on a deep link', async () => {
+    await navigate('/finance/ledger?month=2026-12');
+    expect(moduleButton('finance').getAttribute('aria-expanded')).toBe('true');
+    expect(activePaths()).toEqual(['/finance/ledger']);
+    expect(root.querySelector('nav a[href="/finance"]')?.classList.contains('is-active')).toBeFalse();
+  });
+
   it('hides restricted modules and links for accountants while keeping their permitted staff tools', () => {
     session.update((value) => ({ ...value!, user: { ...value!.user, role: 'Accountant' } }));
     fixture.detectChanges();
