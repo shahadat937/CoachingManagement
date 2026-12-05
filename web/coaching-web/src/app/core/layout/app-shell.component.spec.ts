@@ -89,6 +89,13 @@ describe('Module navigation', () => {
     expect(root.querySelector('nav a[href="/finance"]')?.classList.contains('is-active')).toBeFalse();
   });
 
+  it('opens the staff module and selects only the organogram for a chart deep link', async () => {
+    await navigate('/staff/organogram');
+    expect(moduleButton('staff').getAttribute('aria-expanded')).toBe('true');
+    expect(activePaths()).toEqual(['/staff/organogram']);
+    expect(root.querySelector('nav a[href="/staff"]')?.classList.contains('is-active')).toBeFalse();
+  });
+
   it('hides restricted modules and links for accountants while keeping their permitted staff tools', () => {
     session.update((value) => ({ ...value!, user: { ...value!.user, role: 'Accountant' } }));
     fixture.detectChanges();
@@ -105,6 +112,7 @@ describe('Module navigation', () => {
     expect(moduleButton('staff')).not.toBeNull();
     expect(root.querySelector('nav a[href="/staff/attendance"]')).not.toBeNull();
     expect(root.querySelector('nav a[href="/staff"]')).toBeNull();
+    expect(root.querySelector('nav a[href="/staff/organogram"]')).not.toBeNull();
     expect(moduleButton('finance')).toBeNull();
     expect(moduleButton('administration')).toBeNull();
   });

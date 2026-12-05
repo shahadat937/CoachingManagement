@@ -54,5 +54,6 @@ app.Services.EnsureStaffSchema();
 app.Services.EnsureTeacherAssignmentsSchema();
 app.Services.EnsureTeacherClassSchema();
 app.Services.EnsureOrganizationLedgerSchema();
+app.Services.EnsureOrganogramSchema();
 
 app.Run();

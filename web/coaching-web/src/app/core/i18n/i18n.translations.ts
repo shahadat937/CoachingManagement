@@ -7,6 +7,7 @@ import { FINANCE_TRANSLATIONS } from '../../features/finance/i18n/finance.transl
 import { STAFF_TRANSLATIONS } from '../../features/staff/i18n/staff.translations';
 import { TEACHER_ATTENDANCE_TRANSLATIONS } from '../../features/teacher-attendance/i18n/teacher-attendance.translations';
 import { LEDGER_TRANSLATIONS } from '../../features/ledger/i18n/ledger.translations';
+import { ORGANOGRAM_TRANSLATIONS } from '../../features/organogram/i18n/organogram.translations';
 
 export type TranslationCatalogue = Record<AppLanguage, Record<string, string>>;
 
@@ -24,6 +25,7 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     ...STAFF_TRANSLATIONS.en,
     ...TEACHER_ATTENDANCE_TRANSLATIONS.en,
     ...LEDGER_TRANSLATIONS.en,
+    ...ORGANOGRAM_TRANSLATIONS.en,
     'metric.collectedTodayDetail': '+12% · 18 payments',
     'metric.outstandingFeesDetail': '114 · learner accounts',
     'metric.dueThisWeekDetail': '74 · invoices',
@@ -299,6 +301,7 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     ...STAFF_TRANSLATIONS.bn,
     ...TEACHER_ATTENDANCE_TRANSLATIONS.bn,
     ...LEDGER_TRANSLATIONS.bn,
+    ...ORGANOGRAM_TRANSLATIONS.bn,
     'metric.collectedTodayDetail': '+১২% · ১৮টি পেমেন্ট',
     'metric.outstandingFeesDetail': '১১৪টি শিক্ষার্থী অ্যাকাউন্ট',
     'metric.dueThisWeekDetail': '৭৪টি চালান',

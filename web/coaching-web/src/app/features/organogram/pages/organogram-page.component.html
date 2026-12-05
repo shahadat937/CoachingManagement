@@ -1,0 +1,112 @@
+<header class="page-head">
+  <div><p class="eyebrow">{{ i18n.t('organogram.eyebrow') }}</p><h1>{{ i18n.t('organogram.title') }}</h1><p class="description">{{ i18n.t('organogram.intro') }}</p></div>
+  <div class="tools">
+    <button class="secondary" type="button" (click)="loadChart()" [disabled]="locked() || hasChanges()">{{ i18n.t('organogram.refresh') }}</button>
+    <button class="secondary" type="button" (click)="print()" [disabled]="!canPrint()">{{ i18n.t('organogram.print') }}</button>
+    @if (canManage()) {
+      <button class="primary" type="button" (click)="saveAll()" [disabled]="loading() || saving() || failed() || (!hasChanges() && !uncertain())">{{ i18n.t(saving() ? 'organogram.saving' : uncertain() ? 'organogram.retrySave' : 'organogram.saveAll') }}</button>
+    }
+  </div>
+</header>
+
+@if (error(); as message) { <div class="notice error" role="alert">{{ message }}</div> }
+@if (success(); as message) { <div class="notice success" role="status">{{ message }}</div> }
+@if (uncertain()) { <p class="notice info" role="status">{{ i18n.t('organogram.error.uncertain') }}</p> }
+
+@if (loading()) { <p class="panel empty" role="status">{{ i18n.t('organogram.loading') }}</p> }
+@else if (failed()) { <div class="panel empty"><p>{{ i18n.t('organogram.error.load') }}</p><button class="secondary" type="button" (click)="loadChart()">{{ i18n.t('organogram.retry') }}</button></div> }
+@else {
+@if (chart(); as current) {
+  @if (!canManage()) { <p class="hint">{{ i18n.t('organogram.readOnly') }}</p> }
+  @if (hasChanges()) { <p class="notice info" role="status">{{ i18n.t('organogram.draftHint') }}</p> }
+  @if (current.lastUpdatedAt) { <p class="hint meta">{{ i18n.t('organogram.updated') }}: {{ current.lastUpdatedByName }} · {{ timestamp(current.lastUpdatedAt) }}</p> }
+
+  <section class="metrics" [attr.aria-label]="i18n.t('organogram.summary')">
+    <article class="metric"><span>{{ i18n.t('organogram.activePositions') }}</span><strong>{{ i18n.formatNumber(activePositions().length) }}</strong></article>
+    <article class="metric"><span>{{ i18n.t('organogram.peopleAssigned') }}</span><strong>{{ i18n.formatNumber(uniquePeople()) }}</strong></article>
+    <article class="metric"><span>{{ i18n.t('organogram.vacancies') }}</span><strong>{{ i18n.formatNumber(vacancies()) }}</strong></article>
+  </section>
+
+  <section class="panel" [attr.aria-label]="i18n.t('organogram.title')">
+    <div class="toolbar">
+      <div class="field"><label for="org-search">{{ i18n.t('organogram.search') }}</label><input id="org-search" type="search" [ngModel]="query()" (ngModelChange)="setQuery($event)" maxlength="120" [placeholder]="i18n.t('organogram.searchHint')" /></div>
+      <div class="tools">
+        @if (query().trim()) { <span class="hint" role="status">{{ i18n.t('organogram.matches', { count: matchingIds().size }) }}</span><button class="secondary" type="button" (click)="findMatch()" [disabled]="!matchingIds().size">{{ i18n.t('organogram.find') }}</button> }
+        <button class="text-button" type="button" (click)="expandAll()" [disabled]="!activePositions().length">{{ i18n.t('organogram.expandAll') }}</button>
+        <button class="text-button" type="button" (click)="collapseAll()" [disabled]="!activePositions().length">{{ i18n.t('organogram.collapseAll') }}</button>
+        <button class="secondary" type="button" (click)="setZoom(zoom() - .1)" [disabled]="zoom() <= .7" [attr.aria-label]="i18n.t('organogram.zoomOut')">−</button>
+        <span class="hint">{{ i18n.formatNumber(zoom(), { style: 'percent' }) }}</span>
+        <button class="secondary" type="button" (click)="setZoom(zoom() + .1)" [disabled]="zoom() >= 1.4" [attr.aria-label]="i18n.t('organogram.zoomIn')">+</button>
+      </div>
+    </div>
+    @if (activePositions().length) {
+      <p class="hint" style="padding:0 1rem">{{ i18n.t('organogram.scrollHint') }}</p>
+      <div class="chart-viewport" tabindex="0" [attr.aria-label]="i18n.t('organogram.chartScroll')">
+        <div class="chart-canvas" [style.font-size.px]="14 * zoom()">
+          <div class="org-root">{{ i18n.t('app.name') }}</div>
+          <ng-container *ngTemplateOutlet="branch; context: { $implicit: roots() }" />
+        </div>
+      </div>
+    } @else {
+      <div class="chart-empty"><h2>{{ i18n.t('organogram.emptyTitle') }}</h2><p>{{ i18n.t('organogram.emptyHint') }}</p>
+        @if (canManage() && !positions().length) { <button class="secondary" type="button" (click)="useTemplate()" [disabled]="locked() || formDirty()">{{ i18n.t('organogram.useTemplate') }}</button><p class="hint">{{ i18n.t('organogram.templateHint') }}</p> }
+      </div>
+    }
+  </section>
+
+  @if (canManage()) {
+    <div class="workspace">
+      <section class="panel editor" aria-labelledby="org-editor-heading">
+        <header class="panel-head"><h2 id="org-editor-heading">{{ i18n.t(draft().id ? 'organogram.editPosition' : 'organogram.addPosition') }}</h2><p class="hint">{{ i18n.t('organogram.editorHint') }}</p></header>
+        <form class="editor-form" (ngSubmit)="applyPosition()" novalidate>
+          <fieldset [disabled]="locked()">
+            <div class="field"><label for="org-title">{{ i18n.t('organogram.position') }}</label><input id="org-title" name="title" [ngModel]="draft().title" (ngModelChange)="setDraft('title', $event)" minlength="2" maxlength="120" [placeholder]="i18n.t('organogram.titlePlaceholder')" /></div>
+            <div class="field"><label for="org-department">{{ i18n.t('organogram.department') }}</label><input id="org-department" name="department" [ngModel]="draft().department" (ngModelChange)="setDraft('department', $event)" maxlength="100" /></div>
+            <div class="field"><label for="org-person">{{ i18n.t('organogram.assignStaff') }}</label><select id="org-person" name="staffId" [ngModel]="draft().staffId" (ngModelChange)="setDraft('staffId', $event)"><option value="">{{ i18n.t('organogram.vacant') }}</option>@for (person of staffChoices(); track person.id) { <option [value]="person.id">{{ person.fullName }} · {{ person.staffNo }}{{ person.isActive ? '' : ' · ' + i18n.t('organogram.inactiveStaff') }}</option> }</select></div>
+            <div class="field"><label for="org-parent">{{ i18n.t('organogram.reportsTo') }}</label><select id="org-parent" name="parentId" [ngModel]="draft().parentId" (ngModelChange)="setDraft('parentId', $event)"><option value="">{{ i18n.t('organogram.topLevel') }}</option>@for (parent of parentChoices(); track parent.id) { <option [value]="parent.id">{{ parent.title }}{{ parent.isActive ? '' : ' · ' + i18n.t('organogram.archived') }}</option> }</select></div>
+            <div class="two-columns"><div class="field"><label for="org-order">{{ i18n.t('organogram.sortOrder') }}</label><input id="org-order" name="sortOrder" type="number" min="0" max="10000" step="1" [ngModel]="draft().sortOrder" (ngModelChange)="setDraft('sortOrder', '' + $event)" /></div><div class="field"><label for="org-active">{{ i18n.t('organogram.status') }}</label><select id="org-active" name="isActive" [ngModel]="draft().isActive" (ngModelChange)="setDraft('isActive', $event)"><option [ngValue]="true">{{ i18n.t('organogram.active') }}</option><option [ngValue]="false">{{ i18n.t('organogram.archived') }}</option></select></div></div>
+            <div class="field"><label for="org-notes">{{ i18n.t('organogram.notes') }}</label><textarea id="org-notes" name="notes" [ngModel]="draft().notes" (ngModelChange)="setDraft('notes', $event)" maxlength="500" rows="2"></textarea></div>
+          </fieldset>
+          <div class="actions"><button class="primary" type="submit" [disabled]="locked() || (!formDirty() && !!draft().id)">{{ i18n.t(draft().id ? 'organogram.applyPosition' : 'organogram.addToChart') }}</button><button class="secondary" type="button" (click)="resetEditor()" [disabled]="locked()">{{ i18n.t('organogram.clearEditor') }}</button></div>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="org-position-list-heading">
+        <header class="panel-head"><h2 id="org-position-list-heading">{{ i18n.t('organogram.allPositions') }}</h2><p class="hint">{{ i18n.t('organogram.archiveHint') }}</p><label class="hint"><input type="checkbox" [ngModel]="showArchived()" (ngModelChange)="showArchived.set($event)" /> {{ i18n.t('organogram.showArchived') }}</label></header>
+        <div class="position-list">
+          @for (position of editorPositions(); track position.id) {
+            <article class="position-row" [class.archived]="!position.isActive" [class.selected]="draft().id === position.id">
+              <div><button class="text-button" type="button" (click)="editPosition(position)" [disabled]="locked()"><strong>{{ position.title }}</strong></button><p class="hint">{{ i18n.t('organogram.reportsTo') }}: {{ parentTitle(position) }}</p><p class="hint">{{ person(position)?.fullName || i18n.t('organogram.vacant') }}</p>@if (!position.isActive) { <span class="badge">{{ i18n.t('organogram.archived') }}</span> } @if (!savedIds().has(position.id)) { <span class="badge">{{ i18n.t('organogram.newDraft') }}</span> }</div>
+              <div class="actions"><button class="text-button" type="button" (click)="editPosition(position)" [disabled]="locked()">{{ i18n.t('organogram.edit') }}</button><button class="text-button" type="button" (click)="setPositionActive(position, !position.isActive)" [disabled]="locked()">{{ i18n.t(position.isActive ? 'organogram.archive' : 'organogram.reactivate') }}</button>@if (!savedIds().has(position.id)) { <button class="text-button danger" type="button" (click)="removeDraftPosition(position)" [disabled]="locked() || hasAnyChildren(position.id)">{{ i18n.t('organogram.removeDraft') }}</button> }</div>
+            </article>
+          } @empty { <p class="empty">{{ i18n.t('organogram.noPositions') }}</p> }
+        </div>
+        <footer class="actions" style="padding:1rem"><button class="primary" type="button" (click)="saveAll()" [disabled]="loading() || saving() || (!hasChanges() && !uncertain())">{{ i18n.t(saving() ? 'organogram.saving' : uncertain() ? 'organogram.retrySave' : 'organogram.saveAll') }}</button><button class="secondary" type="button" (click)="discardAll()" [disabled]="locked() || !hasChanges()">{{ i18n.t('organogram.discardAll') }}</button></footer>
+      </section>
+    </div>
+  }
+}
+}
+
+<ng-template #branch let-nodes let-groupId="groupId" let-closed="closed">
+  <ul class="org-tree" [id]="groupId" [hidden]="closed">
+    @for (node of nodes; track node.id) {
+      <li class="org-branch">
+        <article class="org-card" [id]="'org-position-' + node.id" [class.highlight]="matchingIds().has(node.id)" [class.vacant]="!node.staffId" [class.inactive-person]="person(node) && !person(node)!.isActive">
+          <h2 class="position-title">{{ node.title }}</h2>
+          @if (node.department) { <p class="department">{{ node.department }}</p> }
+          @if (person(node); as assigned) {
+            <p class="person-name">{{ assigned.fullName }}</p><small>{{ assigned.staffNo }}</small>
+            @if (!assigned.isActive) { <p class="badge">{{ i18n.t('organogram.inactiveStaff') }}</p> }
+          } @else { <p class="person-name">{{ i18n.t('organogram.vacant') }}</p> }
+          @if (node.notes) { <p class="hint">{{ node.notes }}</p> }
+          @if (canManage()) { <button class="text-button" type="button" (click)="editPosition(node)" [disabled]="locked()">{{ i18n.t('organogram.edit') }}</button> }
+          @if (children(node.id).length) { <button class="branch-toggle" type="button" [attr.aria-expanded]="!isCollapsed(node.id)" [attr.aria-controls]="'org-children-' + node.id" [attr.aria-label]="i18n.t(isCollapsed(node.id) ? 'organogram.expandPosition' : 'organogram.collapsePosition', { title: node.title })" (click)="toggleBranch(node.id)">{{ isCollapsed(node.id) ? '+' : '−' }} {{ i18n.t('organogram.directReports', { count: children(node.id).length }) }}</button> }
+        </article>
+        @if (children(node.id).length) {
+          <ng-container *ngTemplateOutlet="branch; context: { $implicit: children(node.id), groupId: 'org-children-' + node.id, closed: isCollapsed(node.id) }" />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>

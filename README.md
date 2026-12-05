@@ -51,6 +51,7 @@ All APIs validate the same signed JWT. The checked-in key is development-only; n
 | `/api/fee-invoices` | Admin, Accountant |
 | `/api/ledger` | Admin, Accountant |
 | `/api/staff` | Admin, Accountant |
+| `/api/staff/organogram` | Admin and Accountant manage; Teacher views the organization chart without financial/contact fields |
 | `/api/staff/class-register` | Admin, Accountant, and Teachers for batches they coordinate; no salary/contact data |
 | `/api/academic/teaching-options` | Admin, Accountant (class and batch identities only) |
 | `/api/academic/teacher-class-options` | Admin, Teacher, Accountant (class, batch/coordinator and subject identities) |
@@ -98,6 +99,16 @@ Deactivate staff instead of deleting them. Their payroll and payment history rem
 A teacher can cover multiple class levels and multiple batches within each class. Select the teacher, open Teaching assignments, choose the class levels and their batches, then save all assignments together. Custom academic class names are supported. A selected class with no batches records only the class assignment; it does not assign every batch. Office staff do not have teaching assignments, and a teacher's assignments must be cleared before changing their profile to office staff.
 
 Assignment changes are validated against Academic and saved atomically with the teacher's revision. Existing assignments remain readable for inactive teachers. Assignments describe teaching responsibility; actual classes are recorded and verified separately. The Accounts service forwards the caller's token to the minimal Academic teaching-options endpoint, allowing Accountants to manage assignments without broader Academic management access. Set `ServiceUrls:Academic` on Accounts when using a nonstandard Academic service address.
+
+## Organization organogram
+
+Open Teachers & staff → Organization organogram (`/staff/organogram`) to view reporting positions and their assigned employees. Admin and Accountant users can add positions, choose departments and managers, assign existing staff, and save all structure changes together. Teacher users have a read-only view with position information, staff names and staff numbers, without salaries, phone numbers, or payroll data.
+
+Add positions manually or load the editable starting template. The template is a draft until Save all changes is used; it does not create employees or assume the organization's real reporting relationships. A position can be vacant, and an employee may hold more than one position. Search and branch controls help navigate the chart. Printing includes the complete saved active hierarchy, regardless of collapsed branches.
+
+Archive saved positions instead of deleting them. Reassign or archive active children before archiving their manager's position. An existing assignment to an inactive employee remains visible with an inactive label, while new assignments require active staff. Position titles and reporting lines are independent of payroll contracts and Academic's batch-coordinator assignments.
+
+The server validates the complete hierarchy, rejecting missing parents, reporting cycles, excessive depth, and omitted existing positions. All changes commit atomically against one organization revision. A saved request key can be retried safely, and a later edit is preserved when an earlier request is replayed. Each successful change records who saved it and when. Schema initialization adds the chart tables without replacing staff or financial records.
 
 ## Teacher class attendance
 

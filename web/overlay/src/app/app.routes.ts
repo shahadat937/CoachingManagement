@@ -6,6 +6,7 @@ import { financeUnsavedGuard } from './features/finance/finance.guard';
 import { staffUnsavedGuard } from './features/staff/staff.guard';
 import { teacherAttendanceGuard } from './features/teacher-attendance/teacher-attendance.guard';
 import { ledgerUnsavedGuard } from './features/ledger/ledger.guard';
+import { organogramUnsavedGuard } from './features/organogram/organogram.guard';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./features/auth/pages/login.component').then((m) => m.LoginComponent) },
@@ -41,6 +42,7 @@ export const routes: Routes = [
       { path: 'finance/expenses', title: 'Expense vouchers', canActivate: [roleGuard], canDeactivate: [ledgerUnsavedGuard], data: { roles: ['Admin', 'Accountant'] }, loadComponent: () => import('./features/ledger/pages/expenses-page.component').then((m) => m.ExpensesPageComponent) },
       { path: 'finance/ledger', title: 'Organization ledger', canActivate: [roleGuard], canDeactivate: [ledgerUnsavedGuard], data: { roles: ['Admin', 'Accountant'] }, loadComponent: () => import('./features/ledger/pages/ledger-report-page.component').then((m) => m.LedgerReportPageComponent) },
       { path: 'finance', title: 'Finance', canActivate: [roleGuard], canDeactivate: [financeUnsavedGuard], data: MODULE_DATA['finance'], loadComponent: () => import('./features/finance/pages/finance-page.component').then((m) => m.FinancePageComponent) },
+      { path: 'staff/organogram', title: 'Organization organogram', canActivate: [roleGuard], canDeactivate: [organogramUnsavedGuard], data: { roles: ['Admin', 'Teacher', 'Accountant'] }, loadComponent: () => import('./features/organogram/pages/organogram-page.component').then((m) => m.OrganogramPageComponent) },
       { path: 'staff/attendance', title: 'Teacher class attendance', canActivate: [roleGuard], canDeactivate: [teacherAttendanceGuard], data: { roles: ['Admin', 'Teacher', 'Accountant'] }, loadComponent: () => import('./features/teacher-attendance/pages/teacher-attendance-page.component').then((m) => m.TeacherAttendancePageComponent) },
       { path: 'staff', title: 'Teachers & staff', canActivate: [roleGuard], canDeactivate: [staffUnsavedGuard], data: { roles: ['Admin', 'Accountant'] }, loadComponent: () => import('./features/staff/pages/staff-page.component').then((m) => m.StaffPageComponent) },
       { path: 'devices', title: 'Devices', canActivate: [roleGuard], data: MODULE_DATA['devices'], loadComponent: () => import('./features/workspace/pages/module-page.component').then((m) => m.ModulePageComponent) },
