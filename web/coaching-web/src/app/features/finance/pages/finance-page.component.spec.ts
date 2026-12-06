@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { signal } from '@angular/core';
@@ -37,7 +39,7 @@ describe('Finance workflow', () => {
     api.create.and.returnValue(of(detail('new-invoice')));
     api.recordPayment.and.returnValue(of(detail()));
     api.cancel.and.returnValue(of({ ...detail(), invoice: { ...detail().invoice, isCancelled: true, status: 'Cancelled', balance: 0, cancelReason: 'Issued by mistake' } }));
-    await TestBed.configureTestingModule({ imports: [FinancePageComponent], providers: [provideRouter([]), { provide: FinanceApi, useValue: api }, { provide: AuthFacade, useValue: { session: signal({ user: { role: 'Admin' } }) } }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [FinancePageComponent], providers: [{ provide: AccessFacade, useValue: createAccessStub(() => TestBed.inject(AuthFacade).session()?.user.role ?? 'Admin') }, provideRouter([]), { provide: FinanceApi, useValue: api }, { provide: AuthFacade, useValue: { session: signal({ user: { role: 'Admin' } }) } }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(FinancePageComponent);
     component = fixture.componentInstance;
@@ -287,4 +289,14 @@ describe('Finance workflow', () => {
     expect(write.calls.mostRecent().args[0]).toContain('RCPT-one');
     expect(write.calls.mostRecent().args[0]).not.toContain('RCPT-two');
   });
+  it('blocks collection and invoice mutations for a role with View only', () => {
+    const access = TestBed.inject(AccessFacade) as unknown as ReturnType<typeof createAccessStub>;
+    access.overrides.set(['fee-collections.view']);
+    component.createInvoice(); component.recordPayment(); component.openCancel(); component.cancelInvoice();
+    expect(api.create).not.toHaveBeenCalled(); expect(api.recordPayment).not.toHaveBeenCalled(); expect(api.cancel).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    const createPanel = fixture.nativeElement.querySelector('.create-panel') as HTMLElement;
+    expect(createPanel.style.display).toBe('none');
+  });
+
 });

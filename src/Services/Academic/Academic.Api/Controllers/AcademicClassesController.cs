@@ -11,12 +11,14 @@ namespace Coaching.Academic.Api.Controllers;
 public sealed class AcademicClassesController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = AuthorizationPolicies.AcademicRead)]
+    [RequireAnyPermission("academics.view", "students.view", "student-attendance.view", "exams.view")]
+    [Authorize]
     public async Task<IActionResult> List(CancellationToken ct) =>
         Ok(await sender.Send(new ListAcademicClassesQuery(), ct));
 
     [HttpPost]
-    [Authorize(Policy = AuthorizationPolicies.AcademicWrite)]
+    [RequirePermission("academics", "create")]
+    [Authorize]
     public async Task<IActionResult> Create(CreateAcademicClassRequest request, CancellationToken ct)
     {
         try

@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -10,7 +12,7 @@ import { selectError, selectLoading, selectRows } from '../store/attendance.redu
 @Component({
   selector: 'app-session-attendance',
   standalone: true,
-  imports: [AsyncPipe, RouterLink],
+  imports: [AccessDirective, AsyncPipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; } .back { color: #675feb; display: inline-flex; font-size: .76rem; font-weight: 750; margin-bottom: .75rem; text-decoration: none; } .head { align-items: end; display: flex; gap: 1rem; justify-content: space-between; margin-bottom: 1.4rem; } .eyebrow { color: #7169eb; font-size: .7rem; font-weight: 800; letter-spacing: .09em; margin: 0 0 .4rem; text-transform: uppercase; } h1 { color: #162945; font-size: clamp(1.45rem, 3vw, 2rem); letter-spacing: -.045em; margin: 0; } .head p:not(.eyebrow) { color: #7d8ba2; font-size: .8rem; margin: .42rem 0 0; } .live { align-items: center; background: #e9f8f3; border-radius: 100px; color: #168463; display: inline-flex; font-size: .7rem; font-weight: 800; gap: .4rem; padding: .42rem .65rem; } .live::before { background: currentColor; border-radius: 50%; content: ''; height: .42rem; width: .42rem; }
@@ -29,7 +31,7 @@ import { selectError, selectLoading, selectRows } from '../store/attendance.redu
           @if (rows.length) {
             <table><thead><tr><th>{{ i18n.t('attendance.student') }}</th><th>{{ i18n.t('attendance.status') }}</th><th>{{ i18n.t('attendance.source') }}</th><th>{{ i18n.t('attendance.markedAt') }}</th><th>{{ i18n.t('attendance.correctMark') }}</th></tr></thead><tbody>
               @for (row of rows; track row.studentId) {
-                <tr><td class="student-id">{{ row.studentId }}</td><td><span class="status" [class]="row.status">{{ statusLabel(row.status) }}</span></td><td class="source">{{ sourceLabel(row.source) }}</td><td>{{ formatTime(row.markedAt) }}</td><td><div class="actions">@for (status of statuses; track status) { <button type="button" (click)="mark(row.studentId, status)" [disabled]="row.status === status">{{ statusLabel(status) }}</button> }</div></td></tr>
+                <tr><td class="student-id">{{ row.studentId }}</td><td><span class="status" [class]="row.status">{{ statusLabel(row.status) }}</span></td><td class="source">{{ sourceLabel(row.source) }}</td><td>{{ formatTime(row.markedAt) }}</td><td><div class="actions">@for (status of statuses; track status) { <button type="button" (click)="mark(row.studentId, status)" [disabled]="row.status === status" [appAccess]="'student-attendance.edit'">{{ statusLabel(status) }}</button> }</div></td></tr>
               }
             </tbody></table>
           } @else { <p class="empty">{{ i18n.t('attendance.empty') }}</p> }
@@ -39,6 +41,7 @@ import { selectError, selectLoading, selectRows } from '../store/attendance.redu
   `,
 })
 export class SessionAttendanceComponent implements OnInit {
+  readonly access = inject(AccessFacade);
   readonly sessionId = input.required<string>();
   readonly i18n = inject(I18nService);
   private readonly store = inject(Store);
@@ -52,6 +55,7 @@ export class SessionAttendanceComponent implements OnInit {
   }
 
   mark(studentId: string, status: AttendanceStatus): void {
+    if (!(this.access.can('student-attendance.edit'))) return;
     this.store.dispatch(AttendanceActions.mark({ sessionId: this.sessionId(), studentId, status }));
   }
 

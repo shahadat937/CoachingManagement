@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -19,11 +21,12 @@ interface PositionDraft {
 }
 
 @Component({
-  selector: 'app-organogram-page', standalone: true, imports: [FormsModule, NgTemplateOutlet],
+  selector: 'app-organogram-page', standalone: true, imports: [AccessDirective, FormsModule, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organogram-page.component.html', styleUrl: './organogram-page.component.scss',
 })
 export class OrganogramPageComponent {
+  readonly access = inject(AccessFacade);
   readonly i18n = inject(I18nService);
   private readonly api = inject(OrganogramApi);
   private readonly destroyRef = inject(DestroyRef);
@@ -45,7 +48,7 @@ export class OrganogramPageComponent {
   private attempt: SaveOrgChartRequest | null = null;
   private scrollTimer: ReturnType<typeof setTimeout> | null = null;
   readonly locked = computed(() => this.loading() || this.saving() || this.uncertain());
-  readonly canManage = computed(() => this.chart()?.canManage === true);
+  readonly canManage = computed(() => this.chart()?.canManage === true && ['organogram.create', 'organogram.edit', 'organogram.status'].some((permission) => this.access.can(permission)));
   readonly staff = computed(() => this.chart()?.staff ?? []);
   readonly staffMap = computed(() => new Map(this.staff().map((person) => [person.id, person])));
   readonly activePositions = computed(() => this.positions().filter((position) => position.isActive));
@@ -119,10 +122,12 @@ export class OrganogramPageComponent {
   }
 
   setDraft<K extends keyof PositionDraft>(key: K, value: PositionDraft[K]): void {
+    if (!this.access.can(this.draft().id ? key === 'isActive' ? 'organogram.status' : 'organogram.edit' : 'organogram.create')) return;
     if (this.canManage() && !this.locked()) this.draft.update((draft) => ({ ...draft, [key]: value }));
   }
 
   editPosition(position: OrgPosition): void {
+    if (!((['organogram.edit','organogram.status']).some((permission) => this.access.can(permission)))) return;
     if (!this.canManage() || this.locked()) return;
     if (this.formDirty()) { this.showError('organogram.error.editorPending'); return; }
     const draft: PositionDraft = { id: position.id, title: position.title, department: position.department ?? '', parentId: position.parentId ?? '',
@@ -136,6 +141,7 @@ export class OrganogramPageComponent {
   }
 
   applyPosition(): boolean {
+    if (!(this.access.can(this.draft().id ? ['organogram.edit','organogram.status'] : 'organogram.create'))) return false;
     if (!this.canManage() || this.locked()) return false;
     const draft = this.draft();
     if (!/^\d+$/.test(draft.sortOrder.trim())) { this.showError('organogram.error.position'); return false; }
@@ -148,6 +154,7 @@ export class OrganogramPageComponent {
   }
 
   setPositionActive(position: OrgPosition, isActive: boolean): void {
+    if (!(this.access.can('organogram.status'))) return;
     if (!this.canManage() || this.locked()) return;
     if (this.formDirty() || this.draft().id) { this.showError('organogram.error.editorPending'); return; }
     const updated = this.positions().map((item) => item.id === position.id ? { ...item, isActive } : item);
@@ -157,6 +164,7 @@ export class OrganogramPageComponent {
   }
 
   removeDraftPosition(position: OrgPosition): void {
+    if (!(this.access.can('organogram.create'))) return;
     if (!this.canManage() || this.locked() || this.savedIds().has(position.id)) return;
     if (this.formDirty() || this.draft().id) { this.showError('organogram.error.editorPending'); return; }
     if (this.positions().some((item) => item.parentId === position.id)) { this.showError('organogram.error.hasChildren'); return; }
@@ -164,6 +172,7 @@ export class OrganogramPageComponent {
   }
 
   useTemplate(): void {
+    if (!(this.access.can('organogram.create'))) return;
     if (!this.canManage() || this.locked() || this.positions().length || this.formDirty()) return;
     const ids = Array.from({ length: 7 }, () => crypto.randomUUID());
     const titles = ['director', 'academicCoordinator', 'teacher', 'seniorTeacher', 'officeAdministrator', 'accountant', 'officeStaff'];

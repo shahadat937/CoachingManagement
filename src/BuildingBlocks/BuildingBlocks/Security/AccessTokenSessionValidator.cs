@@ -25,11 +25,14 @@ public sealed class HttpAccessTokenSessionValidator(IHttpClientFactory clients) 
             using var response = await clients.CreateClient(ClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!response.IsSuccessStatusCode) return false;
             var state = await response.Content.ReadFromJsonAsync<SessionState>(cancellationToken: ct);
-            return state?.Active == true;
+            if (state?.Active != true || state.BaseRole is null || !AppRoles.All.Contains(state.BaseRole)
+                || state.Permissions is null || state.Permissions.Any(permission => !PermissionCatalog.IsKnown(permission))) return false;
+            principal.SetCurrentAccess(state.BaseRole, state.Permissions);
+            return true;
         }
         catch (HttpRequestException) { return false; }
         catch (OperationCanceledException) { return false; }
         catch (JsonException) { return false; }
     }
-    private sealed record SessionState(bool Active);
+    private sealed record SessionState(bool Active, string? BaseRole, string[]? Permissions);
 }

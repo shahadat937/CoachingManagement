@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -41,7 +43,7 @@ describe('Teachers and staff workflow', () => {
     api.teachingOptions.and.returnValue(of({ classes: [], batches: [] }));
     api.teachingAssignments.and.callFake((id) => of({ staff: staff({ id }), assignments: [] }));
     api.saveTeachingAssignments.and.returnValue(of({ staff: staff({ revision: 1 }), assignments: [] }));
-    await TestBed.configureTestingModule({ imports: [StaffPageComponent], providers: [provideRouter([]), { provide: StaffApi, useValue: api }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [StaffPageComponent], providers: [{ provide: AccessFacade, useValue: createAccessStub() }, provideRouter([]), { provide: StaffApi, useValue: api }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(StaffPageComponent); component = fixture.componentInstance; fixture.detectChanges();
     component.selectStaff('staff-1'); component.selectPayroll('payroll-1');

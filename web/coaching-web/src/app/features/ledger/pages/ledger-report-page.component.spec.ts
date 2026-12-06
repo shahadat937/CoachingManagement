@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -18,7 +20,7 @@ describe('Organization ledger report', () => {
     api.heads.and.returnValue(of([]));
     api.opening.and.returnValue(of({ current: null, history: [] }));
     api.report.and.callFake((filter) => of(reportFor(filter)));
-    await TestBed.configureTestingModule({ imports: [LedgerReportPageComponent], providers: [provideRouter([]), { provide: LedgerApi, useValue: api }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [LedgerReportPageComponent], providers: [{ provide: AccessFacade, useValue: createAccessStub() }, provideRouter([]), { provide: LedgerApi, useValue: api }] }).compileComponents();
     fixture = TestBed.createComponent(LedgerReportPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();

@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -14,14 +16,15 @@ interface PaymentDraft { amount: string; paidOn: string; method: PaymentMethod; 
 @Component({
   selector: 'app-finance-page',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [AccessDirective, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './finance-page.component.html',
   styleUrl: './finance-page.component.scss',
 })
 export class FinancePageComponent implements OnInit {
+  readonly access = inject(AccessFacade);
   private readonly auth = inject(AuthFacade);
-  readonly canManageExpenses = computed(() => ['Admin', 'Accountant'].includes(this.auth.session()?.user.role ?? ''));
+  readonly canManageExpenses = computed(() => ['expense-heads.view', 'expenses.view', 'ledger.view'].some((permission) => this.access.can(permission)));
   readonly i18n = inject(I18nService);
   private readonly api = inject(FinanceApi);
   private readonly destroyRef = inject(DestroyRef);
@@ -204,6 +207,7 @@ export class FinancePageComponent implements OnInit {
   }
 
   createInvoice(): void {
+    if (!(this.access.can('fee-collections.create'))) return;
     if (this.busy() || !this.canLeaveDetail()) return;
     const student = this.selectedStudent();
     const title = normalized(this.title);
@@ -247,6 +251,7 @@ export class FinancePageComponent implements OnInit {
   }
 
   recordPayment(): void {
+    if (!(this.access.can('fee-collections.create'))) return;
     const detail = this.detail();
     if (!detail || this.busy() || this.detailLoading() || !this.canCollect()) return;
     const draft = this.payment();
@@ -286,12 +291,14 @@ export class FinancePageComponent implements OnInit {
   discardPayment(): void { if (!this.busy() && !this.paymentUncertain()) this.resetPayment(); }
 
   openCancel(): void {
+    if (!(this.access.can('fee-collections.status'))) return;
     const invoice = this.detail()?.invoice;
     if (this.busy() || this.detailLoading() || !invoice || invoice.paidAmount > 0 || invoice.isCancelled || !this.canLeaveDetail()) return;
     this.cancelOpen = true;
   }
 
   cancelInvoice(): void {
+    if (!(this.access.can('fee-collections.status'))) return;
     const invoice = this.detail()?.invoice;
     if (this.busy() || this.detailLoading() || !invoice || invoice.paidAmount > 0 || invoice.isCancelled || !this.canLeaveDetail()) return;
     const reason = normalized(this.cancelReason);

@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -12,11 +14,12 @@ interface ScheduleDraft { teacherId: string; classLevel: string; batchId: string
 interface AttendanceDraft { status: TeacherClassStatus; arrivalTime: string; notes: string; }
 
 @Component({
-  selector: 'app-teacher-attendance-page', standalone: true, imports: [FormsModule],
+  selector: 'app-teacher-attendance-page', standalone: true, imports: [AccessDirective, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './teacher-attendance-page.component.html', styleUrl: './teacher-attendance-page.component.scss',
 })
 export class TeacherAttendancePageComponent implements OnInit {
+  readonly access = inject(AccessFacade);
   readonly i18n = inject(I18nService);
   private readonly api = inject(TeacherAttendanceApi);
   private readonly route = inject(ActivatedRoute);
@@ -110,6 +113,7 @@ export class TeacherAttendancePageComponent implements OnInit {
   }
   changePage(page: number): void { if (!this.locked() && !this.loading() && this.canLeaveDrafts() && page >= 1 && page <= (this.page()?.totalPages ?? 1)) this.loadClasses(page); }
   startSchedule(): void {
+    if (!(this.access.can('teacher-attendance.create'))) return;
     if (this.locked() || !this.canLeaveDrafts()) return;
     const draft = { ...emptySchedule(), teacherId: this.filters.teacherId };
     this.schedule.set(draft); this.scheduleBaseline.set(JSON.stringify(draft)); this.scheduleOpen.set(true); this.scheduleAttempt = null; this.clearFeedback();
@@ -131,6 +135,7 @@ export class TeacherAttendancePageComponent implements OnInit {
   }
   discardSchedule(): void { if (!this.locked()) { this.scheduleOpen.set(false); this.scheduleAttempt = null; ++this.choicesVersion; this.choicesLoading.set(false); } }
   saveSchedule(): void {
+    if (!(this.access.can('teacher-attendance.create'))) return;
     if (this.busy() || this.attendanceDirty()) return;
     if (!this.scheduleUncertain()) {
       const draft = this.schedule();
@@ -163,10 +168,11 @@ export class TeacherAttendancePageComponent implements OnInit {
     if (!this.locked() && !this.detailLoading() && this.canMark()) this.attendance.update((draft) => ({ ...draft, [field]: value,
       ...(field === 'status' && !['Present', 'Late'].includes(value) ? { arrivalTime: '' } : {}) }));
   }
-  canMark(): boolean { const row = this.selected(); return !!row && !row.isCompleted && !row.isPayrollLocked && !row.payrollId; }
-  canConfirm(): boolean { const row = this.selected(); return !!row && !row.isCompleted && !row.isPayrollLocked && !row.payrollId && ['Present', 'Late'].includes(row.status) && hasEnded(row); }
+  canMark(): boolean { const row = this.selected(); return this.access.can('teacher-attendance.edit') && !!row && !row.isCompleted && !row.isPayrollLocked && !row.payrollId; }
+  canConfirm(): boolean { const row = this.selected(); return this.access.can('teacher-attendance.status') && !!row && !row.isCompleted && !row.isPayrollLocked && !row.payrollId && ['Present', 'Late'].includes(row.status) && hasEnded(row); }
   discardAttendance(): void { if (!this.locked() && this.selected()) this.resetAttendance(this.selected()!); }
   saveAttendance(): void {
+    if (!(this.access.can('teacher-attendance.edit'))) return;
     const row = this.selected(); const draft = this.attendance();
     if (!row || this.locked() || this.detailLoading() || !this.canMark() || this.scheduleDirty()) return;
     if (!this.statuses.includes(draft.status) || (draft.arrivalTime && !validTime(draft.arrivalTime)) || draft.notes.trim().length > 500
@@ -178,6 +184,7 @@ export class TeacherAttendancePageComponent implements OnInit {
     });
   }
   confirmClass(): void {
+    if (!(this.access.can('teacher-attendance.status'))) return;
     const row = this.selected(); if (!row || this.locked() || this.detailLoading() || !this.canConfirm() || !this.canLeaveDrafts()) return;
     this.confirming.set(true); ++this.detailVersion; this.clearFeedback();
     this.api.confirm(row.id, row.revision).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -186,6 +193,7 @@ export class TeacherAttendancePageComponent implements OnInit {
     });
   }
   reopenClass(): void {
+    if (!(this.access.can('teacher-attendance.status'))) return;
     const row = this.selected(); const reason = this.reopenReason.trim();
     if (!row || !row.isCompleted || row.isPayrollLocked || row.payrollId || this.locked() || !this.canLeaveDrafts(true)) return;
     if (reason.length < 2 || reason.length > 500) { this.showError('teacherAttendance.error.reason'); return; }

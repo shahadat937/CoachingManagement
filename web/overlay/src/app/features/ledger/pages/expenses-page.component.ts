@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -9,8 +11,9 @@ import { CreateExpenseRequest, Expense, ExpenseFilter, ExpensePage, LedgerHead, 
 import { dateRange, dhakaToday, escapeHtml, isAmbiguous, parseMoney, printHtml, problemMessage, validDate } from '../ledger.helpers';
 
 interface ExpenseDraft { headId: string; amount: string; paidOn: string; method: LedgerMethod; payee: string; description: string; reference: string; notes: string; }
-@Component({ selector: 'app-expenses-page', standalone: true, imports: [FormsModule, RouterLink], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './expenses-page.component.html', styleUrl: '../ledger-shared.scss' })
+@Component({ selector: 'app-expenses-page', standalone: true, imports: [AccessDirective, FormsModule, RouterLink], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './expenses-page.component.html', styleUrl: '../ledger-shared.scss' })
 export class ExpensesPageComponent {
+  readonly access = inject(AccessFacade);
   readonly i18n = inject(I18nService);
   private readonly api = inject(LedgerApi);
   private readonly destroyRef = inject(DestroyRef);
@@ -70,6 +73,10 @@ export class ExpensesPageComponent {
     });
   }
   loadOpening(): void {
+    if (!this.access.can('ledger.view')) {
+      ++this.openingVersion; this.openingAsOf.set(null); this.openingLoading.set(false); this.openingFailed.set(false);
+      return;
+    }
     if (this.locked()) return;
     const version = ++this.openingVersion; this.openingLoading.set(true); this.openingFailed.set(false);
     this.api.opening().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -96,6 +103,7 @@ export class ExpensesPageComponent {
   changePage(page: number): void { if (!this.loading() && page >= 1 && page <= (this.page()?.totalPages || 1)) this.loadExpenses(page); }
 
   saveExpense(): void {
+    if (!(this.access.can('expenses.create'))) return;
     if (this.busy() || this.voidUncertain()) return;
     if (this.voidReason.trim()) { this.error.set(this.i18n.t('ledger.error.voidDraft')); return; }
     if (!this.uncertain()) {
@@ -133,6 +141,7 @@ export class ExpensesPageComponent {
     });
   }
   voidExpense(): void {
+    if (!(this.access.can('expenses.status'))) return;
     const row = this.selected();
     if (!row || this.busy() || this.uncertain() || row.isVoided) return;
     if (!this.voidUncertain()) {

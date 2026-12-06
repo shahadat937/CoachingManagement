@@ -14,7 +14,8 @@ public sealed record OrgChartDto(int Revision, IReadOnlyList<OrgPositionDto> Pos
     IReadOnlyList<OrgStaffReference> Staff, DateTimeOffset? LastUpdatedAt, string? LastUpdatedByName, bool CanManage);
 public sealed record OrgPositionInput(Guid Id, string? Title, string? Department, Guid? ParentId, Guid? StaffId,
     int SortOrder, bool IsActive, string? Notes);
-public sealed record OrgChartActor(Guid Id, string Name);
+public sealed record OrgChartActor(Guid Id, string Name, bool CanCreate = true, bool CanEdit = true, bool CanChangeStatus = true);
+public sealed class OrganogramAccessException : Exception;
 
 public sealed record GetOrganogramQuery(bool CanManage) : IRequest<OrgChartDto>;
 public sealed class GetOrganogramHandler(IOrganogramStore store) : IRequestHandler<GetOrganogramQuery, OrgChartDto>
@@ -45,6 +46,7 @@ public sealed class SaveOrganogramHandler(IOrganogramStore store, TimeProvider c
             if (command.Revision < 0 || command.Revision != state.Revision || state.Revision == int.MaxValue)
                 throw new FinanceConflictException("The organization chart changed. Reload it before saving again.");
             var positions = await store.PositionsForUpdateAsync(ct);
+            OrganogramRules.ValidateAccess(input, positions, command.Actor);
             var incomingIds = input.Select(item => item.Id).ToHashSet();
             if (positions.Any(item => !incomingIds.Contains(item.Id)))
                 throw new FinanceConflictException("Keep existing positions in the chart. Archive a position instead of removing it.");
@@ -94,6 +96,24 @@ public sealed class SaveOrganogramHandler(IOrganogramStore store, TimeProvider c
 
 public static class OrganogramRules
 {
+    public static void ValidateAccess(IReadOnlyList<OrgPositionInput> incoming, IReadOnlyList<OrgPosition> saved, OrgChartActor actor)
+    {
+        var originals = saved.ToDictionary(position => position.Id);
+        foreach (var item in incoming)
+        {
+            if (!originals.TryGetValue(item.Id, out var original))
+            {
+                if (!actor.CanCreate || (!item.IsActive && !actor.CanChangeStatus)) throw new OrganogramAccessException();
+                continue;
+            }
+            if (original.IsActive != item.IsActive && !actor.CanChangeStatus) throw new OrganogramAccessException();
+            var changed = original.Title != item.Title || original.Department != item.Department
+                || original.ParentId != item.ParentId || original.StaffId != item.StaffId
+                || original.SortOrder != item.SortOrder || original.Notes != item.Notes;
+            if (changed && !actor.CanEdit) throw new OrganogramAccessException();
+        }
+    }
+
     public static IReadOnlyList<OrgPositionInput> Normalize(IReadOnlyList<OrgPositionInput>? positions)
     {
         if (positions is null || positions.Count > 500 || positions.Any(item => item is null))

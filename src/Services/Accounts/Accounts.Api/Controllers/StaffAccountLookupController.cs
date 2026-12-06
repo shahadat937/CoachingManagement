@@ -8,7 +8,7 @@ namespace Coaching.Accounts.Api.Controllers;
 
 [ApiController]
 [Route("api/staff/account-lookup")]
-[Authorize(Policy = AuthorizationPolicies.UserManagement)]
+[RequirePermission("user-accounts", "view")]
 public sealed class StaffAccountLookupController(ISender sender) : ControllerBase
 {
     [HttpGet]

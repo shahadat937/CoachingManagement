@@ -11,7 +11,8 @@ namespace Coaching.Academic.Api.Controllers;
 public sealed class AcademicSetupController(ISender sender) : ControllerBase
 {
     [HttpPost]
-    [Authorize(Policy = AuthorizationPolicies.AcademicWrite)]
+    [RequirePermission("academics", "create")]
+    [Authorize]
     public async Task<IActionResult> Save(CreateAcademicSetupRequest request, CancellationToken ct)
     {
         try

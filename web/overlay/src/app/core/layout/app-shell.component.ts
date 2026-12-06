@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthFacade } from '../auth/auth.facade';
-import { homePathForRole } from '../auth/auth.models';
+import { AccessFacade } from '../access/access.facade';
 import { I18nService } from '../i18n/i18n.service';
-import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, hasRole, NavigationGroup, NavigationIcon } from '../navigation/navigation';
+import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, NavigationItem, NavigationGroup, NavigationIcon } from '../navigation/navigation';
 
 @Component({
   selector: 'app-shell',
@@ -150,13 +150,14 @@ import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, hasRole, NavigationGroup, Naviga
             </div>
           </div>
         </header>
-        <section class="view"><router-outlet /></section>
+        <section class="view">@if (access.failed()) { <p class="access-notice" role="alert">{{ i18n.t('accessControl.error.permissions') }} <button type="button" (click)="retryAccess()">{{ i18n.t('accessControl.retry') }}</button></p> }<router-outlet /></section>
       </main>
     </div>
   `,
 })
 export class AppShellComponent {
   private readonly auth = inject(AuthFacade);
+  readonly access = inject(AccessFacade);
   private readonly router = inject(Router);
   readonly i18n = inject(I18nService);
 
@@ -164,11 +165,11 @@ export class AppShellComponent {
   readonly profileOpen = signal(false);
   readonly session = this.auth.session;
   readonly navigation = computed(() => APP_NAVIGATION.filter((item) =>
-    hasRole(this.session()?.user.role, item.roles)));
-  readonly homePath = computed(() => homePathForRole(this.session()?.user.role));
+    this.allowed(item)));
+  readonly homePath = computed(() => (this.access.currentSnapshot()?.baseRole ?? this.session()?.user.baseRole ?? this.session()?.user.role) === 'Student' && this.access.can('student-portal.view') ? '/portal' : '/dashboard');
   readonly overview = computed(() => this.navigation().find((item) => item.path === this.homePath()));
   readonly navigationGroups = computed(() => APP_NAVIGATION_GROUPS
-    .map((group) => ({ ...group, items: group.items.filter((item) => hasRole(this.session()?.user.role, item.roles)) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => this.allowed(item)) }))
     .filter((group) => group.items.length > 0));
   private readonly currentUrl = signal(this.router.url);
   private readonly moduleExpansion = signal<Record<string, boolean>>({});
@@ -179,7 +180,7 @@ export class AppShellComponent {
       .sort((a, b) => b.path.length - a.path.length)[0]?.path;
   });
   readonly userName = computed(() => this.session()?.user.fullName || this.i18n.t('app.name'));
-  readonly roleLabel = computed(() => this.i18n.t(`roles.${this.session()?.user.role || 'Member'}`));
+  readonly roleLabel = computed(() => this.labelRole(this.session()?.user.role || 'Member'));
   readonly initials = computed(() => this.userName().split(' ').filter(Boolean).slice(0, 2)
     .map((part) => part[0]).join('').toUpperCase() || 'CA');
   readonly today = computed(() => this.i18n.formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }));
@@ -194,6 +195,14 @@ export class AppShellComponent {
       }
     });
   }
+
+  private allowed(item: NavigationItem): boolean {
+    if (item.path === '/portal' && (this.access.currentSnapshot()?.baseRole ?? this.session()?.user.baseRole ?? this.session()?.user.role) !== 'Student') return false;
+    return !item.permission || this.access.can(item.permission);
+  }
+  private labelRole(role: string): string { const key = 'roles.' + role; const label = this.i18n.t(key); return label === key ? role : label; }
+
+  retryAccess(): void { this.access.refresh().subscribe({ error: () => undefined }); }
 
   isModuleActive(group: NavigationGroup): boolean {
     return group.items.some((item) => item.path === this.activePath());

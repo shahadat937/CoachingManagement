@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
@@ -45,7 +47,7 @@ describe('Teacher class attendance workflow', () => {
     api.schedule.and.returnValue(of(row())); api.mark.and.returnValue(of(row({ status: 'Present', revision: 3 })));
     api.confirm.and.returnValue(of(row({ status: 'Present', isCompleted: true, verifiedAt: '2020-04-10T05:00:00Z', verifiedByName: 'Coordinator', revision: 4 })));
     api.reopen.and.returnValue(of(row({ status: 'Present', revision: 5 })));
-    await TestBed.configureTestingModule({ imports: [TeacherAttendancePageComponent], providers: [{ provide: TeacherAttendanceApi, useValue: api }, { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ month, teacherId: 'teacher-1' }) } } }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [TeacherAttendancePageComponent], providers: [{ provide: AccessFacade, useValue: createAccessStub() }, { provide: TeacherAttendanceApi, useValue: api }, { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ month, teacherId: 'teacher-1' }) } } }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(TeacherAttendancePageComponent); component = fixture.componentInstance; fixture.detectChanges();
   });

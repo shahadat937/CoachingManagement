@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -7,8 +9,9 @@ import { LedgerApi } from '../data/ledger.api';
 import { CreateHeadRequest, LedgerHead } from '../data/ledger.models';
 import { isAmbiguous, problemMessage } from '../ledger.helpers';
 
-@Component({ selector: 'app-expense-heads-page', standalone: true, imports: [FormsModule, RouterLink], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './expense-heads-page.component.html', styleUrl: '../ledger-shared.scss' })
+@Component({ selector: 'app-expense-heads-page', standalone: true, imports: [AccessDirective, FormsModule, RouterLink], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './expense-heads-page.component.html', styleUrl: '../ledger-shared.scss' })
 export class ExpenseHeadsPageComponent {
+  readonly access = inject(AccessFacade);
   readonly i18n = inject(I18nService);
   private readonly api = inject(LedgerApi);
   private readonly destroyRef = inject(DestroyRef);
@@ -29,8 +32,9 @@ export class ExpenseHeadsPageComponent {
   constructor() { this.loadHeads(); }
 
   headName(head: LedgerHead): string { return head.isSystem ? this.i18n.t('ledger.head.' + head.code) : head.name; }
-  setName(value: string): void { if (!this.saving() && !this.uncertain()) this.draftName.set(value); }
-  setActive(value: boolean): void { if (!this.saving() && !this.uncertain()) this.draftActive.set(value); }
+  setName(value: string): void { if (!this.access.can(this.editing() ? 'expense-heads.edit' : 'expense-heads.create')) return; if (!this.saving() && !this.uncertain()) this.draftName.set(value); }
+  setActive(value: boolean): void {
+    if (!(this.access.can('expense-heads.status'))) return; if (!this.saving() && !this.uncertain()) this.draftActive.set(value); }
 
   loadHeads(): void {
     if (this.saving() || this.uncertain()) return;
@@ -43,6 +47,7 @@ export class ExpenseHeadsPageComponent {
   }
 
   edit(head: LedgerHead): void {
+    if (!((['expense-heads.edit','expense-heads.status']).some((permission) => this.access.can(permission)))) return;
     if (head.isSystem || this.saving() || this.uncertain() || !this.allowDiscard()) return;
     this.editing.set(head); this.draftName.set(head.name); this.draftActive.set(head.isActive); this.error.set(null); this.createAttempt = null;
   }
@@ -50,10 +55,12 @@ export class ExpenseHeadsPageComponent {
   discard(): void { if (!this.saving() && !this.uncertain()) this.reset(); }
 
   save(): void {
+    if (!(this.access.can(this.editing() ? ['expense-heads.edit','expense-heads.status'] : 'expense-heads.create'))) return;
     if (this.saving()) return;
     const name = this.draftName().trim().replace(/\s+/g, ' ');
     if (!this.uncertain() && (name.length < 2 || name.length > 100)) { this.error.set(this.i18n.t('ledger.error.headName')); return; }
     const edited = this.editing();
+    if (edited && ((name !== edited.name && !this.access.can('expense-heads.edit')) || (this.draftActive() !== edited.isActive && !this.access.can('expense-heads.status')))) return;
     if (!this.uncertain() && edited && !this.dirty()) return;
     this.saving.set(true); this.error.set(null); this.success.set(null); ++this.listVersion; this.loading.set(false);
     if (!edited && (!this.createAttempt || !this.uncertain())) this.createAttempt = { requestId: crypto.randomUUID(), name };

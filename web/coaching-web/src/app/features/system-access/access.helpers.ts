@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { SystemRole, SystemUser } from './data/system-access.models';
 export const SYSTEM_ROLES: SystemRole[] = ['Admin', 'Teacher', 'Student', 'Staff', 'Accountant', 'Guardian'];
-export function linkedProfileId(user: SystemUser): string { return user.role === 'Student' ? user.studentId ?? '' : user.role === 'Teacher' || user.role === 'Staff' ? user.staffId ?? '' : ''; }
+export function linkedProfileId(user: SystemUser): string { const base = user.baseRole ?? user.role; return base === 'Student' ? user.studentId ?? '' : base === 'Teacher' || base === 'Staff' ? user.staffId ?? '' : ''; }
 export function requiresProfile(role: SystemRole): boolean { return role === 'Student' || role === 'Teacher' || role === 'Staff'; }
 export function accessProblem(error: unknown): string | null {
   if (!(error instanceof HttpErrorResponse) || typeof error.error !== 'object' || !error.error) return null;

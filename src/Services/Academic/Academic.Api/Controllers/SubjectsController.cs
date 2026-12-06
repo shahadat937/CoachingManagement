@@ -12,7 +12,8 @@ namespace Coaching.Academic.Api.Controllers;
 public class SubjectsController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = AuthorizationPolicies.AcademicRead)]
+    [RequireAnyPermission("academics.view", "students.view", "student-attendance.view", "exams.view")]
+    [Authorize]
     public async Task<IActionResult> List([FromQuery] int? classLevel, CancellationToken ct)
     {
         try
@@ -26,7 +27,8 @@ public class SubjectsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Policy = AuthorizationPolicies.AcademicWrite)]
+    [RequirePermission("academics", "create")]
+    [Authorize]
     public async Task<IActionResult> Create(CreateSubjectRequest request, CancellationToken ct)
     {
         try

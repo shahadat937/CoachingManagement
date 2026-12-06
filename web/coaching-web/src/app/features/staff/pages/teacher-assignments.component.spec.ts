@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
@@ -34,7 +36,7 @@ describe('Teacher class and batch assignments', () => {
         batches: item.batchIds.map((batchId) => options.batches.find((batch) => batch.id === batchId)!).map((batch) => ({ id: batch.id, name: batch.name })),
       })),
     }));
-    await TestBed.configureTestingModule({ imports: [TeacherAssignmentsComponent], providers: [{ provide: StaffApi, useValue: api }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [TeacherAssignmentsComponent], providers: [{ provide: AccessFacade, useValue: createAccessStub() }, { provide: StaffApi, useValue: api }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(TeacherAssignmentsComponent); component = fixture.componentInstance;
     fixture.componentRef.setInput('staff', teacher()); fixture.detectChanges();

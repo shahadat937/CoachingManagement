@@ -1,4 +1,4 @@
-export type CoachingRole = 'Admin' | 'Teacher' | 'Staff' | 'Accountant' | 'Student' | 'Guardian';
+export type CoachingRole = string;
 
 export type NavigationIcon =
   | 'dashboard'
@@ -15,6 +15,7 @@ export interface NavigationItem {
   path: string;
   icon: NavigationIcon;
   roles: CoachingRole[];
+  permission?: string | string[];
   captionKey?: string;
 }
 
@@ -51,28 +52,30 @@ export interface ModuleRouteData {
   apiPath?: string;
   actionKey: string;
   roles: CoachingRole[];
+  permission?: string | string[];
   metrics: ModuleCard[];
   columns: ModuleColumn[];
   rows: ModuleRow[];
 }
 
 export const APP_NAVIGATION: NavigationItem[] = [
-  { labelKey: 'nav.overview', path: '/dashboard', icon: 'dashboard', roles: ['Admin', 'Teacher', 'Staff', 'Accountant', 'Guardian'] },
-  { labelKey: 'nav.students', path: '/students', icon: 'students', roles: ['Admin', 'Teacher', 'Staff'], captionKey: 'nav.studentsCaption' },
-  { labelKey: 'nav.academic', path: '/academic', icon: 'academic', roles: ['Admin', 'Teacher'], captionKey: 'nav.academicCaption' },
-  { labelKey: 'nav.attendance', path: '/attendance', icon: 'attendance', roles: ['Admin', 'Teacher', 'Staff'], captionKey: 'nav.attendanceCaption' },
-  { labelKey: 'nav.monthlyHistory', path: '/attendance/history', icon: 'attendance', roles: ['Admin', 'Teacher', 'Staff'], captionKey: 'nav.monthlyHistoryCaption' },
-  { labelKey: 'nav.exams', path: '/exams', icon: 'exams', roles: ['Admin', 'Teacher'], captionKey: 'nav.examsCaption' },
-  { labelKey: 'nav.finance', path: '/finance', icon: 'finance', roles: ['Admin', 'Accountant', 'Staff'], captionKey: 'nav.financeCaption' },
-  { labelKey: 'nav.staff', path: '/staff', icon: 'users', roles: ['Admin', 'Accountant'], captionKey: 'nav.staffCaption' },
-  { labelKey: 'nav.teacherAttendance', path: '/staff/attendance', icon: 'attendance', roles: ['Admin', 'Teacher', 'Accountant'], captionKey: 'nav.teacherAttendanceCaption' },
-  { labelKey: 'nav.devices', path: '/devices', icon: 'devices', roles: ['Admin'], captionKey: 'nav.devicesCaption' },
-  { labelKey: 'nav.users', path: '/users', icon: 'users', roles: ['Admin'], captionKey: 'nav.usersCaption' },
-  { labelKey: 'ledger.nav.heads', path: '/finance/expense-heads', icon: 'finance', roles: ['Admin', 'Accountant'] },
-  { labelKey: 'ledger.nav.expenses', path: '/finance/expenses', icon: 'finance', roles: ['Admin', 'Accountant'] },
-  { labelKey: 'ledger.nav.report', path: '/finance/ledger', icon: 'finance', roles: ['Admin', 'Accountant'] },
-  { labelKey: 'organogram.nav', path: '/staff/organogram', icon: 'users', roles: ['Admin', 'Teacher', 'Accountant', 'Staff'] },
-  { labelKey: 'studentPortal.nav', path: '/portal', icon: 'students', roles: ['Student'] },
+  { labelKey: 'nav.overview', path: '/dashboard', permission: 'dashboard.view', icon: 'dashboard', roles: ['Admin', 'Teacher', 'Staff', 'Accountant', 'Guardian'] },
+  { labelKey: 'nav.students', path: '/students', permission: 'students.view', icon: 'students', roles: ['Admin', 'Teacher', 'Staff'], captionKey: 'nav.studentsCaption' },
+  { labelKey: 'nav.academic', path: '/academic', permission: 'academics.view', icon: 'academic', roles: ['Admin', 'Teacher'], captionKey: 'nav.academicCaption' },
+  { labelKey: 'nav.attendance', path: '/attendance', permission: 'student-attendance.view', icon: 'attendance', roles: ['Admin', 'Teacher', 'Staff'], captionKey: 'nav.attendanceCaption' },
+  { labelKey: 'nav.monthlyHistory', path: '/attendance/history', permission: 'student-attendance.view', icon: 'attendance', roles: ['Admin', 'Teacher', 'Staff'], captionKey: 'nav.monthlyHistoryCaption' },
+  { labelKey: 'nav.exams', path: '/exams', permission: 'exams.view', icon: 'exams', roles: ['Admin', 'Teacher'], captionKey: 'nav.examsCaption' },
+  { labelKey: 'nav.finance', path: '/finance', permission: 'fee-collections.view', icon: 'finance', roles: ['Admin', 'Accountant', 'Staff'], captionKey: 'nav.financeCaption' },
+  { labelKey: 'nav.staff', path: '/staff', permission: ['employees.view', 'payroll.view'], icon: 'users', roles: ['Admin', 'Accountant'], captionKey: 'nav.staffCaption' },
+  { labelKey: 'nav.teacherAttendance', path: '/staff/attendance', permission: 'teacher-attendance.view', icon: 'attendance', roles: ['Admin', 'Teacher', 'Accountant'], captionKey: 'nav.teacherAttendanceCaption' },
+  { labelKey: 'nav.devices', path: '/devices', permission: 'devices.view', icon: 'devices', roles: ['Admin'], captionKey: 'nav.devicesCaption' },
+  { labelKey: 'nav.users', path: '/users', permission: 'user-accounts.view', icon: 'users', roles: ['Admin'], captionKey: 'nav.usersCaption' },
+  { labelKey: 'ledger.nav.heads', path: '/finance/expense-heads', permission: 'expense-heads.view', icon: 'finance', roles: ['Admin', 'Accountant'] },
+  { labelKey: 'ledger.nav.expenses', path: '/finance/expenses', permission: 'expenses.view', icon: 'finance', roles: ['Admin', 'Accountant'] },
+  { labelKey: 'ledger.nav.report', path: '/finance/ledger', permission: 'ledger.view', icon: 'finance', roles: ['Admin', 'Accountant'] },
+  { labelKey: 'organogram.nav', path: '/staff/organogram', permission: 'organogram.view', icon: 'users', roles: ['Admin', 'Teacher', 'Accountant', 'Staff'] },
+  { labelKey: 'accessControl.nav', path: '/access-control', permission: 'access-control.view', icon: 'users', roles: ['Admin'] },
+  { labelKey: 'studentPortal.nav', path: '/portal', permission: 'student-portal.view', icon: 'students', roles: ['Student'] },
 ];
 
 function groupedItem(path: string, labelKey?: string): NavigationItem {
@@ -86,7 +89,7 @@ export const APP_NAVIGATION_GROUPS: NavigationGroup[] = [
   { id: 'attendance', labelKey: 'nav.group.attendance', icon: 'attendance', items: [groupedItem('/attendance', 'nav.studentAttendance'), groupedItem('/attendance/history')] },
   { id: 'staff', labelKey: 'nav.group.staff', icon: 'users', items: [groupedItem('/staff', 'nav.staffDirectory'), groupedItem('/staff/organogram'), groupedItem('/staff/attendance')] },
   { id: 'finance', labelKey: 'nav.group.finance', icon: 'finance', items: [groupedItem('/finance'), groupedItem('/finance/expense-heads'), groupedItem('/finance/expenses'), groupedItem('/finance/ledger')] },
-  { id: 'administration', labelKey: 'nav.group.administration', icon: 'devices', items: [groupedItem('/devices'), groupedItem('/users')] },
+  { id: 'administration', labelKey: 'nav.group.administration', icon: 'devices', items: [groupedItem('/devices'), groupedItem('/users'), groupedItem('/access-control')] },
 ];
 
 const metric = (
@@ -120,6 +123,7 @@ const moduleData = (
   ...(apiPath ? { apiPath } : {}),
   actionKey: `module.${module}.action`,
   roles,
+  permission: (({ academic: 'academics', attendance: 'student-attendance', finance: 'fee-collections', users: 'user-accounts' } as Record<string, string>)[module] || module) + '.view',
   metrics,
   columns,
   rows,

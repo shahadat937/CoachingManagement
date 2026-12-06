@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -18,7 +20,7 @@ import {
 @Component({
   selector: 'app-attendance-page',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [AccessDirective, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; } * { box-sizing: border-box; }
@@ -108,7 +110,7 @@ import {
             <div class="field"><label for="attendance-end">{{ i18n.t('attendance.endTime') }}</label><input id="attendance-end" type="time" [ngModel]="endTime" (ngModelChange)="endTime = $event" [disabled]="creating()" /></div>
           </div>
           <p class="form-hint">{{ i18n.t('attendance.sessionHint') }}</p>
-          <button class="primary" type="button" (click)="createSession()" [disabled]="creating() || batchesLoading() || !batches().length || (sessionKind === 'Subject' && (subjectsLoading() || !subjects().length))">{{ creating() ? i18n.t('attendance.creatingSession') : i18n.t('attendance.createSession') }}</button>
+          <button class="primary" type="button" (click)="createSession()" [disabled]="creating() || batchesLoading() || !batches().length || (sessionKind === 'Subject' && (subjectsLoading() || !subjects().length))" [appAccess]="'student-attendance.create'">{{ creating() ? i18n.t('attendance.creatingSession') : i18n.t('attendance.createSession') }}</button>
         </div>
       </section>
 
@@ -147,8 +149,8 @@ import {
           </div>
           <div class="register-head-actions">
             @if (register(); as loadedRegister) {
-              <input #attendanceImportInput class="visually-hidden" type="file" accept=".csv,text/csv" (change)="onImportFileSelected($event)" [disabled]="savingRegister() || importReading() || !loadedRegister.rows.length" [attr.aria-label]="i18n.t('attendance.importCsvAria', { sessionName: sessionLabel(session) })" />
-              <button class="secondary register-tool" type="button" (click)="attendanceImportInput.click()" [disabled]="savingRegister() || importReading() || !loadedRegister.rows.length" [attr.aria-describedby]="!loadedRegister.rows.length ? 'attendance-roster-empty' : null">{{ importReading() ? i18n.t('attendance.importingCsv') : i18n.t('attendance.importCsv') }}</button>
+              <input #attendanceImportInput class="visually-hidden" type="file" accept=".csv,text/csv" (change)="onImportFileSelected($event)" [disabled]="savingRegister() || importReading() || !loadedRegister.rows.length" [attr.aria-label]="i18n.t('attendance.importCsvAria', { sessionName: sessionLabel(session) })" [appAccess]="'student-attendance.edit'" />
+              <button class="secondary register-tool" type="button" (click)="attendanceImportInput.click()" [appAccess]="'student-attendance.edit'" [disabled]="savingRegister() || importReading() || !loadedRegister.rows.length" [attr.aria-describedby]="!loadedRegister.rows.length ? 'attendance-roster-empty' : null">{{ importReading() ? i18n.t('attendance.importingCsv') : i18n.t('attendance.importCsv') }}</button>
               <button class="secondary register-tool" type="button" (click)="downloadImportTemplate()">{{ i18n.t('attendance.downloadImportTemplate') }}</button>
               <button class="secondary register-tool" type="button" (click)="printRegister()" [attr.aria-label]="i18n.t('attendance.printRegisterAria', { sessionName: sessionLabel(session) })"><span aria-hidden="true">⎙</span>{{ i18n.t('attendance.printRegister') }}</button>
             }
@@ -171,12 +173,12 @@ import {
           @if (activeRegister.rows.length) {
             <div class="register-actions">
               <div class="quick-actions">
-                <button type="button" (click)="setAll('Present')">{{ i18n.t('attendance.setAllPresent') }}</button>
-                <button type="button" (click)="setAll('Absent')">{{ i18n.t('attendance.setAllAbsent') }}</button>
+                <button type="button" (click)="setAll('Present')" [appAccess]="'student-attendance.edit'">{{ i18n.t('attendance.setAllPresent') }}</button>
+                <button type="button" (click)="setAll('Absent')" [appAccess]="'student-attendance.edit'">{{ i18n.t('attendance.setAllAbsent') }}</button>
                 <button type="button" (click)="clearDrafts()" [disabled]="!draftCount() || savingRegister()">{{ i18n.t('attendance.discardChanges') }}</button>
               </div>
               <p class="save-copy">{{ i18n.t(draftCount() === 1 ? 'attendance.changesReadyOne' : 'attendance.changesReadyOther', { count: draftCount() }) }}</p>
-              <button class="primary" type="button" (click)="saveRegister()" [disabled]="!draftCount() || savingRegister()">{{ savingRegister() ? i18n.t('attendance.savingRegister') : i18n.t('attendance.saveRegister') }}</button>
+              <button class="primary" type="button" (click)="saveRegister()" [disabled]="!draftCount() || savingRegister()" [appAccess]="'student-attendance.edit'">{{ savingRegister() ? i18n.t('attendance.savingRegister') : i18n.t('attendance.saveRegister') }}</button>
             </div>
             @if (importPreview(); as preview) {
               <section class="import-preview" aria-live="polite" [attr.aria-label]="i18n.t('attendance.importPreview')">
@@ -192,7 +194,7 @@ import {
                 </div>
                 @if (preview.issues.length) { <ul class="import-issues form-hint warning">@for (issue of preview.issues; track $index) { <li>{{ importIssueLabel(issue) }}</li> }@if (preview.additionalIssueCount) { <li>{{ i18n.t('attendance.importMoreIssues', { count: preview.additionalIssueCount }) }}</li> }</ul> }
                 @if (preview.marks.length) {
-                  <div class="quick-actions"><button type="button" (click)="applyImportPreview()" [disabled]="savingRegister()">{{ i18n.t(preview.marks.length === 1 ? 'attendance.importApplyOne' : 'attendance.importApplyOther', { count: preview.marks.length }) }}</button></div>
+                  <div class="quick-actions"><button type="button" (click)="applyImportPreview()" [disabled]="savingRegister()" [appAccess]="'student-attendance.edit'">{{ i18n.t(preview.marks.length === 1 ? 'attendance.importApplyOne' : 'attendance.importApplyOther', { count: preview.marks.length }) }}</button></div>
                   <p class="form-hint warning">{{ i18n.t('attendance.importSaveReminder') }} {{ i18n.t('attendance.importReplaceWarning') }}</p>
                 }
               </section>
@@ -208,7 +210,7 @@ import {
                       <td><span class="status" [class]="statusClass(displayStatus(row))">{{ statusLabel(displayStatus(row)) }}</span></td>
                       <td class="source">{{ sourceLabel(row.source) }}</td>
                       <td class="marked-at">{{ row.markedAt ? formatTime(row.markedAt) : i18n.t('attendance.notMarked') }}</td>
-                      <td><div class="mark-actions">@for (status of statuses; track status) { <button type="button" [class.selected]="displayStatus(row) === status" (click)="setStatus(row, status)" [disabled]="savingRegister()">{{ statusLabel(status) }}</button> }</div></td>
+                      <td><div class="mark-actions">@for (status of statuses; track status) { <button type="button" [class.selected]="displayStatus(row) === status" (click)="setStatus(row, status)" [disabled]="savingRegister()" [appAccess]="'student-attendance.edit'">{{ statusLabel(status) }}</button> }</div></td>
                     </tr>
                   }
                 </tbody>
@@ -227,6 +229,7 @@ import {
   `,
 })
 export class AttendancePageComponent implements OnInit {
+  readonly access = inject(AccessFacade);
   readonly i18n = inject(I18nService);
   private readonly attendanceApi = inject(AttendanceApi);
   private readonly academicApi = inject(AcademicApi);
@@ -390,6 +393,7 @@ export class AttendancePageComponent implements OnInit {
   }
 
   createSession(): void {
+    if (!(this.access.can('student-attendance.create'))) return;
     if (this.creating()) {
       return;
     }
@@ -456,6 +460,7 @@ export class AttendancePageComponent implements OnInit {
   }
 
   setStatus(row: AttendanceRegisterRow, status: AttendanceStatus): void {
+    if (!(this.access.can('student-attendance.edit'))) return;
     if (this.savingRegister()) {
       return;
     }
@@ -472,6 +477,7 @@ export class AttendancePageComponent implements OnInit {
   }
 
   setAll(status: AttendanceStatus): void {
+    if (!(this.access.can('student-attendance.edit'))) return;
     if (this.savingRegister()) {
       return;
     }
@@ -492,6 +498,7 @@ export class AttendancePageComponent implements OnInit {
   }
 
   saveRegister(): void {
+    if (!(this.access.can('student-attendance.edit'))) return;
     const session = this.selectedSession();
     const marks = Object.entries(this.drafts()).map(([studentId, status]) => ({ studentId, status }));
     if (!session || !marks.length || this.savingRegister()) {
@@ -519,6 +526,7 @@ export class AttendancePageComponent implements OnInit {
   }
 
   async onImportFileSelected(event: Event): Promise<void> {
+    if (!(this.access.can('student-attendance.edit'))) return;
     const input = event.target;
     if (!(input instanceof HTMLInputElement)) {
       return;
@@ -555,6 +563,7 @@ export class AttendancePageComponent implements OnInit {
   }
 
   applyImportPreview(): void {
+    if (!(this.access.can('student-attendance.edit'))) return;
     const preview = this.importPreview();
     const register = this.register();
     if (!preview?.marks.length || this.savingRegister()) {

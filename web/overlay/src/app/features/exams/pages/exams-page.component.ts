@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -14,12 +16,13 @@ interface MarkDraft { score: string; isAbsent: boolean; }
 @Component({
   selector: 'app-exams-page',
   standalone: true,
-  imports: [FormsModule],
+  imports: [AccessDirective, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './exams-page.component.html',
   styleUrl: './exams-page.component.scss',
 })
 export class ExamsPageComponent implements OnInit {
+  readonly access = inject(AccessFacade);
   readonly i18n = inject(I18nService);
   private readonly api = inject(ExamsApi);
   private readonly academicApi = inject(AcademicApi);
@@ -155,6 +158,7 @@ export class ExamsPageComponent implements OnInit {
   }
 
   createExam(event?: Event): void {
+    if (!(this.access.can('exams.create'))) return;
     event?.preventDefault();
     if (this.busy() || this.contextLoading() || !this.canLeaveRegister()) return;
     const title = this.title.trim().replace(/\s+/g, ' ');
@@ -196,11 +200,13 @@ export class ExamsPageComponent implements OnInit {
   absentValue(row: ExamResultRow): boolean { return this.drafts()[row.studentId]?.isAbsent ?? row.isAbsent; }
 
   setScore(row: ExamResultRow, value: string | number | null): void {
+    if (!(this.access.can('exams.edit'))) return;
     if (this.busy() || this.register()?.exam.isPublished) return;
     this.setDraft(row, { score: value === null ? '' : String(value), isAbsent: false });
   }
 
   setAbsent(row: ExamResultRow, absent: boolean): void {
+    if (!(this.access.can('exams.edit'))) return;
     if (this.busy() || this.register()?.exam.isPublished) return;
     this.setDraft(row, { score: absent ? '' : this.scoreValue(row), isAbsent: absent });
   }
@@ -227,6 +233,7 @@ export class ExamsPageComponent implements OnInit {
   }
 
   saveMarks(): void {
+    if (!(this.access.can('exams.edit'))) return;
     const register = this.register();
     if (!register || !this.draftCount() || this.busy() || register.exam.isPublished) return;
     const rosterIds = new Set(register.rows.map((row) => row.studentId));
@@ -261,6 +268,7 @@ export class ExamsPageComponent implements OnInit {
   }
 
   publishResults(): void {
+    if (!(this.access.can('exams.status'))) return;
     const register = this.register();
     if (!register || this.busy() || this.draftCount() || register.exam.isPublished) return;
     if (register.summary.pendingCount || !register.rows.length) {
@@ -283,6 +291,7 @@ export class ExamsPageComponent implements OnInit {
   }
 
   reopenResults(): void {
+    if (!(this.access.can('exams.status'))) return;
     const register = this.register();
     if (!register?.exam.isPublished || this.busy()) return;
     this.publishing.set(true);

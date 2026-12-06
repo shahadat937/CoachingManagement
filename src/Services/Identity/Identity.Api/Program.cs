@@ -52,6 +52,7 @@ using (var scope = app.Services.CreateScope())
 
 app.Services.EnsureRefreshTokenSchema();
 app.Services.EnsureUserAccessSchema();
+app.Services.EnsureRoleAccessSchema();
 
 await app.Services.SeedBootstrapAdminAsync(builder.Configuration);
 

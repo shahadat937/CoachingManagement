@@ -50,16 +50,8 @@ export class AcademicApi {
   }
 
   coordinators(): Observable<AcademicCoordinator[]> {
-    return this.http.get<IdentityUserSummary[]>('/api/users').pipe(
-      map((users) => users
-        .filter((user): user is IdentityUserSummary & { role: AcademicCoordinator['role'] } =>
-          user.isActive !== false && (user.role === 'Admin' || user.role === 'Teacher'))
-        .map((user) => ({
-          id: user.id,
-          fullName: user.fullName,
-          role: user.role,
-        }))
-        .sort((left, right) => left.fullName.localeCompare(right.fullName))),
+    return this.http.get<AcademicCoordinator[]>('/api/access/coordinators').pipe(
+      map((users) => users.slice().sort((left, right) => left.fullName.localeCompare(right.fullName))),
     );
   }
 

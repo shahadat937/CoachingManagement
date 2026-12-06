@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
+using Coaching.BuildingBlocks.Security;
 
 namespace Coaching.Identity.Api.Controllers;
 
@@ -14,7 +15,12 @@ public class AuthController(ISender sender, IHostEnvironment environment) : Cont
 {
     [Authorize]
     [HttpGet("session-state")]
-    public IActionResult SessionState() => Ok(new { active = true });
+    public IActionResult SessionState() => Ok(new
+    {
+        active = true,
+        baseRole = User.BaseRole(),
+        permissions = User.FindAll(JwtClaimTypes.Permission).Select(claim => claim.Value).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
+    });
 
     [AllowAnonymous]
     [HttpPost("login")]

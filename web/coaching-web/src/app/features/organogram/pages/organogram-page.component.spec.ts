@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of } from 'rxjs';
@@ -32,7 +34,7 @@ describe('Organization organogram workflow', () => {
     api = jasmine.createSpyObj<OrganogramApi>('OrganogramApi', ['get', 'save']);
     api.get.and.returnValue(of(chart()));
     api.save.and.callFake((request) => of(chart({ revision: request.revision + 1, positions: request.positions })));
-    await TestBed.configureTestingModule({ imports: [OrganogramPageComponent], providers: [{ provide: OrganogramApi, useValue: api }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [OrganogramPageComponent], providers: [{ provide: AccessFacade, useValue: createAccessStub() }, { provide: OrganogramApi, useValue: api }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
   });
   afterEach(() => localStorage.removeItem('coaching-hub.language'));

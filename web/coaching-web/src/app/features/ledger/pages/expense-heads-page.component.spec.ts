@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -16,7 +18,7 @@ describe('Expense head management', () => {
   beforeEach(async () => {
     api = jasmine.createSpyObj<LedgerApi>('LedgerApi', ['heads', 'addHead', 'updateHead']);
     api.heads.and.returnValue(of([manual, automatic])); api.addHead.and.returnValue(of(manual)); api.updateHead.and.returnValue(of(manual));
-    await TestBed.configureTestingModule({ imports: [ExpenseHeadsPageComponent], providers: [provideRouter([]), { provide: LedgerApi, useValue: api }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [ExpenseHeadsPageComponent], providers: [{ provide: AccessFacade, useValue: createAccessStub() }, provideRouter([]), { provide: LedgerApi, useValue: api }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(ExpenseHeadsPageComponent); component = fixture.componentInstance; fixture.detectChanges();
   });

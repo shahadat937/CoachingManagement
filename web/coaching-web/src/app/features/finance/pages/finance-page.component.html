@@ -2,9 +2,9 @@
   <div><p class="eyebrow">{{ i18n.t('finance.eyebrow') }}</p><h1>{{ i18n.t('finance.title') }}</h1><p class="description">{{ i18n.t('finance.intro') }}</p></div>
   <div class="tools">
     @if (canManageExpenses()) {
-    <a class="secondary" routerLink="/finance/expense-heads">{{ i18n.t('ledger.nav.heads') }}</a>
-    <a class="secondary" routerLink="/finance/expenses">{{ i18n.t('ledger.nav.expenses') }}</a>
-    <a class="secondary" routerLink="/finance/ledger">{{ i18n.t('ledger.nav.report') }}</a>
+    <a class="secondary" routerLink="/finance/expense-heads" [appAccess]="'expense-heads.view'">{{ i18n.t('ledger.nav.heads') }}</a>
+    <a class="secondary" routerLink="/finance/expenses" [appAccess]="'expenses.view'">{{ i18n.t('ledger.nav.expenses') }}</a>
+    <a class="secondary" routerLink="/finance/ledger" [appAccess]="'ledger.view'">{{ i18n.t('ledger.nav.report') }}</a>
     }
     <button class="secondary" type="button" (click)="loadInvoices()" [disabled]="loading() || busy()">{{ i18n.t('finance.refresh') }}</button>
   </div>
@@ -31,9 +31,9 @@
 }
 
 <div class="workspace">
-  <section class="panel create-panel" aria-labelledby="invoice-create-heading">
+  <section class="panel create-panel" [appAccess]="'fee-collections.create'" aria-labelledby="invoice-create-heading">
     <header class="panel-head"><div><h2 id="invoice-create-heading">{{ i18n.t('finance.createTitle') }}</h2><p>{{ i18n.t('finance.createHint') }}</p></div></header>
-    <form class="composer" (ngSubmit)="createInvoice()" novalidate>
+    <form class="composer" (ngSubmit)="createInvoice()" novalidate [appAccess]="'fee-collections.create'">
       <fieldset [disabled]="busy()">
         @if (selectedStudent(); as student) {
           <div class="chosen-student"><span><strong>{{ student.fullName }}</strong><small>{{ student.studentNo }} @if (student.batchName) { &middot; {{ student.batchName }} }</small></span><button class="text-button" type="button" (click)="clearStudent()">{{ i18n.t('finance.change') }}</button></div>
@@ -86,7 +86,7 @@
       <section class="collection-form" aria-labelledby="payment-heading">
         <h3 id="payment-heading">{{ i18n.t('finance.recordPayment') }}</h3>
         @if (canCollect() && !cancelOpen) {
-          <form class="payment-form" (ngSubmit)="recordPayment()" novalidate>
+          <form class="payment-form" (ngSubmit)="recordPayment()" novalidate [appAccess]="'fee-collections.create'">
             @if (paymentUncertain()) { <p class="unconfirmed-note" role="alert">{{ i18n.t('finance.error.unconfirmed') }}</p> }
             <fieldset [disabled]="busy() || paymentUncertain()">
               <div class="two-columns"><div class="field"><label for="payment-amount">{{ i18n.t('finance.amountBdt') }}</label><input id="payment-amount" name="paymentAmount" inputmode="decimal" [ngModel]="payment().amount" (ngModelChange)="setPayment('amount', $event)" placeholder="0.00" /></div><div class="field"><label for="payment-date">{{ i18n.t('finance.paidOn') }}</label><input id="payment-date" name="paidOn" type="date" [ngModel]="payment().paidOn" (ngModelChange)="setPayment('paidOn', $event)" min="2000-01-01" [max]="today" /></div></div>
@@ -99,8 +99,8 @@
           </form>
         } @else if (!cancelOpen) { <p class="hint">{{ i18n.t(active.invoice.isCancelled ? 'finance.cancelledHint' : 'finance.paidHint') }}</p> }
         @if (!active.invoice.isCancelled && active.invoice.paidAmount === 0) {
-          @if (cancelOpen) { <form class="cancel-form" (ngSubmit)="cancelInvoice()"><p>{{ i18n.t('finance.cancelHint') }}</p><div class="field"><label for="invoice-cancel-reason">{{ i18n.t('finance.cancelReason') }}</label><textarea id="invoice-cancel-reason" name="cancelReason" [(ngModel)]="cancelReason" maxlength="500" rows="2" [disabled]="busy()"></textarea></div><div class="actions"><button class="danger" type="submit" [disabled]="busy()">{{ i18n.t(cancelling() ? 'finance.saving' : 'finance.confirmCancel') }}</button><button class="secondary" type="button" (click)="cancelOpen = false" [disabled]="busy()">{{ i18n.t('finance.keepInvoice') }}</button></div></form> }
-          @else { <button class="text-button danger-text" type="button" (click)="openCancel()" [disabled]="busy() || paymentDirty()">{{ i18n.t('finance.cancelInvoice') }}</button> }
+          @if (cancelOpen) { <form class="cancel-form" (ngSubmit)="cancelInvoice()" [appAccess]="'fee-collections.status'"><p>{{ i18n.t('finance.cancelHint') }}</p><div class="field"><label for="invoice-cancel-reason">{{ i18n.t('finance.cancelReason') }}</label><textarea id="invoice-cancel-reason" name="cancelReason" [(ngModel)]="cancelReason" maxlength="500" rows="2" [disabled]="busy()"></textarea></div><div class="actions"><button class="danger" type="submit" [disabled]="busy()">{{ i18n.t(cancelling() ? 'finance.saving' : 'finance.confirmCancel') }}</button><button class="secondary" type="button" (click)="cancelOpen = false" [disabled]="busy()">{{ i18n.t('finance.keepInvoice') }}</button></div></form> }
+          @else { <button class="text-button danger-text" type="button" (click)="openCancel()" [disabled]="busy() || paymentDirty()" [appAccess]="'fee-collections.status'">{{ i18n.t('finance.cancelInvoice') }}</button> }
         }
       </section>
       <section class="payment-history" aria-labelledby="payment-history-heading"><h3 id="payment-history-heading">{{ i18n.t('finance.payments') }}</h3>

@@ -22,7 +22,7 @@
   <div class="workspace">
     <section class="panel">
       <header class="panel-head"><div><h2>{{ i18n.t('exams.createTitle') }}</h2><p>{{ classLabel(selectedClassLevel()) }}</p></div></header>
-      <form class="composer" (ngSubmit)="createExam()" novalidate>
+      <form class="composer" (ngSubmit)="createExam()" novalidate [appAccess]="'exams.create'">
         <fieldset [disabled]="creating() || contextLoading()">
           <div class="field"><label for="exam-title">{{ i18n.t('exams.examName') }}</label><input id="exam-title" name="title" [(ngModel)]="title" maxlength="200" [placeholder]="i18n.t('exams.titlePlaceholder')" autocomplete="off" /></div>
           <div class="field"><label for="exam-batch">{{ i18n.t('exams.batch') }}</label><select id="exam-batch" name="batch" [(ngModel)]="createBatchId"><option value="">{{ i18n.t('exams.chooseBatch') }}</option>@for (batch of batches(); track batch.id) { <option [value]="batch.id">{{ batch.name }}</option> }</select></div>
@@ -75,9 +75,9 @@
       <article class="metric"><span>{{ i18n.t('exams.highest') }}</span><strong>{{ number(activeRegister.summary.highestScore) }}</strong></article>
     </section>
     @if (activeRegister.exam.isPublished) {
-      <div class="publication-note"><p>{{ i18n.t('exams.publishedHint') }}</p><button class="secondary" type="button" (click)="reopenResults()" [disabled]="busy()">{{ i18n.t(publishing() ? 'exams.updating' : 'exams.reopen') }}</button></div>
+      <div class="publication-note"><p>{{ i18n.t('exams.publishedHint') }}</p><button class="secondary" type="button" (click)="reopenResults()" [disabled]="busy()" [appAccess]="'exams.status'">{{ i18n.t(publishing() ? 'exams.updating' : 'exams.reopen') }}</button></div>
     } @else {
-      <div class="register-actions"><p>{{ i18n.t('exams.draftChanges', { count: draftCount() }) }}</p><button class="secondary" type="button" (click)="discardDrafts()" [disabled]="busy() || !draftCount()">{{ i18n.t('exams.discard') }}</button><button class="primary" type="button" (click)="saveMarks()" [disabled]="busy() || !draftCount()">{{ i18n.t(saving() ? 'exams.saving' : 'exams.saveAll') }}</button><button class="secondary" type="button" (click)="publishResults()" [disabled]="busy() || !!draftCount() || !!activeRegister.summary.pendingCount || !activeRegister.rows.length">{{ i18n.t(publishing() ? 'exams.updating' : 'exams.publish') }}</button></div>
+      <div class="register-actions"><p>{{ i18n.t('exams.draftChanges', { count: draftCount() }) }}</p><button class="secondary" type="button" (click)="discardDrafts()" [disabled]="busy() || !draftCount()">{{ i18n.t('exams.discard') }}</button><button class="primary" type="button" (click)="saveMarks()" [disabled]="busy() || !draftCount()" [appAccess]="'exams.edit'">{{ i18n.t(saving() ? 'exams.saving' : 'exams.saveAll') }}</button><button class="secondary" type="button" (click)="publishResults()" [disabled]="busy() || !!draftCount() || !!activeRegister.summary.pendingCount || !activeRegister.rows.length" [appAccess]="'exams.status'">{{ i18n.t(publishing() ? 'exams.updating' : 'exams.publish') }}</button></div>
       <p class="register-hint">{{ i18n.t('exams.entryHint') }} {{ i18n.t('exams.publishHint') }}</p>
     }
     @if (draftCount()) { <p class="draft-note" role="status">{{ i18n.t('exams.savedSummaryHint') }}</p> }
@@ -86,8 +86,8 @@
         @for (row of activeRegister.rows; track row.studentId) {
           <tr [class.changed]="!!drafts()[row.studentId]">
             <td class="student-no">{{ row.studentNo || i18n.t('common.notAvailable') }}</td><td class="learner">{{ row.fullName }}</td>
-            <td><label class="visually-hidden" [for]="'exam-score-' + row.studentId">{{ i18n.t('exams.scoreFor', { name: row.fullName }) }}</label><input class="score-input" [id]="'exam-score-' + row.studentId" type="number" min="0" [max]="activeRegister.exam.totalMarks" step="0.01" [ngModel]="scoreValue(row)" (ngModelChange)="setScore(row, $event)" [disabled]="busy() || activeRegister.exam.isPublished || absentValue(row)" [class.invalid]="scoreInvalid(row)" [attr.aria-invalid]="scoreInvalid(row)" />@if (scoreInvalid(row)) { <small class="field-error">{{ i18n.t('exams.error.score') }}</small> }</td>
-            <td><input class="absent-input" type="checkbox" [ngModel]="absentValue(row)" (ngModelChange)="setAbsent(row, $event)" [disabled]="busy() || activeRegister.exam.isPublished" [attr.aria-label]="i18n.t('exams.absentFor', { name: row.fullName })" /></td>
+            <td><label class="visually-hidden" [for]="'exam-score-' + row.studentId">{{ i18n.t('exams.scoreFor', { name: row.fullName }) }}</label><input class="score-input" [id]="'exam-score-' + row.studentId" type="number" min="0" [max]="activeRegister.exam.totalMarks" step="0.01" [ngModel]="scoreValue(row)" (ngModelChange)="setScore(row, $event)" [disabled]="!access.can('exams.edit') || busy() || activeRegister.exam.isPublished || absentValue(row)" [class.invalid]="scoreInvalid(row)" [attr.aria-invalid]="scoreInvalid(row)" />@if (scoreInvalid(row)) { <small class="field-error">{{ i18n.t('exams.error.score') }}</small> }</td>
+            <td><input class="absent-input" type="checkbox" [ngModel]="absentValue(row)" (ngModelChange)="setAbsent(row, $event)" [disabled]="!access.can('exams.edit') || busy() || activeRegister.exam.isPublished" [attr.aria-label]="i18n.t('exams.absentFor', { name: row.fullName })" /></td>
             <td><span class="badge result" [class]="rowResult(row)">{{ resultLabel(rowResult(row)) }}</span></td>
             <td>{{ drafts()[row.studentId] ? i18n.t('common.notAvailable') : (row.percentage === null ? i18n.t('common.notAvailable') : number(row.percentage) + '%') }}</td>
             <td>{{ draftCount() ? i18n.t('common.notAvailable') : number(row.rank) }}</td>

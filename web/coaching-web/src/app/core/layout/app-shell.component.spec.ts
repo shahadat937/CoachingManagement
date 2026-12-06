@@ -1,3 +1,5 @@
+import { AccessFacade } from '../access/access.facade';
+import { createAccessStub } from '../access/access.testing';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -22,7 +24,7 @@ describe('Module navigation', () => {
     });
     await TestBed.configureTestingModule({
       imports: [AppShellComponent],
-      providers: [
+      providers: [{ provide: AccessFacade, useValue: createAccessStub(() => session()?.user.role ?? 'Admin') },
         provideRouter([{ path: '**', component: NavigationTargetComponent }]),
         { provide: AuthFacade, useValue: { session, logout: jasmine.createSpy('logout') } },
       ],
@@ -152,4 +154,14 @@ describe('Module navigation', () => {
     await navigate('/attendance/history');
     expect(fixture.componentInstance.mobileOpen()).toBeFalse();
   });
+  it('uses current grants for custom role menus and removes revoked feature links', () => {
+    const access = TestBed.inject(AccessFacade) as unknown as ReturnType<typeof createAccessStub>;
+    session.update((value) => ({ ...value!, user: { ...value!.user, role: 'Exam Reviewer', baseRole: 'Teacher' } }));
+    access.overrides.set(['exams.view']); fixture.detectChanges();
+    expect(root.querySelector('nav a[href="/exams"]')).not.toBeNull();
+    expect(root.querySelector('nav a[href="/students"]')).toBeNull();
+    access.overrides.set([]); fixture.detectChanges();
+    expect(root.querySelector('nav a[href="/exams"]')).toBeNull();
+  });
+
 });

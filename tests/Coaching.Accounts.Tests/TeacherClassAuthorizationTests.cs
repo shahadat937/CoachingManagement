@@ -17,7 +17,7 @@ public sealed class TeacherClassAuthorizationTests
     [InlineData(AppRoles.Accountant, true)]
     [InlineData(AppRoles.Student, false)]
     [InlineData(AppRoles.Guardian, false)]
-    public async Task Class_register_has_a_dedicated_role_policy(string role, bool allowed)
+    public async Task Class_register_defaults_preserve_existing_access(string role, bool allowed)
     {
         using var provider = Provider();
         var result = await provider.GetRequiredService<IAuthorizationService>()
@@ -45,8 +45,28 @@ public sealed class TeacherClassAuthorizationTests
         Assert.False((await authorization.AuthorizeAsync(User(AppRoles.Accountant), null, AuthorizationPolicies.AcademicWrite)).Succeeded);
     }
 
-    private static ClaimsPrincipal User(string role) => new(new ClaimsIdentity(
-        [new Claim(JwtClaimTypes.Role, role)], "test", "name", JwtClaimTypes.Role));
+    [Fact]
+    public async Task Custom_roles_use_current_capabilities_and_view_does_not_allow_scheduling()
+    {
+        using var provider = Provider();
+        var authorization = provider.GetRequiredService<IAuthorizationService>();
+        var custom = new ClaimsPrincipal(new ClaimsIdentity([new Claim(JwtClaimTypes.Role, "ClassSupervisor")], "test"));
+        custom.SetCurrentAccess(AppRoles.Guardian, ["teacher-attendance.view"]);
+        Assert.True((await authorization.AuthorizeAsync(custom, null, "Permission:teacher-attendance.view")).Succeeded);
+        Assert.False((await authorization.AuthorizeAsync(custom, null, "Permission:teacher-attendance.create")).Succeeded);
+        custom.SetCurrentAccess(AppRoles.Guardian, ["teacher-attendance.view", "teacher-attendance.create"]);
+        Assert.True((await authorization.AuthorizeAsync(custom, null, "Permission:teacher-attendance.create")).Succeeded);
+        custom.SetCurrentAccess(AppRoles.Guardian, []);
+        Assert.False((await authorization.AuthorizeAsync(custom, null, "Permission:teacher-attendance.view")).Succeeded);
+    }
+
+    private static ClaimsPrincipal User(string role)
+    {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(JwtClaimTypes.Role, role)], "test", "name", JwtClaimTypes.Role));
+        principal.SetCurrentAccess(role, PermissionCatalog.PermissionsForBaseRole(role));
+        return principal;
+    }
 
     private static ServiceProvider Provider()
     {

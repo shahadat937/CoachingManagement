@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Actions } from '@ngrx/effects';
@@ -39,7 +41,7 @@ describe('Student academic dropdowns', () => {
     api.createBatch.and.returnValue(of(batch(8, 'evening')));
     await TestBed.configureTestingModule({
       imports: [StudentsPageComponent],
-      providers: [
+      providers: [{ provide: AccessFacade, useValue: createAccessStub(() => role()) },
         provideStore({ students: studentsFeature.reducer }),
         { provide: Actions, useValue: new Actions(new Subject<Action>()) },
         { provide: AcademicApi, useValue: api },

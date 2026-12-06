@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -30,7 +32,7 @@ describe('System account access', () => {
     api.resetPassword.and.returnValue(of({ ...student, revision: 1 }));
     auth = { session: signal({ user: { id: admin.id } }), logout: jasmine.createSpy('logout') };
     router = jasmine.createSpyObj<Router>('Router', ['navigate']); router.navigate.and.returnValue(Promise.resolve(true));
-    await TestBed.configureTestingModule({ imports: [UsersPageComponent], providers: [{ provide: SystemAccessApi, useValue: api }, { provide: AuthFacade, useValue: auth }, { provide: Router, useValue: router }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [UsersPageComponent], providers: [{ provide: AccessFacade, useValue: createAccessStub() }, { provide: SystemAccessApi, useValue: api }, { provide: AuthFacade, useValue: auth }, { provide: Router, useValue: router }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(UsersPageComponent); component = fixture.componentInstance; fixture.detectChanges();
   });
@@ -148,4 +150,20 @@ describe('System account access', () => {
     expect(component.uncertain()).toBeFalse();
     expect(component.canLeavePage()).toBeTrue();
   });
+  it('uses the base role to link an employee to a custom system role', () => {
+    component.roleOptions.update((options) => [...options, { name: 'Science Tutor', baseRole: 'Teacher', isActive: true, isSystem: false }]);
+    component.setDraft('role', 'Science Tutor'); component.setDraft('email', 'tutor@example.local'); component.setDraft('password', 'Science-initial-password');
+    expect(component.needsProfile()).toBeTrue();
+    component.chooseProfile({ id: 'teacher-1', number: 'TCH-01', fullName: 'Science Tutor Person', kind: 'Teacher', isActive: true });
+    component.save();
+    expect(api.create.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ role: 'Science Tutor', studentId: null, staffId: 'teacher-1' }));
+    expect(component.roleLabel('Science Tutor')).toBe('Science Tutor');
+  });
+  it('does not send account changes when an administrator has only directory View permission', () => {
+    const access = TestBed.inject(AccessFacade) as unknown as ReturnType<typeof createAccessStub>;
+    access.overrides.set(['user-accounts.view']);
+    component.select(student); component.setDraft('fullName', 'Edited'); component.save(); component.askStatus(false); component.saveStatus(); component.resetPassword();
+    expect(api.update).not.toHaveBeenCalled(); expect(api.setActive).not.toHaveBeenCalled(); expect(api.resetPassword).not.toHaveBeenCalled();
+  });
+
 });

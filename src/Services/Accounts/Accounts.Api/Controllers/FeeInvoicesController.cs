@@ -8,23 +8,27 @@ namespace Coaching.Accounts.Api.Controllers;
 
 [ApiController]
 [Route("api/fee-invoices")]
-[Authorize(Policy = AuthorizationPolicies.FeeManagement)]
+[Authorize]
 public class FeeInvoicesController(ISender sender) : ControllerBase
 {
     [HttpGet]
+    [RequirePermission("fee-collections", "view")]
     public Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? status,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
         Execute(async () => Ok(await sender.Send(new ListFeeInvoicesQuery(search, status, page, pageSize), ct)));
 
     [HttpGet("students")]
+    [RequirePermission("fee-collections", "view")]
     public Task<IActionResult> Students([FromQuery] string? search, CancellationToken ct) =>
         Execute(async () => Ok(await sender.Send(new SearchFinanceStudentsQuery(search), ct)));
 
     [HttpGet("{id:guid}")]
+    [RequirePermission("fee-collections", "view")]
     public Task<IActionResult> Get(Guid id, CancellationToken ct) =>
         Execute(async () => Ok(await sender.Send(new GetFeeInvoiceQuery(id), ct)));
 
     [HttpPost]
+    [RequirePermission("fee-collections", "create")]
     public Task<IActionResult> Create(CreateFeeInvoiceRequest request, CancellationToken ct) => Execute(async () =>
     {
         var detail = await sender.Send(new CreateFeeInvoiceCommand(request.StudentId, request.Title, request.Amount, request.DueDate), ct);
@@ -32,11 +36,13 @@ public class FeeInvoicesController(ISender sender) : ControllerBase
     });
 
     [HttpPost("{id:guid}/payments")]
+    [RequirePermission("fee-collections", "create")]
     public Task<IActionResult> RecordPayment(Guid id, RecordFeePaymentRequest request, CancellationToken ct) =>
         Execute(async () => Ok(await sender.Send(new RecordFeePaymentCommand(id, request.RequestId,
             request.Amount, request.PaidOn, request.Method, request.Reference, request.Notes), ct)));
 
     [HttpPost("{id:guid}/cancel")]
+    [RequirePermission("fee-collections", "status")]
     public Task<IActionResult> Cancel(Guid id, CancelFeeInvoiceRequest request, CancellationToken ct) =>
         Execute(async () => Ok(await sender.Send(new CancelFeeInvoiceCommand(id, request.Reason), ct)));
 

@@ -85,7 +85,7 @@ export const redirectAfterLogin$ = createEffect(
     actions$.pipe(
       ofType(A.loginSuccess),
       tap(({ session, returnUrl }) => void router.navigateByUrl(
-        returnUrl === '/' || returnUrl === '/dashboard' ? homePathForRole(session.user.role) : returnUrl)),
+        returnUrl === '/' || returnUrl === '/dashboard' ? homePathForRole(session.user.role, session.user.baseRole) : returnUrl)),
     ),
   { functional: true, dispatch: false },
 );

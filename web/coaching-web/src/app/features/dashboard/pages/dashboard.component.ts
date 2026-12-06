@@ -1,8 +1,10 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthFacade } from '../../../core/auth/auth.facade';
 import { I18nService } from '../../../core/i18n/i18n.service';
-import { APP_NAVIGATION, hasRole, ModuleCard } from '../../../core/navigation/navigation';
+import { APP_NAVIGATION, ModuleCard } from '../../../core/navigation/navigation';
 
 interface ScheduleItem {
   time: string;
@@ -15,7 +17,7 @@ interface ScheduleItem {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, AccessDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; }
@@ -74,7 +76,7 @@ interface ScheduleItem {
     </section>
     @if (accessRestricted) { <p class="restriction">{{ i18n.t('dashboard.restriction') }}</p> }
 
-    @if (role() !== 'Staff') {
+    @if (false) {
     <section class="metrics" [attr.aria-label]="i18n.t('dashboard.overviewAria')">
       @for (metric of metrics(); track metric.labelKey) {
         <article class="metric" [class]="metric.tone">
@@ -87,7 +89,7 @@ interface ScheduleItem {
 
     <section class="grid">
       <article class="panel">
-        <div class="panel-head"><h2>{{ i18n.t('dashboard.classFlow') }}</h2><a class="text-link" routerLink="/attendance">{{ i18n.t('dashboard.openAttendance') }}</a></div>
+        <div class="panel-head"><h2>{{ i18n.t('dashboard.classFlow') }}</h2><a class="text-link" routerLink="/attendance" [appAccess]="'student-attendance.view'">{{ i18n.t('dashboard.openAttendance') }}</a></div>
         <div class="schedule">
           @for (item of schedule; track item.time + item.titleKey) {
             <div class="schedule-row">
@@ -128,14 +130,15 @@ interface ScheduleItem {
 })
 export class DashboardComponent {
   private readonly auth = inject(AuthFacade);
+  readonly access = inject(AccessFacade);
   private readonly route = inject(ActivatedRoute);
   readonly i18n = inject(I18nService);
   readonly accessRestricted = this.route.snapshot.queryParamMap.get('notice') === 'access-restricted';
   readonly role = computed(() => this.auth.session()?.user.role || 'Member');
-  readonly roleLabel = computed(() => this.i18n.t(`roles.${this.role()}`));
+  readonly roleLabel = computed(() => ['Admin', 'Accountant', 'Teacher', 'Staff', 'Student', 'Guardian'].includes(this.role()) ? this.i18n.t(`roles.${this.role()}`) : this.role());
   readonly firstName = computed(() => this.auth.session()?.user.fullName.split(' ')[0] || this.i18n.t('dashboard.greetingFallback'));
   readonly quickLinks = computed(() => APP_NAVIGATION
-    .filter((item) => item.path !== '/dashboard' && hasRole(this.role(), item.roles))
+    .filter((item) => item.path !== '/dashboard' && (!item.permission || this.access.can(item.permission)) && (item.path !== '/portal' || (this.auth.session()?.user.baseRole ?? this.role()) === 'Student'))
     .slice(0, 4));
   readonly primaryLink = computed(() => this.quickLinks()[0] || { path: '/dashboard', labelKey: 'dashboard.viewDashboard' });
   readonly metrics = computed<ModuleCard[]>(() => dashboardMetrics(this.role()));

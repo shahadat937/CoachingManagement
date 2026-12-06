@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -20,7 +22,7 @@ describe('Expense vouchers', () => {
     api.opening.and.returnValue(of({ current: null, history: [] }));
     api.heads.and.returnValue(of([head])); api.expenses.and.returnValue(of(page())); api.expense.and.callFake((id) => of(expense({ id })));
     api.createExpense.and.returnValue(of(expense())); api.voidExpense.and.returnValue(of(expense({ isVoided: true, voidReason: 'Duplicate entry', revision: 1 })));
-    await TestBed.configureTestingModule({ imports: [ExpensesPageComponent], providers: [provideRouter([]), { provide: LedgerApi, useValue: api }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [ExpensesPageComponent], providers: [{ provide: AccessFacade, useValue: createAccessStub() }, provideRouter([]), { provide: LedgerApi, useValue: api }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en'); fixture = TestBed.createComponent(ExpensesPageComponent); component = fixture.componentInstance; fixture.detectChanges();
   });
   it('uses server totals across pages and keeps two decimal places', () => {
@@ -65,4 +67,12 @@ describe('Expense vouchers', () => {
     expect(api.voidExpense.calls.mostRecent().args).toEqual(['voucher-1', 0, 'Duplicate entry']);
     expect(component.selected()?.isVoided).toBeTrue(); expect(component.voidUncertain()).toBeFalse();
   });
+  it('allows expense entry without requesting organization ledger balances', () => {
+    const access = TestBed.inject(AccessFacade) as unknown as ReturnType<typeof createAccessStub>;
+    access.overrides.set(['expenses.view', 'expenses.create']); api.opening.calls.reset();
+    component.loadOpening(); fill(); component.saveExpense();
+    expect(api.opening).not.toHaveBeenCalled(); expect(component.openingFailed()).toBeFalse();
+    expect(api.createExpense).toHaveBeenCalledTimes(1);
+  });
+
 });

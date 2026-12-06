@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IAppUserStore, AppUserStore>();
         services.AddScoped<IUserAccessStore, UserAccessStore>();
+        services.AddScoped<IRoleAccessStore, RoleAccessStore>();
         services.AddScoped<IAccessTokenSessionValidator, LocalAccessTokenSessionValidator>();
         services.AddScoped<IAccountProfileDirectory, HttpAccountProfileDirectory>();
         services.AddHttpContextAccessor();

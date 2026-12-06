@@ -253,7 +253,9 @@ public sealed class CurrentAccessSessionTests
     }
 
     [Theory]
-    [InlineData(200, "{\"active\":true}", true)]
+    [InlineData(200, "{\"active\":true,\"baseRole\":\"Admin\",\"permissions\":[]}", true)]
+    [InlineData(200, "{\"active\":true}", false)]
+    [InlineData(200, "{\"active\":true,\"baseRole\":\"Admin\",\"permissions\":[\"unsupported.permission\"]}", false)]
     [InlineData(200, "{\"active\":false}", false)]
     [InlineData(200, "<html>not the identity API</html>", false)]
     [InlineData(401, "{}", false)]

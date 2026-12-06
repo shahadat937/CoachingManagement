@@ -1,6 +1,6 @@
-export type SystemRole = 'Admin' | 'Accountant' | 'Teacher' | 'Student' | 'Staff' | 'Guardian';
+export type SystemRole = string;
 export interface SystemUser {
-  id: string; email: string; fullName: string; role: SystemRole; isActive: boolean;
+  id: string; email: string; fullName: string; role: SystemRole; baseRole?: string; isActive: boolean;
   revision: number; studentId: string | null; staffId: string | null;
 }
 export interface AccountProfile { id: string; number: string; fullName: string; kind: 'Student' | 'Teacher' | 'Staff'; isActive: boolean; }

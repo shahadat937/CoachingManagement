@@ -11,7 +11,8 @@ namespace Coaching.Academic.Api.Controllers;
 public sealed class BatchesController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = AuthorizationPolicies.AcademicRead)]
+    [RequireAnyPermission("academics.view", "students.view", "student-attendance.view", "exams.view")]
+    [Authorize]
     public async Task<IActionResult> List([FromQuery] int? classLevel, CancellationToken ct)
     {
         try
@@ -26,7 +27,8 @@ public sealed class BatchesController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Policy = AuthorizationPolicies.AcademicWrite)]
+    [RequirePermission("academics", "create")]
+    [Authorize]
     public async Task<IActionResult> Create(CreateBatchRequest request, CancellationToken ct)
     {
         try
@@ -52,7 +54,8 @@ public sealed class BatchesController(ISender sender) : ControllerBase
     }
 
     [HttpPut("{id:guid}/coordinator")]
-    [Authorize(Policy = AuthorizationPolicies.AcademicWrite)]
+    [RequirePermission("academics", "edit")]
+    [Authorize]
     public async Task<IActionResult> SetCoordinator(Guid id, SetBatchCoordinatorRequest request, CancellationToken ct)
     {
         try

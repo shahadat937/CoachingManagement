@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,11 +18,12 @@ interface PaymentDraft { amount: string; paidOn: string; method: StaffPaymentMet
 interface CorrectionDraft { rate: string; units: string; reason: string; }
 
 @Component({
-  selector: 'app-staff-page', standalone: true, imports: [FormsModule, RouterLink, TeacherAssignmentsComponent],
+  selector: 'app-staff-page', standalone: true, imports: [AccessDirective, FormsModule, RouterLink, TeacherAssignmentsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './staff-page.component.html', styleUrl: './staff-page.component.scss',
 })
 export class StaffPageComponent implements OnInit {
+  readonly access = inject(AccessFacade);
   readonly i18n = inject(I18nService);
   private readonly api = inject(StaffApi);
   private readonly destroyRef = inject(DestroyRef);
@@ -164,10 +167,12 @@ export class StaffPageComponent implements OnInit {
   }
 
   startCreate(): void {
+    if (!(this.access.can('employees.create'))) return;
     if (this.locked() || this.staffLoading() || !this.canLeaveDetail()) return;
     this.editingProfile.set(null); this.openProfile(emptyProfile());
   }
   startEdit(): void {
+    if (!(this.access.can('employees.edit'))) return;
     const staff = this.staffDetail()?.staff;
     if (!staff || this.locked() || this.staffLoading() || !this.canLeaveDetail()) return;
     this.editingProfile.set(staff);
@@ -180,6 +185,7 @@ export class StaffPageComponent implements OnInit {
   discardProfile(): void { if (!this.locked()) { this.profileOpen.set(false); this.editingProfile.set(null); } }
 
   saveProfile(): void {
+    if (!(this.access.can(this.editingProfile() ? 'employees.edit' : 'employees.create'))) return;
     if (this.locked() || this.paymentDirty() || this.correctionDirty()) return;
     const draft = this.profile();
     if (this.editingProfile()?.staffType === 'Teacher' && draft.staffType === 'OfficeStaff' && (this.assignmentCount() ?? 0) > 0) {
@@ -207,6 +213,7 @@ export class StaffPageComponent implements OnInit {
   }
 
   changeActive(): void {
+    if (!(this.access.can('employees.status'))) return;
     const staff = this.staffDetail()?.staff;
     if (!staff || this.locked() || this.staffLoading() || !this.canLeaveDetail()) return;
     this.profileOpen.set(false); this.editingProfile.set(null);
@@ -227,6 +234,7 @@ export class StaffPageComponent implements OnInit {
     return staff?.staffType === 'Teacher' && staff.paymentType === 'PerClass';
   }
   loadPayrollPreview(): void {
+    if (!(this.access.can('payroll.view'))) return;
     const staff = this.staffDetail()?.staff; const month = this.prepareMonth; const version = ++this.previewVersion;
     this.payrollPreview.set(null); this.previewLoading.set(false); this.previewFailed.set(false);
     if (!staff || !this.usesVerifiedClasses() || !validMonth(month)) return;
@@ -251,6 +259,7 @@ export class StaffPageComponent implements OnInit {
     return Number.isFinite(units) ? Math.round(staff.rate * units * 100) / 100 : 0;
   }
   preparePayroll(): void {
+    if (!(this.access.can('payroll.create'))) return;
     const staff = this.staffDetail()?.staff;
     if (!staff || this.busy() || this.paymentUncertain() || this.staffLoading() || !this.canLeaveOtherDrafts()) return;
     if (!this.prepareUncertain()) {
@@ -286,11 +295,13 @@ export class StaffPageComponent implements OnInit {
   }
 
   selectPayroll(id: string): void {
+    if (!(this.access.can('payroll.view'))) return;
     if (this.locked() || !this.canLeaveDetail() || (id === this.selectedPayrollId() && this.payrollDetail())) return;
     this.clearPayroll(); this.selectedPayrollId.set(id); this.clearFeedback(); this.loadPayroll(id);
   }
   refreshPayroll(): void { const id = this.selectedPayrollId(); if (id && !this.locked() && this.canLeaveDetail()) this.loadPayroll(id); }
   private loadPayroll(id: string): void {
+    if (!(this.access.can('payroll.view'))) return;
     const version = ++this.payrollVersion; this.payrollLoading.set(true); this.payrollFailed.set(false);
     this.api.payroll(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (detail) => { if (version !== this.payrollVersion || id !== this.selectedPayrollId()) return; this.payrollLoading.set(false); this.payrollDetail.set(detail); },
@@ -299,6 +310,7 @@ export class StaffPageComponent implements OnInit {
   }
 
   startCorrection(): void {
+    if (!(this.access.can('payroll.edit'))) return;
     const payroll = this.payrollDetail()?.payroll;
     if (!payroll || payroll.paidAmount !== 0 || this.locked() || this.payrollLoading() || !this.canLeaveDetail()) return;
     const draft = { rate: String(payroll.rate), units: String(payroll.units), reason: '' };
@@ -307,6 +319,7 @@ export class StaffPageComponent implements OnInit {
   setCorrection(field: keyof CorrectionDraft, value: string): void { if (!this.locked() && !(field === 'units' && this.payrollDetail()?.payroll.isAttendanceBased)) this.correction.update((draft) => ({ ...draft, [field]: value })); }
   discardCorrection(): void { if (!this.locked()) this.correctionOpen.set(false); }
   saveCorrection(): void {
+    if (!(this.access.can('payroll.edit'))) return;
     const payroll = this.payrollDetail()?.payroll; const draft = this.correction();
     if (!payroll || this.locked() || this.payrollLoading() || payroll.paidAmount !== 0 || this.profileDirty() || this.paymentDirty()) return;
     const units = payroll.paymentType === 'FixedSalary' ? 1 : payroll.isAttendanceBased ? payroll.units : Number(draft.units); const reason = normalized(draft.reason);
@@ -323,6 +336,7 @@ export class StaffPageComponent implements OnInit {
   }
   discardPayment(): void { if (!this.locked()) this.resetPayment(); }
   payPayroll(): void {
+    if (!(this.access.can('payroll.create'))) return;
     const payroll = this.payrollDetail()?.payroll;
     if (!payroll || this.busy() || this.prepareUncertain() || this.payrollLoading() || payroll.balance <= 0 || this.profileDirty() || this.correctionDirty() || this.assignmentDirty()) return;
     if (!this.paymentUncertain()) {
@@ -392,6 +406,7 @@ export class StaffPageComponent implements OnInit {
   month(value: string): string { return this.i18n.formatDate(value + '-15T12:00:00', { month: 'long', year: 'numeric' }); }
 
   printPayroll(payment?: PayrollPayment): void {
+    if (!(this.access.can('payroll.view'))) return;
     const detail = this.payrollDetail();
     if (!detail || this.busy() || this.payrollLoading()) return;
     const saved = payment ? detail.payments.find((item) => item.id === payment.id) : null;

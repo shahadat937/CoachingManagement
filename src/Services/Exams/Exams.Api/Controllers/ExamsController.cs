@@ -8,14 +8,16 @@ namespace Coaching.Exams.Api.Controllers;
 
 [ApiController]
 [Route("api/exams")]
-[Authorize(Policy = AuthorizationPolicies.ExamManagement)]
+[Authorize]
 public class ExamsController(ISender sender) : ControllerBase
 {
     [HttpGet]
+    [RequirePermission("exams", "view")]
     public Task<IActionResult> List([FromQuery] int? classLevel, [FromQuery] Guid? batchId, CancellationToken ct) =>
         Execute(async () => Ok(await sender.Send(new ListExamsQuery(classLevel, batchId), ct)));
 
     [HttpPost]
+    [RequirePermission("exams", "create")]
     public Task<IActionResult> Create(CreateExamRequest request, CancellationToken ct) => Execute(async () =>
     {
         var exam = await sender.Send(new CreateExamCommand(request.Title, request.ClassLevel,
@@ -24,18 +26,22 @@ public class ExamsController(ISender sender) : ControllerBase
     });
 
     [HttpGet("{id:guid}/register")]
+    [RequirePermission("exams", "view")]
     public Task<IActionResult> Register(Guid id, CancellationToken ct) =>
         Execute(async () => Ok(await sender.Send(new GetExamRegisterQuery(id), ct)));
 
     [HttpPut("{id:guid}/marks")]
+    [RequirePermission("exams", "edit")]
     public Task<IActionResult> SaveMarks(Guid id, SaveExamMarksRequest request, CancellationToken ct) =>
         Execute(async () => Ok(await sender.Send(new SaveExamMarksCommand(id, request.Marks), ct)));
 
     [HttpPost("{id:guid}/publish")]
+    [RequirePermission("exams", "status")]
     public Task<IActionResult> Publish(Guid id, CancellationToken ct) =>
         Execute(async () => Ok(await sender.Send(new PublishExamCommand(id), ct)));
 
     [HttpPost("{id:guid}/reopen")]
+    [RequirePermission("exams", "status")]
     public Task<IActionResult> Reopen(Guid id, CancellationToken ct) =>
         Execute(async () => Ok(await sender.Send(new ReopenExamCommand(id), ct)));
 

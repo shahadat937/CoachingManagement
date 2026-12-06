@@ -27,10 +27,11 @@ public sealed record UpdateStudentRequest(
 
 [ApiController]
 [Route("api/students")]
-[Authorize(Policy = AuthorizationPolicies.StudentManagement)]
+[Authorize]
 public class StudentsController(ISender sender) : ControllerBase
 {
     [HttpGet]
+    [RequirePermission("students", "view")]
     public async Task<IActionResult> List(
         [FromQuery] bool isActive = true,
         [FromQuery] int page = 1,
@@ -49,6 +50,7 @@ public class StudentsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("roster")]
+    [RequirePermission("students", "view")]
     public async Task<IActionResult> Roster(
         [FromQuery] int classLevel,
         [FromQuery] Guid batchId,
@@ -66,6 +68,7 @@ public class StudentsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [RequirePermission("students", "view")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         var student = await sender.Send(new GetStudentQuery(id), ct);
@@ -73,6 +76,7 @@ public class StudentsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission("students", "create")]
     public async Task<IActionResult> Create(CreateStudentRequest request, CancellationToken ct)
     {
         try
@@ -105,6 +109,7 @@ public class StudentsController(ISender sender) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [RequirePermission("students", "edit")]
     public async Task<IActionResult> Update(Guid id, UpdateStudentRequest request, CancellationToken ct)
     {
         try
@@ -138,6 +143,7 @@ public class StudentsController(ISender sender) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [RequirePermission("students", "status")]
     public async Task<IActionResult> Deactivate(Guid id, CancellationToken ct)
     {
         var result = await sender.Send(new DeactivateStudentCommand(id), ct);
@@ -145,6 +151,7 @@ public class StudentsController(ISender sender) : ControllerBase
     }
 
     [HttpPost("{id:guid}/activate")]
+    [RequirePermission("students", "status")]
     public async Task<IActionResult> Activate(Guid id, CancellationToken ct)
     {
         var result = await sender.Send(new ActivateStudentCommand(id), ct);
@@ -152,6 +159,7 @@ public class StudentsController(ISender sender) : ControllerBase
     }
 
     [HttpPost("{id:guid}/photo")]
+    [RequirePermission("students", "edit")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(StudentPhotoUploadValidation.MaxRequestBytes)]
     public async Task<IActionResult> UploadPhoto(Guid id, [FromForm] IFormFile? photo, CancellationToken ct)
@@ -188,6 +196,7 @@ public class StudentsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("{id:guid}/photo")]
+    [RequirePermission("students", "view")]
     [Produces("image/jpeg", "image/png", "image/webp")]
     public async Task<IActionResult> GetPhoto(Guid id, CancellationToken ct)
     {

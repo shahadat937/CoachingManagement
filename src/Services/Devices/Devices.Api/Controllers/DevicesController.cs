@@ -12,12 +12,14 @@ public record PunchBatch(IReadOnlyList<PunchItem> Punches);
 
 [ApiController]
 [Route("api/devices")]
-[Authorize(Policy = AuthorizationPolicies.DeviceManagement)]
+[Authorize]
 public class DevicesController(ISender sender) : ControllerBase
 {
-    [HttpGet] public async Task<IActionResult> List(CancellationToken ct) => Ok(await sender.Send(new ListDevicesQuery(), ct));
+    [HttpGet]
+    [RequirePermission("devices", "view")] public async Task<IActionResult> List(CancellationToken ct) => Ok(await sender.Send(new ListDevicesQuery(), ct));
 
     [HttpPost]
+    [RequirePermission("devices", "create")]
     public async Task<IActionResult> Register(RegisterDeviceRequest r, CancellationToken ct) =>
         Created(string.Empty, new { apiKey = await sender.Send(new RegisterDeviceCommand(r.Serial, r.Name, r.RoomCode, r.Type), ct) });
 

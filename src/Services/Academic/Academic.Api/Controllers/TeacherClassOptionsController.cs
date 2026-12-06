@@ -8,7 +8,7 @@ namespace Coaching.Academic.Api.Controllers;
 
 [ApiController]
 [Route("api/academic/teacher-class-options")]
-[Authorize(Policy = AuthorizationPolicies.TeacherClassManagement)]
+[RequirePermission("teacher-attendance", "view")]
 public sealed class TeacherClassOptionsController(ISender sender) : ControllerBase
 {
     [HttpGet]

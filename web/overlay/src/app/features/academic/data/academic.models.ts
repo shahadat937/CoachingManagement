@@ -29,7 +29,7 @@ export interface AcademicBatch {
 export interface AcademicCoordinator {
   id: string;
   fullName: string;
-  role: 'Admin' | 'Teacher';
+  role: string;
 }
 
 export interface CreateAcademicSubjectRequest {

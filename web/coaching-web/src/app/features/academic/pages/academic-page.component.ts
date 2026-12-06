@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -18,7 +20,7 @@ import {
 @Component({
   selector: 'app-academic-page',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [AccessDirective, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; } * { box-sizing: border-box; } .academic-workspace { border: 0; margin: 0; min-width: 0; padding: 0; }
@@ -65,7 +67,7 @@ import {
       @if (!loading() && classesLoaded() && !classLevels().length) { <p class="empty">{{ i18n.t('academic.noConfiguredClasses') }}</p> }
       <button class="secondary" type="button" (click)="refresh()" [disabled]="loading() || saving() || classSaving()">{{ i18n.t('academic.refreshClasses') }}</button>
       @if (canManage()) {
-        <form class="entry" [formGroup]="classForm" (ngSubmit)="createClass()" novalidate>
+        <form class="entry" [formGroup]="classForm" (ngSubmit)="createClass()" novalidate [appAccess]="'academics.create'">
           <h3>{{ i18n.t('academic.addClassLevel') }}</h3>
           <fieldset class="academic-workspace" [disabled]="classSaving()">
             <div class="field"><label for="academic-class-type">{{ i18n.t('academic.classType') }}</label><select id="academic-class-type" [value]="classCreationMode()" (change)="classCreationMode.set($any($event.target).value)"><option value="numbered">{{ i18n.t('academic.numberedClass') }}</option><option value="custom">{{ i18n.t('academic.customClass') }}</option></select></div>
@@ -128,7 +130,7 @@ import {
                         <span class="record-code">{{ slot.subjectCode }} / {{ slot.roomCode }}</span>
                         @if (slot.teacherName) { <span class="record-code">{{ i18n.t('academic.teacher') }}: {{ slot.teacherName }}</span> }
                         @if (canManage()) {
-                          <div class="entry-actions"><button class="link-button" type="button" (click)="editRoutine(slot)" [disabled]="routineSaving()">{{ i18n.t('academic.edit') }}</button><button class="link-button danger" type="button" (click)="deleteRoutine(slot)" [disabled]="routineSaving()">{{ i18n.t('academic.remove') }}</button></div>
+                          <div class="entry-actions"><button class="link-button" type="button" (click)="editRoutine(slot)" [disabled]="routineSaving()" [appAccess]="'academics.edit'">{{ i18n.t('academic.edit') }}</button><button class="link-button danger" type="button" (click)="deleteRoutine(slot)" [disabled]="routineSaving()" [appAccess]="'academics.status'">{{ i18n.t('academic.remove') }}</button></div>
                         }
                       </article>
                     }
@@ -143,7 +145,7 @@ import {
           @if (!subjects().length) {
             <p class="routine-read-only">{{ i18n.t('academic.addSubjectBeforeRoutine', { classLabel: classLabel(selectedClassLevel()) }) }}</p>
           } @else {
-            <form class="entry" [formGroup]="routineForm" (ngSubmit)="saveRoutine()" novalidate>
+            <form class="entry" [formGroup]="routineForm" (ngSubmit)="saveRoutine()" novalidate [appAccess]="editingRoutineId() ? 'academics.edit' : 'academics.create'">
               <h3>{{ editingRoutineId() ? i18n.t('academic.editRoutineLesson') : i18n.t('academic.addRoutineLesson') }}</h3>
               <div class="routine-fields">
                 <div class="field"><label for="routine-subject">{{ i18n.t('academic.subject') }}</label><select id="routine-subject" formControlName="subjectId" [class.invalid]="routineInvalid('subjectId')"><option value="">{{ i18n.t('academic.chooseSubject') }}</option>@for (subject of subjects(); track subject.id) { <option [value]="subject.id">{{ subject.name }} ({{ subject.code }})</option> }</select>@if (routineInvalid('subjectId')) { <small class="field-error">{{ i18n.t('academic.subjectRequired') }}</small> }</div>
@@ -177,7 +179,7 @@ import {
           </ul>
         }
         @if (canManage()) {
-          <form class="entry" [formGroup]="subjectForm" (ngSubmit)="queueSubject()" novalidate>
+          <form class="entry" [formGroup]="subjectForm" (ngSubmit)="queueSubject()" novalidate [appAccess]="'academics.create'">
             <h3>{{ i18n.t('academic.addSubjectToList') }}</h3>
             <div class="field-grid">
               <div class="field"><label for="subject-name">{{ i18n.t('academic.subjectName') }}</label><input id="subject-name" formControlName="name" maxlength="120" [placeholder]="i18n.t('academic.subjectPlaceholder')" [class.invalid]="subjectInvalid('name')" />@if (subjectInvalid('name')) { <small class="field-error">{{ i18n.t('academic.subjectNameRequired') }}</small> }</div>
@@ -204,13 +206,13 @@ import {
                   @if (canManage()) {
                     <label class="coordinator-select">
                       <span>{{ i18n.t('academic.assignCoordinator') }}</span>
-                      <select #coordinatorSelect [value]="batch.coordinatorUserId ?? ''" (change)="assignCoordinator(batch, coordinatorSelect.value)" [disabled]="coordinatorLoading() || coordinatorSavingBatchId() !== null">
+                      <select #coordinatorSelect [value]="batch.coordinatorUserId ?? ''" (change)="assignCoordinator(batch, coordinatorSelect.value)" [disabled]="coordinatorLoading() || coordinatorSavingBatchId() !== null" [appAccess]="'academics.edit'">
                         <option value="">{{ i18n.t('academic.unassigned') }}</option>
                         @if (batch.coordinatorUserId && batch.coordinatorName && !isCoordinatorCandidate(batch.coordinatorUserId)) {
                           <option [value]="batch.coordinatorUserId">{{ i18n.t('academic.currentCoordinator', { coordinatorName: batch.coordinatorName }) }}</option>
                         }
                         @for (coordinator of coordinators(); track coordinator.id) {
-                          <option [value]="coordinator.id">{{ coordinator.fullName }} · {{ i18n.t('roles.' + coordinator.role) }}</option>
+                          <option [value]="coordinator.id">{{ coordinator.fullName }} · {{ coordinatorRoleLabel(coordinator.role) }}</option>
                         }
                       </select>
                       @if (coordinatorLoading()) { <small class="coordinator-loading">{{ i18n.t('academic.coordinatorCandidatesLoading') }}</small> }
@@ -241,7 +243,7 @@ import {
           </ul>
         }
         @if (canManage()) {
-          <form class="entry" [formGroup]="batchForm" (ngSubmit)="queueBatch()" novalidate>
+          <form class="entry" [formGroup]="batchForm" (ngSubmit)="queueBatch()" novalidate [appAccess]="'academics.create'">
             <h3>{{ i18n.t('academic.addBatchToList') }}</h3>
             <div class="field-grid">
               <div class="field"><label for="batch-name">{{ i18n.t('academic.batchName') }}</label><input id="batch-name" formControlName="name" maxlength="100" [placeholder]="i18n.t('academic.batchPlaceholder')" [class.invalid]="batchInvalid('name')" />@if (batchInvalid('name')) { <small class="field-error">{{ i18n.t('academic.batchNameRequired') }}</small> }</div>
@@ -256,7 +258,7 @@ import {
     @if (canManage() && pendingItemCount()) {
       <section class="save-all" aria-live="polite">
         <div><strong>{{ itemsReadyLabel() }}</strong><p>{{ itemsWillBeAddedLabel() }}</p></div>
-        <button class="primary" type="button" (click)="saveAll()" [disabled]="saving()">{{ saving() ? i18n.t('academic.savingAll') : i18n.t('academic.saveAll') }}</button>
+        <button class="primary" type="button" (click)="saveAll()" [disabled]="saving()" [appAccess]="'academics.create'">{{ saving() ? i18n.t('academic.savingAll') : i18n.t('academic.saveAll') }}</button>
       </section>
     }
     </fieldset>
@@ -264,6 +266,7 @@ import {
   `,
 })
 export class AcademicPageComponent implements OnInit {
+  readonly access = inject(AccessFacade);
   private readonly api = inject(AcademicApi);
   private readonly auth = inject(AuthFacade);
   private readonly formBuilder = inject(FormBuilder);
@@ -303,7 +306,7 @@ export class AcademicPageComponent implements OnInit {
   readonly editingRoutineId = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly success = signal<string | null>(null);
-  readonly canManage = computed(() => this.auth.session()?.user.role === 'Admin');
+  readonly canManage = computed(() => ['academics.create', 'academics.edit', 'academics.status'].some((permission) => this.access.can(permission)));
   readonly currentSummary = computed(() => this.classSummaryFor(this.selectedClassLevel()));
   readonly selectedRoutineBatch = computed(() => this.batches()
     .find((batch) => batch.id === this.selectedRoutineBatchId()) ?? null);
@@ -396,6 +399,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   createClass(): void {
+    if (!(this.access.can('academics.create'))) return;
     if (!this.canManage() || this.loading() || this.classSaving() || this.saving() || this.routineSaving() || this.coordinatorSavingBatchId() !== null || this.pendingItemCount()) {
       return;
     }
@@ -492,6 +496,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   queueSubject(): void {
+    if (!(this.access.can('academics.create'))) return;
     if (!this.canManage() || this.saving() || this.classSaving() || !this.selectedClassLevel()) {
       return;
     }
@@ -519,6 +524,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   queueBatch(): void {
+    if (!(this.access.can('academics.create'))) return;
     if (!this.canManage() || this.saving() || this.classSaving() || !this.selectedClassLevel()) {
       return;
     }
@@ -558,6 +564,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   saveAll(): void {
+    if (!(this.access.can('academics.create'))) return;
     if (!this.canManage() || this.saving() || this.classSaving() || !this.selectedClassLevel() || !this.pendingItemCount()) {
       return;
     }
@@ -587,6 +594,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   assignCoordinator(batch: AcademicBatch, coordinatorUserId: string): void {
+    if (!(this.access.can('academics.edit'))) return;
     if (!this.canManage() || this.classSaving() || this.coordinatorSavingBatchId() !== null) {
       return;
     }
@@ -645,6 +653,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   saveRoutine(): void {
+    if (!(this.access.can(this.editingRoutineId() ? 'academics.edit' : 'academics.create'))) return;
     if (!this.canManage() || this.routineSaving() || this.classSaving()) {
       return;
     }
@@ -698,6 +707,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   editRoutine(slot: AcademicRoutineSlot): void {
+    if (!(this.access.can('academics.edit'))) return;
     if (!this.canManage() || this.routineSaving() || this.classSaving()) {
       return;
     }
@@ -724,6 +734,7 @@ export class AcademicPageComponent implements OnInit {
   }
 
   deleteRoutine(slot: AcademicRoutineSlot): void {
+    if (!(this.access.can('academics.status'))) return;
     if (!this.canManage() || this.routineSaving() || this.classSaving()) {
       return;
     }
@@ -843,6 +854,8 @@ export class AcademicPageComponent implements OnInit {
   coordinatorBatchCountLabel(count: number): string {
     return this.i18n.t(count === 1 ? 'academic.coordinatorBatchOne' : 'academic.coordinatorBatchOther', { count });
   }
+
+  coordinatorRoleLabel(role: string): string { const key = 'roles.' + role; const label = this.i18n.t(key); return label === key ? role : label; }
 
   isCoordinatorCandidate(coordinatorUserId: string): boolean {
     return this.coordinators().some((coordinator) => coordinator.id === coordinatorUserId);

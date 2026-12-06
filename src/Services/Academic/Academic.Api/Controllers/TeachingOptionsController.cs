@@ -9,7 +9,7 @@ namespace Coaching.Academic.Api.Controllers;
 /// <summary>Minimal academic identities for managing staff teaching assignments.</summary>
 [ApiController]
 [Route("api/academic/teaching-options")]
-[Authorize(Policy = AuthorizationPolicies.FinanceManagement)]
+[RequireAnyPermission("employees.view", "payroll.view")]
 public sealed class TeachingOptionsController(ISender sender) : ControllerBase
 {
     [HttpGet]

@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { createAccessStub } from '../../../core/access/access.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { I18nService } from '../../../core/i18n/i18n.service';
@@ -42,7 +44,7 @@ describe('Exams workflow', () => {
     api.reopen.and.returnValue(of(register()));
     await TestBed.configureTestingModule({
       imports: [ExamsPageComponent],
-      providers: [{ provide: ExamsApi, useValue: api }, { provide: AcademicApi, useValue: academic }],
+      providers: [{ provide: AccessFacade, useValue: createAccessStub() }, { provide: ExamsApi, useValue: api }, { provide: AcademicApi, useValue: academic }],
     }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(ExamsPageComponent);

@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -11,12 +13,13 @@ import { DateMode, dateRange, dhakaToday, downloadCsv, escapeHtml, isAmbiguous, 
 interface OpeningDraft { asOf: string; cash: string; bank: string; bKash: string; nagad: string; reason: string; }
 
 @Component({
-  selector: 'app-ledger-report-page', standalone: true, imports: [FormsModule, RouterLink],
+  selector: 'app-ledger-report-page', standalone: true, imports: [AccessDirective, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ledger-report-page.component.html',
   styleUrls: ['../ledger-shared.scss', './ledger-report-page.component.scss'],
 })
 export class LedgerReportPageComponent implements OnInit {
+  readonly access = inject(AccessFacade);
   readonly i18n = inject(I18nService);
   private readonly api = inject(LedgerApi);
   private readonly destroyRef = inject(DestroyRef);
@@ -139,6 +142,7 @@ export class LedgerReportPageComponent implements OnInit {
   }
 
   toggleOpening(): void {
+    if (!(this.access.can('ledger.edit'))) return;
     if (this.locked() || (this.openingVisible() && !this.canLeaveDraft())) return;
     this.openingVisible.update((value) => !value);
   }
@@ -152,6 +156,7 @@ export class LedgerReportPageComponent implements OnInit {
   }
 
   saveOpening(): void {
+    if (!(this.access.can('ledger.edit'))) return;
     if (this.busy() || this.openingFailed() || !this.opening()) return;
     if (!this.openingAttempt) {
       const draft = this.draft();

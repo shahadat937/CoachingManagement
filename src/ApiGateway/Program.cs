@@ -1,4 +1,10 @@
 var builder = WebApplication.CreateBuilder(args);
+if (builder.Configuration["ReverseProxy:Routes:access-control:ClusterId"] is null)
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["ReverseProxy:Routes:access-control:ClusterId"] = "identity",
+        ["ReverseProxy:Routes:access-control:Match:Path"] = "/api/access/{**rest}",
+    });
 // Payroll belongs to Accounts; reuse its configured local or Docker destination.
 if (builder.Configuration["ReverseProxy:Routes:staff:ClusterId"] is null)
     builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>

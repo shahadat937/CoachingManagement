@@ -1,8 +1,8 @@
 @if (staff.staffType === 'Teacher') {
 <section class="teaching-assignments" aria-labelledby="teaching-heading">
   <header class="assignment-head"><div><h3 id="teaching-heading">{{ i18n.t('staff.assignments.title') }}</h3><p>{{ i18n.t('staff.assignments.hint') }}</p></div>
-    @if (!editing()) { <button class="secondary" type="button" (click)="beginEdit()" [disabled]="blocked || saving() || loading() || !saved() || !staff.isActive">{{ i18n.t('staff.assignments.edit') }}</button> }
-    @else { <button class="primary assignment-save-top" type="button" (click)="save()" [disabled]="!canSaveAssignments()">{{ i18n.t(saving() ? 'staff.saving' : 'staff.assignments.saveAll') }}</button> }
+    @if (!editing()) { <button class="secondary" type="button" (click)="beginEdit()" [disabled]="blocked || saving() || loading() || !saved() || !staff.isActive" [appAccess]="'employees.edit'">{{ i18n.t('staff.assignments.edit') }}</button> }
+    @else { <button class="primary assignment-save-top" type="button" (click)="save()" [disabled]="!canSaveAssignments()" [appAccess]="'employees.edit'">{{ i18n.t(saving() ? 'staff.saving' : 'staff.assignments.saveAll') }}</button> }
   </header>
   @if (error(); as message) { <p class="assignment-error" role="alert">{{ message }}</p> }
   @if (success()) { <p class="assignment-success" role="status">{{ i18n.t('staff.assignments.saved') }}</p> }
@@ -17,7 +17,7 @@
     }
   }
   @if (editing()) {
-    <form class="assignment-editor" (ngSubmit)="save()" novalidate>
+    <form class="assignment-editor" (ngSubmit)="save()" novalidate [appAccess]="'employees.edit'">
       @if (conflict()) { <div class="assignment-error" role="alert"><p>{{ i18n.t('staff.assignments.conflict') }}</p><button class="secondary" type="button" (click)="loadAssignments(true)" [disabled]="blocked || saving()">{{ i18n.t('staff.assignments.discardReload') }}</button></div> }
       @if (optionsLoading()) { <p class="hint" role="status">{{ i18n.t('staff.assignments.loadingOptions') }}</p> }
       @else if (optionsFailed()) { <div class="assignment-retry"><p class="hint">{{ i18n.t('staff.assignments.optionsError') }}</p><button class="secondary" type="button" (click)="loadOptions()" [disabled]="blocked || saving()">{{ i18n.t('staff.retry') }}</button></div> }

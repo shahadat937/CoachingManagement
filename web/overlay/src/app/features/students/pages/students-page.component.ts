@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
@@ -29,7 +31,7 @@ import {
 @Component({
   selector: 'app-students-page',
   standalone: true,
-  imports: [ReactiveFormsModule, NgTemplateOutlet],
+  imports: [AccessDirective, ReactiveFormsModule, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; }
@@ -62,7 +64,7 @@ import {
         <h1>{{ i18n.t('students.directory') }}</h1>
         <p class="description">{{ i18n.t('students.description') }}</p>
       </div>
-      @if (isActiveDirectory()) { <button class="primary" type="button" (click)="openCreateForm()"><span aria-hidden="true">+</span> {{ i18n.t('students.add') }}</button> }
+      @if (isActiveDirectory()) { <button class="primary" type="button" (click)="openCreateForm()" [appAccess]="'students.create'"><span aria-hidden="true">+</span> {{ i18n.t('students.add') }}</button> }
     </section>
 
     <section class="metrics" [attr.aria-label]="i18n.t('students.summary')">
@@ -101,7 +103,7 @@ import {
                   <td>{{ student.guardianPhone }}</td>
                   <td>@if (student.deviceUserId) { <span class="device">{{ student.deviceUserId }}</span> } @else { <span class="muted">{{ i18n.t('students.notAssigned') }}</span> }</td>
                   <td class="muted">@if (isActiveDirectory()) { {{ displayDate(student.createdAt) }} } @else if (student.deactivatedAt) { {{ displayDate(student.deactivatedAt) }} } @else { {{ i18n.t('students.notRecorded') }} }</td>
-                  <td>@if (isActiveDirectory()) { <div class="row-actions"><button class="secondary" type="button" (click)="openEditForm(student)" [disabled]="isSubmitting()" [attr.aria-label]="i18n.t('students.editAria', { name: student.fullName })">{{ i18n.t('students.edit') }}</button><button class="secondary danger-action" type="button" (click)="openDeactivateDialog(student)" [disabled]="isSubmitting()" [attr.aria-label]="i18n.t('students.deactivateAria', { name: student.fullName })">{{ i18n.t('students.deactivate') }}</button></div> } @else { <button class="secondary activate-action" type="button" (click)="openActivateDialog(student)" [disabled]="isSubmitting()" [attr.aria-label]="i18n.t('students.reactivateAria', { name: student.fullName })">{{ i18n.t('students.reactivate') }}</button> }</td>
+                  <td>@if (isActiveDirectory()) { <div class="row-actions"><button class="secondary" type="button" (click)="openEditForm(student)" [disabled]="isSubmitting()" [attr.aria-label]="i18n.t('students.editAria', { name: student.fullName })" [appAccess]="'students.edit'">{{ i18n.t('students.edit') }}</button><button class="secondary danger-action" type="button" (click)="openDeactivateDialog(student)" [disabled]="isSubmitting()" [attr.aria-label]="i18n.t('students.deactivateAria', { name: student.fullName })" [appAccess]="'students.status'">{{ i18n.t('students.deactivate') }}</button></div> } @else { <button class="secondary activate-action" type="button" (click)="openActivateDialog(student)" [disabled]="isSubmitting()" [attr.aria-label]="i18n.t('students.reactivateAria', { name: student.fullName })" [appAccess]="'students.status'">{{ i18n.t('students.reactivate') }}</button> }</td>
                 </tr>
               }
             </tbody>
@@ -128,10 +130,10 @@ import {
             <div><p class="eyebrow">{{ i18n.t('students.newLearner') }}</p><h2 id="add-student-title">{{ i18n.t('students.add') }}</h2><p>{{ i18n.t('students.addDescription') }}</p></div>
             <button class="close" type="button" (click)="closeCreateForm()" [disabled]="isSubmitting()" [attr.aria-label]="i18n.t('students.closeAdd')">×</button>
           </header>
-          <form [formGroup]="studentForm" (ngSubmit)="createStudent()" novalidate>
-            <div class="photo-field">
+          <form [formGroup]="studentForm" (ngSubmit)="createStudent()" novalidate [appAccess]="'students.create'">
+            <div class="photo-field" [appAccess]="'students.edit'">
               <span class="photo-label">{{ i18n.t('students.studentPhoto') }} <span class="optional">{{ i18n.t('students.optional') }}</span></span>
-              <input #photoInput class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" (change)="onPhotoInput($event)" />
+              <input #photoInput class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" (change)="onPhotoInput($event)" [appAccess]="'students.edit'" />
               @if (photoPreviewUrl(); as previewUrl) {
                 <div class="photo-preview">
                   <img class="preview-image" [src]="previewUrl" [alt]="i18n.t('students.selectedPhoto')" />
@@ -203,10 +205,10 @@ import {
             <div><p class="eyebrow">{{ i18n.t('students.editRecord') }}</p><h2 id="edit-student-title">{{ i18n.t('students.editStudent') }}</h2><p>{{ i18n.t('students.editDescription', { name: student.fullName }) }}</p></div>
             <button class="close" type="button" (click)="closeEditForm()" [disabled]="isSubmitting()" [attr.aria-label]="i18n.t('students.closeEdit')">&times;</button>
           </header>
-          <form [formGroup]="editStudentForm" (ngSubmit)="updateStudent()" novalidate>
-            <div class="photo-field">
+          <form [formGroup]="editStudentForm" (ngSubmit)="updateStudent()" novalidate [appAccess]="'students.edit'">
+            <div class="photo-field" [appAccess]="'students.edit'">
               <span class="photo-label">{{ i18n.t('students.passportPhoto') }} <span class="optional">{{ i18n.t('students.optional') }}</span></span>
-              <input #editPhotoInput class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" (change)="onEditPhotoInput($event)" />
+              <input #editPhotoInput class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" (change)="onEditPhotoInput($event)" [appAccess]="'students.edit'" />
               @if (editPhotoPreviewUrl(); as previewUrl) {
                 <div class="photo-preview">
                   <img class="preview-image" [src]="previewUrl" [alt]="i18n.t('students.selectedReplacementPhoto')" />
@@ -290,7 +292,7 @@ import {
           <p class="help"><strong>{{ i18n.t('students.whatChanges') }}</strong> {{ i18n.t('students.inactiveImpact') }}</p>
           <div class="form-actions">
             <button class="secondary" type="button" (click)="closeDeactivateDialog()" [disabled]="isSubmitting()">{{ i18n.t('students.cancel') }}</button>
-            <button class="primary danger-primary" type="button" (click)="deactivateStudent()" [disabled]="isSubmitting()">@if (saving()) { <span class="saving-dot"></span>{{ i18n.t('students.makingInactive') }} } @else { {{ i18n.t('students.deactivate') }} }</button>
+            <button class="primary danger-primary" type="button" (click)="deactivateStudent()" [disabled]="isSubmitting()" [appAccess]="'students.status'">@if (saving()) { <span class="saving-dot"></span>{{ i18n.t('students.makingInactive') }} } @else { {{ i18n.t('students.deactivate') }} }</button>
           </div>
         </section>
       </div>
@@ -308,7 +310,7 @@ import {
           <p class="help"><strong>{{ i18n.t('students.whatChanges') }}</strong> {{ i18n.t('students.reactivateWhatChanges') }}</p>
           <div class="form-actions">
             <button class="secondary" type="button" (click)="closeActivateDialog()" [disabled]="isSubmitting()">{{ i18n.t('students.cancel') }}</button>
-            <button class="primary" type="button" (click)="activateStudent()" [disabled]="isSubmitting()">@if (saving()) { <span class="saving-dot"></span>{{ i18n.t('students.reactivating') }} } @else { {{ i18n.t('students.reactivate') }} }</button>
+            <button class="primary" type="button" (click)="activateStudent()" [disabled]="isSubmitting()" [appAccess]="'students.status'">@if (saving()) { <span class="saving-dot"></span>{{ i18n.t('students.reactivating') }} } @else { {{ i18n.t('students.reactivate') }} }</button>
           </div>
         </section>
       </div>
@@ -344,6 +346,7 @@ import {
   `,
 })
 export class StudentsPageComponent implements OnInit, OnDestroy {
+  readonly access = inject(AccessFacade);
   readonly i18n = inject(I18nService);
   private readonly store = inject(Store);
   private readonly actions$ = inject(Actions);
@@ -393,7 +396,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   readonly classesLoading = signal(false);
   readonly classesFailed = signal(false);
   readonly academicSaving = signal(false);
-  readonly canManageAcademic = computed(() => this.auth.session()?.user.role === 'Admin');
+  readonly canManageAcademic = computed(() => this.access.can('academics.create'));
   readonly editClassLevels = computed(() => {
     const current = this.editingStudent()?.classLevel;
     return [...new Set([...this.classLevels(), ...(current ? [current] : [])])].sort((left, right) => left - right);
@@ -473,7 +476,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(({ student }) => {
       const photo = this.selectedPhoto();
-      if (photo) {
+      if (photo && this.access.can('students.edit')) {
         this.createdStudentId.set(student.id);
         this.store.dispatch(StudentsActions.uploadPhoto({ studentId: student.id, photo }));
         return;
@@ -510,7 +513,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
           deviceUserId: student.deviceUserId ?? '',
         }, { emitEvent: false });
         const photo = this.editSelectedPhoto();
-        if (photo) {
+        if (photo && this.access.can('students.edit')) {
           this.editPhotoUploadStudentId.set(student.id);
           this.store.dispatch(StudentsActions.uploadPhoto({ studentId: student.id, photo }));
           return;
@@ -545,6 +548,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   openCreateForm(): void {
+    if (!(this.access.can('students.create'))) return;
     if (this.isSubmitting() || !this.isActiveDirectory()) {
       return;
     }
@@ -556,6 +560,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   openEditForm(student: Student): void {
+    if (!(this.access.can('students.edit'))) return;
     if (this.isSubmitting()) {
       return;
     }
@@ -580,6 +585,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   openDeactivateDialog(student: Student): void {
+    if (!(this.access.can('students.status'))) return;
     if (this.isSubmitting() || !this.isActiveDirectory()) {
       return;
     }
@@ -589,6 +595,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   openActivateDialog(student: Student): void {
+    if (!(this.access.can('students.status'))) return;
     if (this.isSubmitting() || this.isActiveDirectory()) {
       return;
     }
@@ -724,13 +731,14 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   createStudent(): void {
+    if (!(this.access.can('students.create'))) return;
     if (this.isSubmitting() || this.classesLoading() || this.createBatchesLoading()) {
       return;
     }
     const existingStudentId = this.createdStudentId();
     if (existingStudentId) {
       const photo = this.selectedPhoto();
-      if (photo) {
+      if (photo && this.access.can('students.edit')) {
         this.store.dispatch(StudentsActions.uploadPhoto({ studentId: existingStudentId, photo }));
       } else {
         this.completeStudentCreation();
@@ -764,6 +772,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   updateStudent(): void {
+    if (!(this.access.can('students.edit'))) return;
     const student = this.editingStudent();
     if (!student || this.isSubmitting() || this.classesLoading() || this.editBatchesLoading()) {
       return;
@@ -808,6 +817,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   deactivateStudent(): void {
+    if (!(this.access.can('students.status'))) return;
     const student = this.deactivatingStudent();
     if (!student || this.isSubmitting()) {
       return;
@@ -817,6 +827,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   activateStudent(): void {
+    if (!(this.access.can('students.status'))) return;
     const student = this.activatingStudent();
     if (!student || this.isSubmitting()) {
       return;
@@ -826,10 +837,11 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   onPhotoInput(event: Event): void {
+    if (!(this.access.can('students.edit'))) return;
     const input = event.target as HTMLInputElement;
     const photo = input.files?.item(0) ?? null;
     input.value = '';
-    if (photo) {
+    if (photo && this.access.can('students.edit')) {
       this.selectPhoto(photo);
     }
   }
@@ -847,6 +859,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   onPhotoDrop(event: DragEvent): void {
+    if (!(this.access.can('students.edit'))) return;
     event.preventDefault();
     this.photoDropActive.set(false);
     if (this.isSubmitting()) {
@@ -876,10 +889,11 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   onEditPhotoInput(event: Event): void {
+    if (!(this.access.can('students.edit'))) return;
     const input = event.target as HTMLInputElement;
     const photo = input.files?.item(0) ?? null;
     input.value = '';
-    if (photo) {
+    if (photo && this.access.can('students.edit')) {
       this.selectEditPhoto(photo);
     }
   }
@@ -897,6 +911,7 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   }
 
   onEditPhotoDrop(event: DragEvent): void {
+    if (!(this.access.can('students.edit'))) return;
     event.preventDefault();
     this.editPhotoDropActive.set(false);
     if (this.isSubmitting()) {

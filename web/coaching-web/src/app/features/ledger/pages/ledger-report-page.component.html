@@ -1,6 +1,6 @@
 <section class="page-head">
   <div><p class="eyebrow">{{ i18n.t('ledgerReport.eyebrow') }}</p><h1>{{ i18n.t('ledgerReport.title') }}</h1><p class="description">{{ i18n.t('ledgerReport.basis') }}</p></div>
-  <div class="tools"><a class="secondary" routerLink="/finance/expenses">{{ i18n.t('ledgerReport.expenseEntries') }}</a><button class="secondary" type="button" (click)="toggleOpening()" [disabled]="locked()">{{ i18n.t('ledgerReport.openingSetup') }}</button><button class="secondary" type="button" (click)="refresh()" [disabled]="locked() || loading()">{{ i18n.t('ledgerReport.refresh') }}</button></div>
+  <div class="tools"><a class="secondary" routerLink="/finance/expenses" [appAccess]="'expenses.view'">{{ i18n.t('ledgerReport.expenseEntries') }}</a><button class="secondary" type="button" (click)="toggleOpening()" [disabled]="locked()" [appAccess]="'ledger.edit'">{{ i18n.t('ledgerReport.openingSetup') }}</button><button class="secondary" type="button" (click)="refresh()" [disabled]="locked() || loading()">{{ i18n.t('ledgerReport.refresh') }}</button></div>
 </section>
 
 @if (error(); as message) { <div class="notice error" role="alert">{{ message }} <button type="button" class="text-button" (click)="clearFeedback()">{{ i18n.t('ledgerReport.dismiss') }}</button></div> }
@@ -26,7 +26,7 @@
   <header class="panel-head"><div><h2>{{ i18n.t('ledgerReport.openingSetup') }}</h2><p class="hint">{{ i18n.t('ledgerReport.openingHint') }}</p></div></header>
   @if (openingLoading()) { <p class="empty" role="status">{{ i18n.t('ledgerReport.loading') }}</p> }
   @else { @if (opening(); as state) {
-    <form class="composer" (ngSubmit)="saveOpening()" novalidate>
+    <form class="composer" (ngSubmit)="saveOpening()" novalidate [appAccess]="'ledger.edit'">
       @if (openingUncertain()) { <p class="notice warning" role="alert">{{ i18n.t('ledgerReport.error.uncertain') }}</p> }
       <fieldset [disabled]="locked()"><div class="field"><label for="opening-date">{{ i18n.t('ledgerReport.asOf') }}</label><input id="opening-date" name="asOf" type="date" [ngModel]="draft().asOf" (ngModelChange)="setOpening('asOf', $event)" min="2000-01-01" [max]="today" /></div>
       <div class="opening-grid"><div class="field"><label for="opening-cash">{{ methodName('Cash') }}</label><input id="opening-cash" name="cash" inputmode="decimal" [ngModel]="draft().cash" (ngModelChange)="setOpening('cash', $event)" /></div><div class="field"><label for="opening-bank">{{ methodName('Bank') }}</label><input id="opening-bank" name="bank" inputmode="decimal" [ngModel]="draft().bank" (ngModelChange)="setOpening('bank', $event)" /></div><div class="field"><label for="opening-bkash">{{ methodName('bKash') }}</label><input id="opening-bkash" name="bKash" inputmode="decimal" [ngModel]="draft().bKash" (ngModelChange)="setOpening('bKash', $event)" /></div><div class="field"><label for="opening-nagad">{{ methodName('Nagad') }}</label><input id="opening-nagad" name="nagad" inputmode="decimal" [ngModel]="draft().nagad" (ngModelChange)="setOpening('nagad', $event)" /></div></div>
@@ -46,7 +46,7 @@
 @else if (failed()) { <div class="panel empty"><p>{{ i18n.t('ledgerReport.error.report') }}</p><button class="secondary" type="button" (click)="retryReport()" [disabled]="locked()">{{ i18n.t('ledgerReport.retry') }}</button></div> }
 @else { @if (report(); as current) {
   @if (partialPeriod()) { <p class="notice info">{{ i18n.t('ledgerReport.partialPeriod') }} {{ date(current.from) }} — {{ date(current.to) }}</p> }
-  @if (!current.openingConfigured) { <div class="notice warning">{{ i18n.t('ledgerReport.noOpening') }} <button class="text-button" type="button" (click)="toggleOpening()" [disabled]="locked()">{{ i18n.t('ledgerReport.openingSetup') }}</button></div> }
+  @if (!current.openingConfigured) { <div class="notice warning">{{ i18n.t('ledgerReport.noOpening') }} <button class="text-button" type="button" (click)="toggleOpening()" [disabled]="locked()" [appAccess]="'ledger.edit'">{{ i18n.t('ledgerReport.openingSetup') }}</button></div> }
   @if (current.headId) { <p class="notice info">{{ i18n.t('ledgerReport.headScope') }}</p> }
   @if (current.legacyStudentCollections || current.legacySalaryPayouts) { <div class="notice warning"><strong>{{ i18n.t('ledgerReport.legacy') }}</strong><p>{{ i18n.t('ledgerReport.legacyHint') }}</p><span>{{ i18n.t('ledgerReport.legacyStudents') }}: {{ money(current.legacyStudentCollections) }} &middot; {{ i18n.t('ledgerReport.legacySalaries') }}: {{ money(current.legacySalaryPayouts) }}</span></div> }
   <section class="metrics" [attr.aria-label]="i18n.t('ledgerReport.summary')">

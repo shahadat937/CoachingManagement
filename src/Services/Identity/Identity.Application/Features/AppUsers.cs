@@ -7,11 +7,11 @@ using Microsoft.AspNetCore.Identity;
 namespace Coaching.Identity.Application.Features;
 
 public sealed record AppUserResponse(Guid Id, string Email, string FullName, string Role, bool IsActive = true,
-    int Revision = 0, Guid? StudentId = null, Guid? StaffId = null)
+    int Revision = 0, Guid? StudentId = null, Guid? StaffId = null, string? BaseRole = null)
 {
     public static AppUserResponse From(AppUser user) => new(user.Id, user.Email, user.FullName,
         AppRoles.All.FirstOrDefault(role => string.Equals(role, user.Role.Trim(), StringComparison.OrdinalIgnoreCase)) ?? user.Role,
-        user.IsActive, user.Revision, user.StudentId, user.StaffId);
+        user.IsActive, user.Revision, user.StudentId, user.StaffId, user.BaseRole);
 }
 
 public sealed record AuthResponse(string AccessToken, DateTimeOffset ExpiresAt, AppUserResponse User);
@@ -28,11 +28,11 @@ public sealed class DuplicateEmailException : Exception
 
 public record ListAppUsersQuery(string? Search = null, string? Role = null, bool? IsActive = null) : IRequest<IReadOnlyList<AppUserResponse>>;
 
-public class ListAppUsersHandler(IAppUserStore store) : IRequestHandler<ListAppUsersQuery, IReadOnlyList<AppUserResponse>>
+public class ListAppUsersHandler(IAppUserStore store, IRoleAccessStore? roles = null) : IRequestHandler<ListAppUsersQuery, IReadOnlyList<AppUserResponse>>
 {
     public async Task<IReadOnlyList<AppUserResponse>> Handle(ListAppUsersQuery q, CancellationToken ct)
     {
-        var role = string.IsNullOrWhiteSpace(q.Role) ? null : UserInput.NormalizeRole(q.Role);
+        var role = string.IsNullOrWhiteSpace(q.Role) ? null : (await RoleAccessRules.ResolveAsync(roles, q.Role, ct)).Name;
         var search = q.Search?.Trim();
         if (search?.Length > 200) throw new UserInputException("Search must contain at most 200 characters.");
         return (await store.ListAsync(ct)).Where(user => (role is null || user.Role == role)
@@ -49,24 +49,29 @@ public record CreateAppUserCommand(string? Email, string? FullName, string? Role
 public class CreateAppUserHandler(
     IAppUserStore store,
     IPasswordHasher<AppUser> passwordHasher, IUserAccessStore access, IAccountProfileDirectory profiles,
-    TimeProvider clock) : IRequestHandler<CreateAppUserCommand, AppUserResponse>
+    TimeProvider clock, IRoleAccessStore? roles = null) : IRequestHandler<CreateAppUserCommand, AppUserResponse>
 {
     public async Task<AppUserResponse> Handle(CreateAppUserCommand command, CancellationToken ct)
     {
         var email = UserInput.NormalizeEmail(command.Email);
         var fullName = UserInput.NormalizeFullName(command.FullName);
-        var role = UserInput.NormalizeRole(command.Role);
+        var definition = await RoleAccessRules.ResolveAsync(roles, command.Role, ct);
+        var role = definition.Name;
         UserInput.ValidatePassword(command.Password);
         var administration = await access.AdministrationForUpdateAsync(ct);
-        if (command.ActorId is { } actorId) await UserAccessRules.RequireAdministratorAsync(access, actorId, ct);
+        if (command.ActorId is { } actorId)
+        {
+            var actor = await RoleAccessRules.RequirePermissionAsync(access, roles, actorId, "user-accounts.create", ct);
+            RoleAccessRules.ProtectAdministrator(actor, role);
+        }
         else if (role != AppRoles.Admin || await access.ActiveAdministratorCountAsync(ct) != 0)
             throw new UnauthorizedAccessException();
-        await UserAccessRules.ValidateLinksAsync(profiles, role, command.StudentId, command.StaffId, null, ct);
+        await UserAccessRules.ValidateLinksAsync(profiles, definition.BaseRole, command.StudentId, command.StaffId, null, ct);
 
         if (await store.FindByEmailAsync(email, ct) is not null)
             throw new DuplicateEmailException(email);
 
-        var user = new AppUser(email, fullName, role);
+        var user = new AppUser(email, fullName, role, definition.BaseRole);
         user.SetInitialLinks(command.StudentId, command.StaffId);
         user.SetPasswordHash(passwordHasher.HashPassword(user, command.Password!));
         await store.AddAsync(user, ct);
@@ -84,7 +89,7 @@ public class LoginHandler(
     ITokenIssuer tokenIssuer,
     IRefreshTokenStore refreshTokenStore,
     IRefreshTokenFactory refreshTokenFactory,
-    TimeProvider timeProvider) : IRequestHandler<LoginCommand, AuthSession?>
+    TimeProvider timeProvider, IRoleAccessStore? roles = null) : IRequestHandler<LoginCommand, AuthSession?>
 {
     public async Task<AuthSession?> Handle(LoginCommand command, CancellationToken ct)
     {
@@ -103,7 +108,7 @@ public class LoginHandler(
         if (user is null || string.IsNullOrEmpty(user.PasswordHash))
             return null;
 
-        if (!TokenEligibility.CanIssueTokensFor(user))
+        if (!TokenEligibility.CanIssueTokensFor(user) || await RoleAccessRules.CurrentPermissionsAsync(user, roles, ct) is null)
             return null;
 
         var verification = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, command.Password!);
@@ -137,7 +142,7 @@ public class RefreshSessionHandler(
     IRefreshTokenStore refreshTokenStore,
     IRefreshTokenFactory refreshTokenFactory,
     ITokenIssuer tokenIssuer,
-    TimeProvider timeProvider) : IRequestHandler<RefreshSessionCommand, AuthSession?>
+    TimeProvider timeProvider, IRoleAccessStore? roles = null) : IRequestHandler<RefreshSessionCommand, AuthSession?>
 {
     public async Task<AuthSession?> Handle(RefreshSessionCommand command, CancellationToken ct)
     {
@@ -159,7 +164,8 @@ public class RefreshSessionHandler(
         }
 
         var user = await userStore.GetByIdAsync(current.UserId, ct);
-        if (user is null || !TokenEligibility.CanIssueTokensFor(user) || current.SecurityVersion != user.SecurityVersion)
+        if (user is null || !TokenEligibility.CanIssueTokensFor(user) || current.SecurityVersion != user.SecurityVersion
+            || await RoleAccessRules.CurrentPermissionsAsync(user, roles, ct) is null)
         {
             current.Revoke(now);
             await refreshTokenStore.SaveChangesAsync(ct);
@@ -214,10 +220,11 @@ internal static class TokenEligibility
         if (!user.IsActive) return false;
         try
         {
-            AppRoles.Normalize(user.Role);
+            RoleAccessRules.Name(user.Role);
+            AppRoles.Normalize(user.BaseRole);
             return true;
         }
-        catch (ArgumentOutOfRangeException)
+        catch (Exception exception) when (exception is ArgumentOutOfRangeException or UserInputException)
         {
             return false;
         }
@@ -249,14 +256,9 @@ internal static class UserInput
 
     public static string NormalizeRole(string? value)
     {
-        try
-        {
-            return AppRoles.Normalize(value);
-        }
-        catch (ArgumentOutOfRangeException exception)
-        {
-            throw new UserInputException(exception.Message);
-        }
+        var name = RoleAccessRules.Name(value);
+        try { return AppRoles.Normalize(name); }
+        catch (ArgumentOutOfRangeException) { return name; }
     }
 
     public static void ValidatePassword(string? value)

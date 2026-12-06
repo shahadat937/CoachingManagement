@@ -11,7 +11,8 @@ namespace Coaching.Academic.Api.Controllers;
 public sealed class RoutinesController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = AuthorizationPolicies.AcademicRead)]
+    [RequirePermission("academics", "view")]
+    [Authorize]
     public async Task<IActionResult> List([FromQuery] Guid batchId, CancellationToken ct)
     {
         try
@@ -29,7 +30,8 @@ public sealed class RoutinesController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Policy = AuthorizationPolicies.AcademicWrite)]
+    [RequirePermission("academics", "create")]
+    [Authorize]
     public async Task<IActionResult> Create(RoutineRequest request, CancellationToken ct)
     {
         try
@@ -59,7 +61,8 @@ public sealed class RoutinesController(ISender sender) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = AuthorizationPolicies.AcademicWrite)]
+    [RequirePermission("academics", "edit")]
+    [Authorize]
     public async Task<IActionResult> Update(Guid id, RoutineRequest request, CancellationToken ct)
     {
         try
@@ -89,7 +92,8 @@ public sealed class RoutinesController(ISender sender) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = AuthorizationPolicies.AcademicWrite)]
+    [RequirePermission("academics", "status")]
+    [Authorize]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         try

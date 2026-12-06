@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, OnDestroy, SimpleChanges, computed, inject, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,11 +11,12 @@ import { StaffProfile, TeacherAssignments, TeachingOptions } from '../data/staff
 interface AssignmentDraft { classLevel: number; batchIds: string[]; }
 
 @Component({
-  selector: 'app-teacher-assignments', standalone: true, imports: [FormsModule],
+  selector: 'app-teacher-assignments', standalone: true, imports: [AccessDirective, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './teacher-assignments.component.html', styleUrl: './teacher-assignments.component.scss',
 })
 export class TeacherAssignmentsComponent implements OnChanges, OnDestroy {
+  readonly access = inject(AccessFacade);
   @Input({ required: true }) staff!: StaffProfile;
   @Input() blocked = false;
   readonly changed = output<StaffProfile>();
@@ -105,6 +108,7 @@ export class TeacherAssignmentsComponent implements OnChanges, OnDestroy {
   }
 
   beginEdit(): void {
+    if (!(this.access.can('employees.edit'))) return;
     const data = this.saved();
     if (!data || this.staff.staffType !== 'Teacher' || !this.staff.isActive || this.blocked || this.saving() || this.loading()) return;
     this.editingStarted.emit();
@@ -154,7 +158,7 @@ export class TeacherAssignmentsComponent implements OnChanges, OnDestroy {
   clearAll(): void { if (this.canEdit()) { this.drafts.set([]); this.emitDirty(); } }
   discard(): void { if (!this.blocked && !this.saving()) this.closeEditor(); }
   private closeEditor(): void { this.editing.set(false); this.drafts.set([]); this.conflict.set(false); this.dirtyChange.emit(false); }
-  private canEdit(): boolean { return this.editing() && this.staff.isActive && !this.blocked && !this.saving(); }
+  private canEdit(): boolean { return this.access.can('employees.edit') && this.editing() && this.staff.isActive && !this.blocked && !this.saving(); }
   canSaveAssignments(): boolean {
     return !!this.saved() && this.canEdit() && !this.conflict() && this.dirty()
       && (this.drafts().length === 0 || (!!this.options() && !this.optionsLoading() && !this.optionsFailed()));
@@ -165,6 +169,7 @@ export class TeacherAssignmentsComponent implements OnChanges, OnDestroy {
     ?? this.saved()?.assignments.find((item) => item.classLevel === level)?.className ?? String(level); }
 
   save(): void {
+    if (!(this.access.can('employees.edit'))) return;
     const data = this.saved(); const options = this.options();
     if (!data || !this.canEdit() || this.conflict() || !this.dirty()) return;
     const assignments = this.drafts().map((item) => ({ classLevel: item.classLevel, batchIds: [...item.batchIds] }));

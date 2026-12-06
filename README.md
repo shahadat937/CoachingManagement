@@ -41,7 +41,9 @@ The first administrator is provisioned only from the three `BootstrapAdmin__*` s
 
 All APIs validate the same signed JWT. The checked-in key is development-only; non-Development environments refuse to start until `JWT_SIGNING_KEY` is supplied. Docker Compose forwards the signing configuration to every API service. Use a random secret of at least 32 bytes and keep `deploy/.env` out of source control.
 
-| API area | Authorized roles |
+The following table describes the initial role settings. Administrators can change feature access in Access Control; APIs enforce the saved permissions for each request.
+
+| API area | Default authorized roles |
 |---|---|
 | `/api/users` | Admin |
 | `GET /api/subjects` | Admin, Teacher, Staff |
@@ -71,11 +73,21 @@ Admins can update names, roles and profile links, activate or deactivate account
 
 Student users land at My student portal (`/portal`). They can read their own profile and photo, monthly attendance, published exam results, and invoices with payment history. Results exclude unpublished exams and other learners' marks. Fee summaries are calculated only from the signed-in learner's invoices. Student pages do not offer enrollment, mark entry, invoice collection, cancellation, or profile editing actions.
 
-Office staff can manage student records and student attendance, and create student invoices and record collections. They can read academic lookup data needed by these forms and the organization chart. They do not receive payroll, salary, organization-ledger, general-expense, exam-management, or user-administration permissions. Teachers retain the existing academic, student, attendance and examination tools, with coordinator-scoped teacher class attendance. Finance and payroll access remains restricted to the appropriate finance roles.
+By default, Office staff can manage student records and student attendance, and create student invoices and record collections. They can read academic lookup data needed by these forms and the organization chart. They do not initially receive payroll, salary, organization-ledger, general-expense, exam-management, or user-administration permissions. Teachers initially receive academic, student, attendance and examination tools, with coordinator-scoped teacher class attendance. Access Control can adjust these feature grants.
 
 Each protected API validates the token signature locally and checks the account's current role, active status, security version and exact profile links with Identity. Identity performs its own local validation, avoiding recursive HTTP calls. Deactivation, password resets, role changes and profile-link changes reject older access tokens on subsequent requests; refresh tokens also carry a security version. Own-account updates require signing in again. Legacy version-zero sessions remain compatible until their account access changes, and known legacy role spellings are normalized without changing their meaning.
 
 Keep Identity available while other APIs serve authenticated traffic. Set `ServiceUrls:Identity` when it is not at `http://localhost:5001/` in Development or `http://identity-api:8080/` in Docker. Account-profile lookups use `ServiceUrls:Students` and `ServiceUrls:Accounts`. Startup adds user-access and refresh-token columns without resetting existing users or profiles. For isolated environments, messaging supports `RabbitMq:VirtualHost`, defaulting to `/`.
+
+## Dynamic access control
+
+Open Administration → Access Control (`/access-control`) to configure permissions separately from login accounts. Select an existing role or create a custom role, select its feature permissions, and save. View, Create, Edit, and Activate/Deactivate are independent capabilities; a mutation capability also requires View for that feature. Only supported actions are offered for read-only features and the organization ledger. The original role settings are seeded once and subsequent restarts preserve saved changes.
+
+Custom roles have a unique name and a fixed account type. The account type determines profile linking and record scope: Teacher types retain coordinator restrictions, Office staff types link to office-staff profiles, and Student types can access only their own portal. Custom names do not expand these record scopes. The built-in Admin role always retains full access for recovery; other built-in roles retain their identities and can have their permissions adjusted. Custom roles can be deactivated and later reactivated. Assign a custom role to a login in Team access after creating it.
+
+Permissions cover academics, students, student attendance, exams, fee collections, employees, payroll, teacher attendance, organogram, expense heads, expense vouchers, organization ledger, devices, team accounts, access control, dashboard, and the personal student portal. Create includes recording a new student collection or salary payout; Edit includes marks, attendance registers, photo changes, and payroll corrections. Activate/Deactivate also covers cancellation, publishing/reopening exam results, confirmation of teacher sessions, and voiding expenses. Bulk organization-chart saves check each new, edited, and archived position independently.
+
+`GET /api/access/me` supplies the signed-in account's current grants. `GET /api/access/roles`, `POST /api/access/roles`, and `PUT /api/access/roles/{name}` serve the management module. Updates use revision checks so concurrent edits cannot silently overwrite each other. The frontend filters routes, menus, and action controls using these grants. Every service resolves the current grants through Identity after validating the session, so permission revocation applies to existing access tokens without waiting for expiry. Deactivating a role also revokes its users' refresh sessions. Permission claims supplied in an old token are replaced with the current saved grants.
 
 ## Finance
 

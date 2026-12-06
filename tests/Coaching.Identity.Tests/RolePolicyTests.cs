@@ -45,7 +45,10 @@ public sealed class RolePolicyTests
         Assert.Equal(expected, result.Succeeded);
     }
 
-    private static ClaimsPrincipal User(string role) => new(new ClaimsIdentity([new Claim(JwtClaimTypes.Role, role)], "test", "name", JwtClaimTypes.Role));
+    private static ClaimsPrincipal User(string role) => new(new ClaimsIdentity(
+        new[] { new Claim(JwtClaimTypes.Role, role), new Claim(JwtClaimTypes.BaseRole, role) }
+            .Concat(PermissionCatalog.PermissionsForBaseRole(role).Select(permission => new Claim(JwtClaimTypes.Permission, permission))),
+        "test", "name", JwtClaimTypes.Role));
     private static ServiceProvider Services()
     {
         var services = new ServiceCollection(); services.AddLogging();

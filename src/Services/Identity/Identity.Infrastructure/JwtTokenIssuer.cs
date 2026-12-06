@@ -4,6 +4,7 @@ using System.Text;
 using Coaching.BuildingBlocks.Security;
 using Coaching.Identity.Application;
 using Coaching.Identity.Domain;
+using Coaching.Identity.Application.Features;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -15,7 +16,9 @@ public sealed class JwtTokenIssuer(IOptions<JwtOptions> options) : ITokenIssuer
     {
         var jwt = options.Value;
         jwt.Validate();
-        var role = AppRoles.Normalize(user.Role);
+        var role = AppRoles.All.FirstOrDefault(candidate => string.Equals(candidate, user.Role.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? RoleAccessRules.Name(user.Role);
+        var baseRole = AppRoles.Normalize(user.BaseRole);
 
         var issuedAt = DateTimeOffset.UtcNow;
         var expiresAt = issuedAt.AddMinutes(jwt.AccessTokenLifetimeMinutes);
@@ -25,6 +28,7 @@ public sealed class JwtTokenIssuer(IOptions<JwtOptions> options) : ITokenIssuer
             new Claim(JwtRegisteredClaimNames.Email, user.Email),
             new Claim(JwtRegisteredClaimNames.Name, user.FullName),
             new Claim(JwtClaimTypes.Role, role),
+            new Claim(JwtClaimTypes.BaseRole, baseRole),
             new Claim(JwtClaimTypes.SecurityVersion, user.SecurityVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
             new Claim(JwtRegisteredClaimNames.Iat, issuedAt.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),

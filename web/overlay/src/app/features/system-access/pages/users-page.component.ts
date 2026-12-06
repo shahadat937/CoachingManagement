@@ -1,3 +1,5 @@
+import { AccessFacade, AccessRoleOption } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -7,7 +9,7 @@ import { AuthFacade } from '../../../core/auth/auth.facade';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { SystemAccessApi } from '../data/system-access.api';
 import { AccountProfile, CreateUserRequest, SystemRole, SystemUser, UpdateUserRequest, UserFilters } from '../data/system-access.models';
-import { SYSTEM_ROLES, accessProblem, ambiguousAccess, linkedProfileId, requiresProfile } from '../access.helpers';
+import { accessProblem, ambiguousAccess, linkedProfileId, requiresProfile } from '../access.helpers';
 
 interface UserDraft { email: string; fullName: string; role: SystemRole; password: string; profileId: string; }
 type PendingOperation =
@@ -16,14 +18,20 @@ type PendingOperation =
   | { kind: 'status'; id: string; revision: number; active: boolean }
   | { kind: 'password'; id: string; revision: number; password: string };
 
-@Component({ selector: 'app-users-page', standalone: true, imports: [FormsModule], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './users-page.component.html', styleUrl: '../access-shared.scss' })
+@Component({ selector: 'app-users-page', standalone: true, imports: [AccessDirective, FormsModule], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './users-page.component.html', styleUrl: '../access-shared.scss' })
 export class UsersPageComponent {
+  readonly access = inject(AccessFacade);
   readonly i18n = inject(I18nService);
   private readonly api = inject(SystemAccessApi);
   private readonly auth = inject(AuthFacade);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  readonly roles = SYSTEM_ROLES;
+  readonly roleOptions = signal<AccessRoleOption[]>([]);
+  readonly roles = computed(() => {
+    const names = this.roleOptions().filter((role) => role.isActive).map((role) => role.name);
+    const selected = this.selected();
+    return selected && !names.includes(selected.role) ? [...names, selected.role] : names;
+  });
   readonly users = signal<SystemUser[]>([]);
   readonly selected = signal<SystemUser | null>(null);
   readonly draft = signal<UserDraft>(emptyDraft());
@@ -46,7 +54,7 @@ export class UsersPageComponent {
   readonly visibleUsers = computed(() => this.users().slice((this.page() - 1) * this.pageSize, this.page() * this.pageSize));
   readonly locked = computed(() => this.busy() || this.uncertain());
   readonly isSelf = computed(() => this.selected()?.id === this.auth.session()?.user.id);
-  readonly needsProfile = computed(() => requiresProfile(this.draft().role));
+  readonly needsProfile = computed(() => requiresProfile(this.baseRole(this.draft().role)));
   readonly profileDirty = computed(() => JSON.stringify(this.draft()) !== JSON.stringify(this.selected() ? userDraft(this.selected()!) : emptyDraft()));
   readonly dirty = computed(() => this.profileDirty() || !!this.newPassword());
   search = '';
@@ -58,15 +66,22 @@ export class UsersPageComponent {
   private profileVersion = 0;
   private attempt: PendingOperation | null = null;
 
-  constructor() { this.loadUsers(); }
+  constructor() {
+    this.loadUsers();
+    this.access.roleOptions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (roles) => this.roleOptions.set(roles),
+      error: (error: unknown) => this.fail(error),
+    });
+  }
+  baseRole(role: string): string { return this.roleOptions().find((option) => option.name === role)?.baseRole ?? (this.selected()?.role === role ? this.selected()?.baseRole : undefined) ?? role; }
 
-  roleLabel(role: string): string { return this.i18n.t(role === 'Staff' ? 'systemAccess.officeStaff' : 'roles.' + role); }
+  roleLabel(role: string): string { const key = role === 'Staff' ? 'systemAccess.officeStaff' : 'roles.' + role; const label = this.i18n.t(key); return label === key ? role : label; }
   setDraft(field: keyof UserDraft, value: string): void {
     if (this.locked() || this.newPassword()) return;
     if (field === 'role') {
       if (this.isSelf()) return;
       const role = value as SystemRole;
-      if (!this.roles.includes(role)) return;
+      if (!this.roles().includes(role)) return;
       this.draft.update((draft) => ({ ...draft, role, profileId: '' }));
       this.profiles.set([]); this.chosenProfile.set(null); this.profileQuery = ''; ++this.profileVersion;
       this.profileLoading.set(false); this.profileFailed.set(false); this.profileSearched.set(false);
@@ -98,7 +113,8 @@ export class UsersPageComponent {
     if (this.locked() || !this.mayDiscard()) return;
     this.setSelection(user); this.clearFeedback();
   }
-  startCreate(): void { if (!this.locked() && this.mayDiscard()) { this.setSelection(null); this.clearFeedback(); } }
+  startCreate(): void {
+    if (!(this.access.can('user-accounts.create'))) return; if (!this.locked() && this.mayDiscard()) { this.setSelection(null); this.clearFeedback(); } }
   discard(): void { if (!this.locked()) { this.setSelection(this.selected()); this.error.set(null); } }
   private setSelection(user: SystemUser | null): void {
     this.selected.set(user); this.draft.set(user ? userDraft(user) : emptyDraft()); this.newPassword.set('');
@@ -125,29 +141,33 @@ export class UsersPageComponent {
   clearProfile(): void { if (!this.locked()) { this.chosenProfile.set(null); this.draft.update((draft) => ({ ...draft, profileId: '' })); } }
 
   save(): void {
+    if (!(this.access.can(this.selected() ? 'user-accounts.edit' : 'user-accounts.create'))) return;
     if (this.busy()) return;
     if (this.uncertain()) { this.runAttempt(); return; }
     const draft = this.draft(), selected = this.selected();
     if (selected && !this.profileDirty()) return;
     const name = draft.fullName.trim();
-    if (name.length < 2 || name.length > 200 || !this.roles.includes(draft.role)) { this.showError('systemAccess.error.name'); return; }
+    if (name.length < 2 || name.length > 200 || !this.roles().includes(draft.role)) { this.showError('systemAccess.error.name'); return; }
     if (!selected && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim()) || draft.email.trim().length > 320 || draft.password.length < 12 || draft.password.length > 128)) { this.showError('systemAccess.error.credentials'); return; }
     if (selected && this.isSelf() && draft.role !== selected.role) { this.showError('systemAccess.error.self'); return; }
     const retainingLegacy = !!selected && selected.role === draft.role && !linkedProfileId(selected) && !draft.profileId;
-    if (requiresProfile(draft.role) && !draft.profileId && !retainingLegacy) { this.showError('systemAccess.error.profile'); return; }
-    const profile = { fullName: name, role: draft.role, studentId: draft.role === 'Student' ? draft.profileId || null : null, staffId: draft.role === 'Teacher' || draft.role === 'Staff' ? draft.profileId || null : null };
+    if (requiresProfile(this.baseRole(draft.role)) && !draft.profileId && !retainingLegacy) { this.showError('systemAccess.error.profile'); return; }
+    const profile = { fullName: name, role: draft.role, studentId: this.baseRole(draft.role) === 'Student' ? draft.profileId || null : null, staffId: this.baseRole(draft.role) === 'Teacher' || this.baseRole(draft.role) === 'Staff' ? draft.profileId || null : null };
     this.attempt = selected ? { kind: 'update', id: selected.id, body: { ...profile, revision: selected.revision } }
       : { kind: 'create', body: { ...profile, email: draft.email.trim().toLowerCase(), password: draft.password } };
     this.runAttempt();
   }
 
-  askStatus(active: boolean): void { if (!this.locked() && this.selected() && !this.isSelf() && this.mayDiscard()) this.confirmActive.set(active); }
+  askStatus(active: boolean): void {
+    if (!(this.access.can('user-accounts.status'))) return; if (!this.locked() && this.selected() && !this.isSelf() && this.mayDiscard()) this.confirmActive.set(active); }
   saveStatus(): void {
+    if (!(this.access.can('user-accounts.status'))) return;
     const user = this.selected(), active = this.confirmActive();
     if (this.locked() || !user || active === null || this.isSelf()) return;
     this.attempt = { kind: 'status', id: user.id, revision: user.revision, active }; this.runAttempt();
   }
   resetPassword(): void {
+    if (!(this.access.can('user-accounts.edit'))) return;
     if (this.locked() || !this.selected()) return;
     if (this.draftChanged()) { this.showError('systemAccess.error.unsaved'); return; }
     const password = this.newPassword();
@@ -159,6 +179,7 @@ export class UsersPageComponent {
   private runAttempt(): void {
     const attempt = this.attempt;
     if (!attempt || this.busy()) return;
+    if (!this.access.can('user-accounts.' + (attempt.kind === 'create' ? 'create' : attempt.kind === 'status' ? 'status' : 'edit'))) return;
     const wasUncertain = this.uncertain();
     this.busy.set(true); this.clearFeedback(); ++this.listVersion; this.loading.set(false); ++this.profileVersion; this.profileLoading.set(false);
     const operation = attempt.kind === 'create' ? this.api.create(attempt.body)

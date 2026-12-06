@@ -8,7 +8,7 @@ namespace Coaching.Students.Api.Controllers;
 
 [ApiController]
 [Route("api/students/finance-lookup")]
-[Authorize(Policy = AuthorizationPolicies.FeeManagement)]
+[RequireAnyPermission("fee-collections.view", "user-accounts.view")]
 public sealed class StudentFinanceLookupController(ISender sender) : ControllerBase
 {
     [HttpGet]

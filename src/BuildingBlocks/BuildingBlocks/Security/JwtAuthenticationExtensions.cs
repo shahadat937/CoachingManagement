@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Coaching.BuildingBlocks.Security;
 
@@ -53,6 +54,8 @@ public static class JwtClaimTypes
     public const string StudentId = "student_id";
     public const string StaffId = "staff_id";
     public const string SecurityVersion = "security_version";
+    public const string BaseRole = "base_role";
+    public const string Permission = "permission";
 }
 
 public sealed class JwtOptions
@@ -110,6 +113,10 @@ public static class JwtAuthenticationExtensions
             client.Timeout = TimeSpan.FromSeconds(10);
         });
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<IAccessTokenSessionValidator, HttpAccessTokenSessionValidator>(services);
+        services.AddHttpContextAccessor();
+        services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+        services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+        services.AddSingleton<IAuthorizationHandler, AnyPermissionAuthorizationHandler>();
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -150,30 +157,31 @@ public static class JwtAuthenticationExtensions
         services.AddAuthorization(options =>
         {
             options.AddPolicy(AuthorizationPolicies.UserManagement,
-                policy => policy.RequireRole(AppRoles.Admin));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("user-accounts")));
             options.AddPolicy(AuthorizationPolicies.AcademicRead,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Staff));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("academics", "view")));
             options.AddPolicy(AuthorizationPolicies.AcademicWrite,
-                policy => policy.RequireRole(AppRoles.Admin));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("academics", "edit")));
             options.AddPolicy(AuthorizationPolicies.StudentManagement,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Staff));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("students")));
             options.AddPolicy(AuthorizationPolicies.AttendanceManagement,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Staff));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("student-attendance")));
             options.AddPolicy(AuthorizationPolicies.TeacherClassManagement,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Accountant));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("teacher-attendance")));
             options.AddPolicy(AuthorizationPolicies.OrganizationRead,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Accountant, AppRoles.Staff));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("organogram", "view")));
             options.AddPolicy(AuthorizationPolicies.DeviceManagement,
-                policy => policy.RequireRole(AppRoles.Admin));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("devices")));
             options.AddPolicy(AuthorizationPolicies.FinanceManagement,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Accountant));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("payroll")));
             options.AddPolicy(AuthorizationPolicies.FeeManagement,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Accountant, AppRoles.Staff));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("fee-collections")));
             options.AddPolicy(AuthorizationPolicies.StudentSelfService,
-                policy => policy.RequireRole(AppRoles.Student).RequireAssertion(context =>
-                    Guid.TryParse(context.User.FindFirst(JwtClaimTypes.StudentId)?.Value, out var id) && id != Guid.Empty));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("student-portal", "view"))
+                    .RequireAssertion(context => context.User.BaseRole() == AppRoles.Student
+                    && Guid.TryParse(context.User.FindFirst(JwtClaimTypes.StudentId)?.Value, out var id) && id != Guid.Empty));
             options.AddPolicy(AuthorizationPolicies.ExamManagement,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement("exams")));
         });
 
         return services;

@@ -1,3 +1,5 @@
+import { AccessFacade } from '../../../core/access/access.facade';
+import { AccessDirective } from '../../../core/access/access.directive';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -8,7 +10,7 @@ import { CoachingModuleApi } from '../data/coaching-module.api';
 @Component({
   selector: 'app-module-page',
   standalone: true,
-  imports: [FormsModule],
+  imports: [AccessDirective, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; }
@@ -41,7 +43,7 @@ import { CoachingModuleApi } from '../data/coaching-module.api';
         <h1>{{ i18n.t(data.titleKey) }}</h1>
         <p class="description">{{ i18n.t(data.descriptionKey) }}</p>
       </div>
-      <button class="primary" type="button" (click)="openAction()">＋ {{ i18n.t(data.actionKey) }}</button>
+      <button class="primary" type="button" (click)="openAction()" [appAccess]="data.module + '.create'">＋ {{ i18n.t(data.actionKey) }}</button>
     </section>
 
     <section class="metrics">
@@ -76,6 +78,7 @@ import { CoachingModuleApi } from '../data/coaching-module.api';
   `,
 })
 export class ModulePageComponent implements OnInit {
+  readonly access = inject(AccessFacade);
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(CoachingModuleApi);
   readonly i18n = inject(I18nService);
@@ -104,6 +107,7 @@ export class ModulePageComponent implements OnInit {
   }
 
   openAction(): void {
+    if (!this.access.can(this.data.module + '.create')) return;
     this.toast.set(this.i18n.t('common.protectedApiFlow', { action: this.i18n.t(this.data.actionKey) }));
     if (this.toastTimer) { clearTimeout(this.toastTimer); }
     this.toastTimer = setTimeout(() => this.toast.set(null), 3600);

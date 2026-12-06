@@ -12,10 +12,11 @@ public record SaveRegisterRequest(IReadOnlyList<AttendanceMark>? Marks);
 
 [ApiController]
 [Route("api/attendance")]
-[Authorize(Policy = AuthorizationPolicies.AttendanceManagement)]
+[Authorize]
 public class AttendanceController(ISender sender) : ControllerBase
 {
     [HttpPost("sessions")]
+    [RequirePermission("student-attendance", "create")]
     public async Task<IActionResult> CreateSession(CreateSessionCommand cmd, CancellationToken ct)
     {
         try
@@ -29,6 +30,7 @@ public class AttendanceController(ISender sender) : ControllerBase
     }
 
     [HttpPost("sessions/batch")]
+    [RequirePermission("student-attendance", "create")]
     public async Task<IActionResult> CreateBatchSession(CreateBatchAttendanceSessionCommand cmd, CancellationToken ct)
     {
         try
@@ -42,6 +44,7 @@ public class AttendanceController(ISender sender) : ControllerBase
     }
 
     [HttpGet("sessions")]
+    [RequirePermission("student-attendance", "view")]
     public async Task<IActionResult> Sessions(
         [FromQuery] int? classLevel,
         [FromQuery] Guid? batchId,
@@ -60,6 +63,7 @@ public class AttendanceController(ISender sender) : ControllerBase
     }
 
     [HttpGet("sessions/{sessionId:guid}/records")]
+    [RequirePermission("student-attendance", "view")]
     public async Task<IActionResult> Records(Guid sessionId, CancellationToken ct)
     {
         try
@@ -77,6 +81,7 @@ public class AttendanceController(ISender sender) : ControllerBase
     }
 
     [HttpGet("sessions/{sessionId:guid}/register")]
+    [RequirePermission("student-attendance", "view")]
     public async Task<IActionResult> Register(Guid sessionId, CancellationToken ct)
     {
         try
@@ -94,6 +99,7 @@ public class AttendanceController(ISender sender) : ControllerBase
     }
 
     [HttpGet("students")]
+    [RequirePermission("student-attendance", "view")]
     public async Task<IActionResult> Students(
         [FromQuery] string? search,
         [FromQuery] int? classLevel,
@@ -112,6 +118,7 @@ public class AttendanceController(ISender sender) : ControllerBase
     }
 
     [HttpGet("students/{studentId:guid}/monthly-history")]
+    [RequirePermission("student-attendance", "view")]
     public async Task<IActionResult> MonthlyHistory(
         Guid studentId,
         [FromQuery] string? month,
@@ -132,6 +139,7 @@ public class AttendanceController(ISender sender) : ControllerBase
     }
 
     [HttpPut("sessions/{sessionId:guid}/students/{studentId:guid}")]
+    [RequirePermission("student-attendance", "edit")]
     public async Task<IActionResult> Mark(Guid sessionId, Guid studentId, MarkRequest body, CancellationToken ct)
     {
         try
@@ -150,6 +158,7 @@ public class AttendanceController(ISender sender) : ControllerBase
     }
 
     [HttpPut("sessions/{sessionId:guid}/register")]
+    [RequirePermission("student-attendance", "edit")]
     public async Task<IActionResult> SaveRegister(Guid sessionId, SaveRegisterRequest body, CancellationToken ct)
     {
         try
