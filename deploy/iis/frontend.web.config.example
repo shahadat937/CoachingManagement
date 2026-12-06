@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <system.webServer>
+    <defaultDocument>
+      <files>
+        <clear />
+        <add value="index.html" />
+      </files>
+    </defaultDocument>
+    <directoryBrowse enabled="false" />
+    <httpErrors existingResponse="PassThrough" />
+    <rewrite>
+      <rules>
+        <clear />
+        <!-- Replace academy.example.com with the public IIS binding hostname. -->
+        <rule name="Public HTTPS" stopProcessing="true">
+          <match url="(.*)" />
+          <conditions>
+            <add input="{HTTPS}" pattern="off" ignoreCase="true" />
+          </conditions>
+          <action type="Redirect" url="https://academy.example.com/{R:1}" appendQueryString="true" redirectType="Permanent" />
+        </rule>
+        <rule name="Backend API" stopProcessing="true">
+          <match url="^api(?:/.*)?$" ignoreCase="true" />
+          <action type="Rewrite" url="http://127.0.0.1:5000/{R:0}" appendQueryString="true" />
+        </rule>
+        <rule name="Gateway liveness" stopProcessing="true">
+          <match url="^health$" ignoreCase="true" />
+          <action type="Rewrite" url="http://127.0.0.1:5000/health" />
+        </rule>
+        <rule name="Angular routes" stopProcessing="true">
+          <match url=".*" />
+          <conditions logicalGrouping="MatchAll">
+            <add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" />
+            <add input="{REQUEST_FILENAME}" matchType="IsDirectory" negate="true" />
+          </conditions>
+          <action type="Rewrite" url="/index.html" />
+        </rule>
+      </rules>
+    </rewrite>
+  </system.webServer>
+</configuration>

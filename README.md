@@ -31,6 +31,8 @@ cd deploy && docker compose up --build        # everything
 ```
 Swagger: http://localhost:500X/swagger. Frontend: see `web/README.md`.
 
+For Windows Server hosting, follow the [IIS publishing guide](deploy/IIS-PUBLISHING.md). Build a release folder and ZIP with [Publish-Iis.ps1](deploy/Publish-Iis.ps1). The guide covers all eight backend applications, the Angular frontend, production settings, databases, HTTPS, and deployment verification.
+
 ## Authentication and authorization
 
 `POST /api/auth/login` authenticates an email/password pair and returns an access token, expiry, and safe user profile. It also sets an HttpOnly, `SameSite=Strict` refresh-token cookie; the raw refresh token is never returned in JSON or stored in the browser's web storage. Send the access token to protected endpoints as `Authorization: Bearer <accessToken>` (Swagger's **Authorize** dialog accepts the raw access token and adds the prefix automatically). Passwords are PBKDF2-hashed server-side and are never returned by the user APIs.

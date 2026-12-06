@@ -8,3 +8,6 @@ dist/
 .env
 deploy/.env
 *.user
+.artifacts/iis/
+.artifacts/iis-local/
+.artifacts/iis-local*.zip
