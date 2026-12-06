@@ -1,6 +1,7 @@
 using Coaching.Accounts.Application;
 using Coaching.Accounts.Infrastructure;
 using Coaching.BuildingBlocks.Security;
+using Coaching.BuildingBlocks.Messaging.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
@@ -55,5 +56,6 @@ app.Services.EnsureTeacherAssignmentsSchema();
 app.Services.EnsureTeacherClassSchema();
 app.Services.EnsureOrganizationLedgerSchema();
 app.Services.EnsureOrganogramSchema();
+app.Services.EnsureNotificationOutboxSchema<AccountsDbContext>();
 
 app.Run();

@@ -20,6 +20,7 @@ export const routes: Routes = [
     canActivateChild: [accessRefreshGuard],
     loadComponent: () => import('./core/layout/app-shell.component').then((m) => m.AppShellComponent),
     children: [
+      { path: 'notifications', title: 'Notifications', loadComponent: () => import('./features/notifications/pages/notifications-page.component').then((m) => m.NotificationsPageComponent) },
       { path: 'dashboard', title: 'Dashboard', canActivate: [homeGuard], loadComponent: () => import('./features/dashboard/pages/dashboard.component').then((m) => m.DashboardComponent) },
       { path: 'portal', title: 'My student portal', canActivate: [roleGuard], data: { permission: 'student-portal.view', baseRole: 'Student' }, loadComponent: () => import('./features/student-portal/pages/student-portal-page.component').then((m) => m.StudentPortalPageComponent) },
       {

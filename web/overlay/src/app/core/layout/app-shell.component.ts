@@ -1,3 +1,4 @@
+import { NotificationBellComponent } from '../notifications/notification-bell.component';
 import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -10,7 +11,7 @@ import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, NavigationItem, NavigationGroup,
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterLink, RouterOutlet, GlobalSearchComponent, forwardRef(() => NavIconComponent)],
+  imports: [RouterLink, RouterOutlet, GlobalSearchComponent, NotificationBellComponent, forwardRef(() => NavIconComponent)],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { --ink: #10223e; --ink-soft: #233a5e; --accent: #6058ef; --line: #e6ebf4; --canvas: #f5f7fb; display: block; min-height: 100dvh; color: #1d2b44; }
@@ -56,7 +57,6 @@ import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, NavigationItem, NavigationGroup,
     .language-button { background: transparent; border: 0; border-radius: .48rem; color: #60708b; cursor: pointer; font: inherit; font-size: .68rem; font-weight: 800; min-width: 2rem; padding: .38rem .42rem; }
     .language-button.active { background: #fff; box-shadow: 0 1px 4px rgba(32, 50, 80, .15); color: #5149ce; }
     .icon-button { align-items: center; background: #f3f5fa; border: 0; border-radius: .7rem; color: #52627d; cursor: pointer; display: inline-flex; height: 2.4rem; justify-content: center; position: relative; width: 2.4rem; }
-    .notification { background: #ef5f6c; border: 2px solid #fff; border-radius: 50%; height: .55rem; position: absolute; right: .47rem; top: .42rem; width: .55rem; }
     .profile-wrap { position: relative; }
     .profile-button { align-items: center; background: transparent; border: 0; border-radius: .7rem; cursor: pointer; display: flex; gap: .55rem; padding: .2rem; text-align: left; }
     .avatar { align-items: center; background: linear-gradient(135deg, #3a92e8, #7067ee); border-radius: .68rem; color: #fff; display: inline-flex; font-size: .78rem; font-weight: 800; height: 2.35rem; justify-content: center; letter-spacing: .02em; width: 2.35rem; }
@@ -127,10 +127,7 @@ import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, NavigationItem, NavigationGroup,
               <button class="language-button" [class.active]="i18n.language() === 'en'" type="button" [attr.aria-pressed]="i18n.language() === 'en'" [attr.aria-label]="i18n.t('language.english')" (click)="i18n.setLanguage('en')">{{ i18n.t('language.englishShort') }}</button>
               <button class="language-button" [class.active]="i18n.language() === 'bn'" type="button" [attr.aria-pressed]="i18n.language() === 'bn'" [attr.aria-label]="i18n.t('language.bangla')" (click)="i18n.setLanguage('bn')">{{ i18n.t('language.banglaShort') }}</button>
             </div>
-            <button class="icon-button" type="button" [attr.aria-label]="i18n.t('shell.notifications')">
-              <svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
-              <span class="notification"></span>
-            </button>
+            <app-notification-bell />
             <div class="profile-wrap">
               <button class="profile-button" type="button" [attr.aria-label]="i18n.t('shell.myProfile')" (click)="profileOpen.set(!profileOpen())" [attr.aria-expanded]="profileOpen()">
                 <span class="avatar">{{ initials() }}</span>

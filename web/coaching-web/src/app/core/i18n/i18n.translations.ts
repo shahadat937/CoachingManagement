@@ -1,3 +1,4 @@
+import { NOTIFICATIONS_TRANSLATIONS } from '../notifications/notifications.translations';
 import { GLOBAL_SEARCH_TRANSLATIONS } from '../search/global-search.translations';
 import { ACCESS_CONTROL_EN, ACCESS_CONTROL_BN } from '../../features/access-control/i18n/access-control.translations';
 import type { AppLanguage } from './i18n.service';
@@ -21,6 +22,7 @@ export type TranslationCatalogue = Record<AppLanguage, Record<string, string>>;
  */
 export const APP_TRANSLATIONS: TranslationCatalogue = {
   en: {
+    ...NOTIFICATIONS_TRANSLATIONS.en,
     ...GLOBAL_SEARCH_TRANSLATIONS.en,
     ...ACCESS_CONTROL_EN,
     ...ACADEMIC_TRANSLATIONS.en,
@@ -304,6 +306,7 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     'errors.loadAttendance': 'Unable to load attendance records.',
   },
   bn: {
+    ...NOTIFICATIONS_TRANSLATIONS.bn,
     ...GLOBAL_SEARCH_TRANSLATIONS.bn,
     ...ACCESS_CONTROL_BN,
     ...ACADEMIC_TRANSLATIONS.bn,

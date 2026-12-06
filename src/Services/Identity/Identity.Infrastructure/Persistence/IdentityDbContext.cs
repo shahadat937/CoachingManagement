@@ -1,5 +1,6 @@
 using Coaching.Identity.Domain;
 using Microsoft.EntityFrameworkCore;
+using Coaching.BuildingBlocks.Messaging.Notifications;
 
 namespace Coaching.Identity.Infrastructure;
 
@@ -9,10 +10,27 @@ public class IdentityDbContext(DbContextOptions<IdentityDbContext> options) : Db
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<UserAdministrationState> UserAdministrationStates => Set<UserAdministrationState>();
     public DbSet<AccessRole> AccessRoles => Set<AccessRole>();
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.ConfigureNotificationOutbox();
+
+        modelBuilder.Entity<UserNotification>(entity =>
+        {
+            entity.HasKey(note => note.Id);
+            entity.Property(note => note.Sequence).UseIdentityByDefaultColumn();
+            entity.Property(note => note.Kind).HasMaxLength(64).IsRequired();
+            entity.Property(note => note.Reference).HasMaxLength(256);
+            entity.Property(note => note.RequiredPermission).HasMaxLength(64);
+            entity.Property(note => note.TargetType).HasMaxLength(32);
+            entity.HasIndex(note => new { note.EventId, note.UserId }).IsUnique();
+            entity.HasIndex(note => note.Sequence).IsUnique();
+            entity.HasIndex(note => new { note.UserId, note.Sequence });
+            entity.HasIndex(note => new { note.UserId, note.ReadAt });
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(note => note.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         modelBuilder.Entity<AppUser>(entity =>
         {

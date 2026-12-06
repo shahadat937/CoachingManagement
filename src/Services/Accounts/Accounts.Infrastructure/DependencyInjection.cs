@@ -3,6 +3,8 @@ using Coaching.Accounts.Application;
 using Coaching.Accounts.Application.Features;
 using Coaching.Accounts.Infrastructure.Integration;
 using Coaching.BuildingBlocks.Messaging;
+using Coaching.BuildingBlocks.Messaging.Notifications;
+using Coaching.Accounts.Infrastructure.Messaging;
 using Coaching.BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -15,7 +17,10 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
-        services.AddDbContext<AccountsDbContext>(o => o.UseNpgsql(config.GetConnectionString("Default")));
+        services.AddNotificationOutbox<AccountsDbContext, AccountsNotificationEventFactory>();
+        services.AddDbContext<AccountsDbContext>((provider, options) => options
+            .UseNpgsql(config.GetConnectionString("Default"))
+            .AddInterceptors(provider.GetRequiredService<NotificationOutboxInterceptor<AccountsDbContext>>()));
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<AccountsDbContext>());
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IFinanceStore, FinanceStore>();

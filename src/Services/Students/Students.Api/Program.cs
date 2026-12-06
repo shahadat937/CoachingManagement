@@ -1,4 +1,5 @@
 using Coaching.BuildingBlocks.Security;
+using Coaching.BuildingBlocks.Messaging.Notifications;
 using Coaching.Students.Application;
 using Coaching.Students.Infrastructure;
 using Coaching.Students.Infrastructure.Persistence;
@@ -50,6 +51,7 @@ app.MapHealthChecks("/health");
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<StudentsDbContext>().Database.EnsureCreated();
 
+app.Services.EnsureNotificationOutboxSchema<StudentsDbContext>();
 app.Services.EnsureStudentOutboxSchema();
 app.Services.EnsureStudentPhotoSchema();
 app.Services.EnsureStudentLifecycleSchema();

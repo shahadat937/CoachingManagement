@@ -1,0 +1,16 @@
+<button #trigger type="button" class="bell" (click)="toggle()" (keydown)="triggerKey($event)" aria-controls="notification-panel" [attr.aria-expanded]="opened()" [attr.aria-label]="notifications.unreadCount() === null ? i18n.t('notifications.title') : i18n.t('notifications.bellCount', { count: notifications.unreadCount()! })">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+  @if (notifications.unreadCount(); as count) { <span class="badge" aria-hidden="true">{{ count > 99 ? i18n.formatNumber(99) + '+' : i18n.formatNumber(count) }}</span> }
+</button>
+@if (opened()) {
+  <section #panel id="notification-panel" class="panel" [attr.aria-label]="i18n.t('notifications.title')">
+    <header><h2>{{ i18n.t('notifications.title') }}</h2><button type="button" class="close" (click)="close(true)" [attr.aria-label]="i18n.t('notifications.close')">×</button></header>
+    <div class="toolbar"><div class="tabs"><button type="button" [class.active]="!unreadOnly()" [attr.aria-pressed]="!unreadOnly()" (click)="filter(false)" [disabled]="notifications.busy()">{{ i18n.t('notifications.all') }}</button><button type="button" [class.active]="unreadOnly()" [attr.aria-pressed]="unreadOnly()" (click)="filter(true)" [disabled]="notifications.busy()">{{ i18n.t('notifications.unread') }}</button></div><button class="text" type="button" (click)="readAll()" [disabled]="notifications.busy() || notifications.recentLoading() || !notifications.recent()?.unreadCount">{{ i18n.t('notifications.markAllRead') }}</button></div>
+    @if (notifications.mutationFailed()) { <p class="error" role="alert">{{ i18n.t('notifications.error.save') }}</p> }
+    @if (notifications.recentLoading()) { <p class="message" role="status">{{ i18n.t('notifications.loading') }}</p> }
+    @else if (notifications.recentFailed()) { <div class="message error" role="alert"><p>{{ i18n.t('notifications.error.load') }}</p><button type="button" (click)="refresh()">{{ i18n.t('notifications.retry') }}</button></div> }
+    @else { @if (notifications.recent(); as page) { @if (page.items.length) { <app-notification-list [items]="page.items" [busy]="notifications.busy()" (selected)="select($event)" (readChanged)="read($event)" /> } @else { <p class="message" role="status">{{ i18n.t(unreadOnly() ? 'notifications.emptyUnread' : 'notifications.empty') }}</p> } } }
+    @if (notifications.countFailed()) { <p class="count-error" role="status">{{ i18n.t('notifications.error.count') }}</p> }
+    <footer><a routerLink="/notifications" (click)="close()">{{ i18n.t('notifications.viewAll') }}</a><button type="button" class="text" (click)="refresh()" [disabled]="notifications.recentLoading() || notifications.busy()">{{ i18n.t('notifications.refresh') }}</button></footer>
+  </section>
+}

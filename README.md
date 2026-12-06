@@ -99,6 +99,18 @@ Selecting a result opens its record directly, including records outside the curr
 
 The gateway uses the same `Jwt` settings as the services; Docker Compose forwards the shared JWT environment to it. Search destinations use `ServiceUrls:{ServiceName}` when configured, otherwise the existing YARP cluster destination. A source timeout or outage preserves results from the remaining permitted sources and is shown in the search panel. Per-service search endpoints validate 2–100 characters, escape SQL wildcard characters, and cap results at five; the gateway never queries service databases directly.
 
+## In-app notifications
+
+The top-bar bell shows the signed-in user's unread count. Open it for recent alerts or choose View all to open `/notifications`. The inbox supports pagination, an unread-only filter, read/unread controls, and Mark all read. Counts refresh when the bell opens or the window gains focus, and every 30 seconds while the page is visible. English and Bangla labels are available.
+
+New activity generates alerts for student creation, invoice creation, payment collection, exam publication/reopening, account/access changes, custom-role updates, expense creation/voiding, and salary payouts. Existing historical records are not backfilled. Alerts contain document references and safe record links; financial amounts, marks, passwords, phone numbers, and device data are excluded. Student recipients open their own portal. Own-account messages are generic and have no management link.
+
+Identity hosts the persistent personal inbox and consumes `NotificationRaised` events through RabbitMQ. Students, Accounts, Exams, and Identity stage these events in a `NotificationOutbox` table inside the same transaction as their domain changes. The dispatcher retries committed events until broker acknowledgement. Stable event identities and a unique `(EventId, UserId)` recipient constraint make redelivery harmless and preserve read state.
+
+Delivery considers active users and roles at processing time. Every inbox query, count, and read-state mutation checks the signed-in user, current feature permissions, and any saved Student-profile binding. Role revocation hides prior messages, and relinking a Student login hides alerts from the old profile. Read/unread state belongs to each recipient. Mark all read uses a server-issued sequence snapshot so alerts arriving afterward remain unread; notification insert transactions serialize sequence allocation to preserve commit order.
+
+The personal API is `/api/notifications`: list, `GET /unread-count`, `PATCH /{id}/read` with `{ "isRead": true }`, and `POST /read-all` with `{ "through": "<snapshot>" }`. These authenticated endpoints return private, non-cacheable responses and accept no recipient user ID. Startup adds the notification and outbox tables without resetting existing records. RabbitMQ must be available for new alert delivery; pending source events remain stored during an outage.
+
 ## Finance
 
 Open `/finance` as an Admin, Accountant, or Office staff user. Search for an active learner by name or student number, select the learner, and create an invoice with an amount in BDT and a due date. The Accounts service verifies the learner with the Students service and keeps a billing identity snapshot. Accountant access to this lookup does not grant access to student contact details, photos, or student management.

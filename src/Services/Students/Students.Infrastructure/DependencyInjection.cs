@@ -5,6 +5,8 @@ using Coaching.BuildingBlocks.Persistence;
 using Coaching.Students.Application;
 using Coaching.Students.Infrastructure.Messaging;
 using Coaching.Students.Infrastructure.Persistence;
+using Coaching.BuildingBlocks.Messaging.Notifications;
+using Coaching.Students.Infrastructure.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +17,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
-        services.AddDbContext<StudentsDbContext>(o => o.UseNpgsql(config.GetConnectionString("Default")));
+        services.AddNotificationOutbox<StudentsDbContext, StudentNotificationEventFactory>();
+        services.AddDbContext<StudentsDbContext>((provider, options) => options.UseNpgsql(config.GetConnectionString("Default"))
+            .AddInterceptors(provider.GetRequiredService<NotificationOutboxInterceptor<StudentsDbContext>>()));
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<StudentsDbContext>());
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IStudentStore, StudentStore>();

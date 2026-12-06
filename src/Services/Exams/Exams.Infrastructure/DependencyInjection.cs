@@ -1,4 +1,6 @@
 using Coaching.BuildingBlocks.Messaging;
+using Coaching.BuildingBlocks.Messaging.Notifications;
+using Coaching.Exams.Infrastructure.Notifications;
 using Coaching.Exams.Application;
 using Coaching.Exams.Application.Features;
 using Coaching.Exams.Infrastructure.Integration;
@@ -14,7 +16,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
-        services.AddDbContext<ExamsDbContext>(o => o.UseNpgsql(config.GetConnectionString("Default")));
+        services.AddNotificationOutbox<ExamsDbContext, ExamNotificationEventFactory>();
+        services.AddDbContext<ExamsDbContext>((provider, options) => options.UseNpgsql(config.GetConnectionString("Default"))
+            .AddInterceptors(provider.GetRequiredService<NotificationOutboxInterceptor<ExamsDbContext>>()));
         services.AddScoped<IExamStore, ExamStore>();
         services.AddScoped<IStudentExamStore, StudentExamStore>();
         services.AddSingleton(TimeProvider.System);

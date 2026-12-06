@@ -2,6 +2,12 @@ using Coaching.ApiGateway.Search;
 using Coaching.BuildingBlocks.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+if (builder.Configuration["ReverseProxy:Routes:notifications:ClusterId"] is null)
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["ReverseProxy:Routes:notifications:ClusterId"] = "identity",
+        ["ReverseProxy:Routes:notifications:Match:Path"] = "/api/notifications/{**rest}",
+    });
 if (builder.Configuration["ReverseProxy:Routes:access-control:ClusterId"] is null)
     builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
     {

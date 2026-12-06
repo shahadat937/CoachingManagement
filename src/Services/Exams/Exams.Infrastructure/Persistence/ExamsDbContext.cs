@@ -1,5 +1,6 @@
 using Coaching.Exams.Domain;
 using Microsoft.EntityFrameworkCore;
+using Coaching.BuildingBlocks.Messaging.Notifications;
 
 namespace Coaching.Exams.Infrastructure;
 
@@ -10,6 +11,7 @@ public class ExamsDbContext(DbContextOptions<ExamsDbContext> options) : DbContex
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        builder.ConfigureNotificationOutbox();
         builder.Entity<Exam>(entity =>
         {
             entity.Property(exam => exam.Title).HasMaxLength(200);

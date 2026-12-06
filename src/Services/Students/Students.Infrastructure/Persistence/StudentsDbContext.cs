@@ -1,5 +1,6 @@
 using Coaching.Students.Domain;
 using Microsoft.EntityFrameworkCore;
+using Coaching.BuildingBlocks.Messaging.Notifications;
 
 namespace Coaching.Students.Infrastructure;
 
@@ -11,6 +12,7 @@ public class StudentsDbContext(DbContextOptions<StudentsDbContext> options) : Db
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.ConfigureNotificationOutbox();
         b.Entity<Student>(e =>
         {
             e.HasIndex(x => x.StudentNo).IsUnique();

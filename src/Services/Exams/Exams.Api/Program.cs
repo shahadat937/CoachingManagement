@@ -1,4 +1,5 @@
 using Coaching.BuildingBlocks.Security;
+using Coaching.BuildingBlocks.Messaging.Notifications;
 using Coaching.Exams.Application;
 using Coaching.Exams.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -50,5 +51,6 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<ExamsDbContext>().Database.EnsureCreated();
 
 app.Services.EnsureExamsSchema();
+app.Services.EnsureNotificationOutboxSchema<ExamsDbContext>();
 
 app.Run();
