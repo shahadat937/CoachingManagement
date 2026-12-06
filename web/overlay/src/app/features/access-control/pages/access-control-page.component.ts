@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, Injector, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AccessFacade } from '../../../core/access/access.facade';
@@ -20,6 +20,8 @@ export class AccessControlPageComponent {
   readonly access = inject(AccessFacade);
   private readonly api = inject(AccessControlApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  @ViewChild('roleNameInput') private roleNameInput?: ElementRef<HTMLInputElement>;
   readonly actions: AccessAction[] = ['view', 'create', 'edit', 'status'];
   readonly baseRoles: RoleBase[] = ['Guardian', 'Teacher', 'Staff', 'Student', 'Accountant'];
   readonly roles = signal<AccessRole[]>([]);
@@ -89,6 +91,12 @@ export class AccessControlPageComponent {
   startCreate(): void {
     if (this.locked() || this.loading() || !this.access.can('access-control.create') || !this.mayDiscard()) return;
     this.selected.set(null); this.creating.set(true); this.draft.set(emptyDraft()); this.conflict.set(false); this.clearFeedback();
+    afterNextRender(() => {
+      const input = this.roleNameInput?.nativeElement;
+      if (!this.creating() || !input) return;
+      input.focus({ preventScroll: true });
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, { injector: this.injector });
   }
   discard(): void {
     if (this.locked()) return;

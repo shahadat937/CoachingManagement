@@ -1,6 +1,6 @@
 <header class="page-head">
   <div><p class="eyebrow">{{ i18n.t('accessControl.eyebrow') }}</p><h1>{{ i18n.t('accessControl.title') }}</h1><p class="description">{{ i18n.t('accessControl.intro') }}</p></div>
-  <div class="actions"><button class="secondary" type="button" (click)="loadDirectory()" [disabled]="locked() || loading()">{{ i18n.t('accessControl.refresh') }}</button>@if (access.can('access-control.create')) { <button class="primary" type="button" (click)="startCreate()" [disabled]="locked() || loading() || failed()">{{ i18n.t('accessControl.createRole') }}</button> }</div>
+  <div class="actions"><button class="secondary" type="button" (click)="loadDirectory()" [disabled]="locked() || loading()">{{ i18n.t('accessControl.refresh') }}</button>@if (access.can('access-control.create')) { <button class="primary" type="button" (click)="startCreate()" aria-controls="role-editor" [disabled]="locked() || loading() || failed()">{{ i18n.t('accessControl.addRole') }}</button> }</div>
 </header>
 @if (error(); as message) { <p class="notice error" role="alert">{{ message }}</p> }
 @if (success(); as message) { <p class="notice success" role="status">{{ message }}</p> }
@@ -24,13 +24,13 @@
     } @else { <p class="empty">{{ i18n.t('accessControl.noRoles') }}</p> }
   </aside>
 
-  <section class="panel editor-panel" aria-labelledby="role-editor-title">
-    <header class="panel-head"><div><h2 id="role-editor-title">{{ creating() ? i18n.t('accessControl.createRole') : selected() ? roleLabel(selected()!) : i18n.t('accessControl.chooseRole') }}</h2><p class="hint">{{ i18n.t('accessControl.appliesToAll') }}</p></div>@if (selected() || creating()) { <span class="count">{{ i18n.t('accessControl.permissionCount', { count: permissionCount() }) }}</span> }</header>
+  <section id="role-editor" class="panel editor-panel" aria-labelledby="role-editor-title">
+    <header class="panel-head"><div><h2 id="role-editor-title">{{ creating() ? i18n.t('accessControl.newRole') : selected() ? roleLabel(selected()!) : i18n.t('accessControl.chooseRole') }}</h2><p class="hint">{{ i18n.t('accessControl.appliesToAll') }}</p></div>@if (selected() || creating()) { <span class="count">{{ i18n.t('accessControl.permissionCount', { count: permissionCount() }) }}</span> }</header>
     @if (creating() || selected()) {
       <form (ngSubmit)="save()" novalidate>
         <div class="role-details">
           @if (creating()) {
-            <div class="field"><label for="new-access-role-name">{{ i18n.t('accessControl.roleName') }}</label><input id="new-access-role-name" name="roleName" [ngModel]="draft().name" (ngModelChange)="setName($event)" maxlength="32" autocomplete="off" [disabled]="locked() || !access.can('access-control.create')" [placeholder]="i18n.t('accessControl.roleExample')" /><p class="hint">{{ i18n.t('accessControl.roleNameHint') }}</p></div>
+            <div class="field"><label for="new-access-role-name">{{ i18n.t('accessControl.roleName') }}</label><input #roleNameInput id="new-access-role-name" name="roleName" [ngModel]="draft().name" (ngModelChange)="setName($event)" maxlength="32" autocomplete="off" [disabled]="locked() || !access.can('access-control.create')" [placeholder]="i18n.t('accessControl.roleExample')" /><p class="hint">{{ i18n.t('accessControl.roleNameHint') }}</p></div>
             <div class="field"><label for="new-access-role-type">{{ i18n.t('accessControl.accountType') }}</label><select id="new-access-role-type" name="baseRole" [ngModel]="draft().baseRole" (ngModelChange)="setBaseRole($event)" [disabled]="locked() || !access.can('access-control.create')">@for (baseRole of baseRoles; track baseRole) { <option [value]="baseRole">{{ baseLabel(baseRole) }}</option> }</select><p class="hint">{{ i18n.t('accessControl.accountTypeHint') }}</p></div>
           } @else {
             <div class="role-facts"><span>{{ i18n.t('accessControl.accountType') }}</span><strong>{{ baseLabel(draft().baseRole) }}</strong></div><div class="role-facts"><span>{{ i18n.t('accessControl.roleKind') }}</span><strong>{{ i18n.t(selected()!.isSystem ? 'accessControl.systemRole' : 'accessControl.customRole') }}</strong></div>
