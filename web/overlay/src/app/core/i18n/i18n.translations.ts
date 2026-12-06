@@ -1,3 +1,4 @@
+import { AUDIT_LOG_TRANSLATIONS } from '../../features/audit-log/i18n/audit-log.translations';
 import { NOTIFICATIONS_TRANSLATIONS } from '../notifications/notifications.translations';
 import { GLOBAL_SEARCH_TRANSLATIONS } from '../search/global-search.translations';
 import { ACCESS_CONTROL_EN, ACCESS_CONTROL_BN } from '../../features/access-control/i18n/access-control.translations';
@@ -23,6 +24,7 @@ export type TranslationCatalogue = Record<AppLanguage, Record<string, string>>;
 export const APP_TRANSLATIONS: TranslationCatalogue = {
   en: {
     ...NOTIFICATIONS_TRANSLATIONS.en,
+    ...AUDIT_LOG_TRANSLATIONS.en,
     ...GLOBAL_SEARCH_TRANSLATIONS.en,
     ...ACCESS_CONTROL_EN,
     ...ACADEMIC_TRANSLATIONS.en,
@@ -307,6 +309,7 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
   },
   bn: {
     ...NOTIFICATIONS_TRANSLATIONS.bn,
+    ...AUDIT_LOG_TRANSLATIONS.bn,
     ...GLOBAL_SEARCH_TRANSLATIONS.bn,
     ...ACCESS_CONTROL_BN,
     ...ACADEMIC_TRANSLATIONS.bn,

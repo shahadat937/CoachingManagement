@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.BuildingBlocks.Security;
 using Coaching.BuildingBlocks.Messaging.Notifications;
 using Coaching.Exams.Application;
@@ -49,6 +50,8 @@ app.MapHealthChecks("/health");
 // Dev convenience. Replace with EF Core migrations before production.
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<ExamsDbContext>().Database.EnsureCreated();
+
+app.Services.EnsureAuditOutboxSchema<ExamsDbContext>();
 
 app.Services.EnsureExamsSchema();
 app.Services.EnsureNotificationOutboxSchema<ExamsDbContext>();

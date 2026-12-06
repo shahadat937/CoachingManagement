@@ -3,6 +3,7 @@ using Coaching.Identity.Application;
 using Coaching.Identity.Infrastructure;
 using Coaching.Identity.Infrastructure.Persistence;
 using Coaching.BuildingBlocks.Messaging.Notifications;
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
@@ -53,9 +54,11 @@ using (var scope = app.Services.CreateScope())
 
 app.Services.EnsureRefreshTokenSchema();
 app.Services.EnsureUserAccessSchema();
+app.Services.EnsureAuditOutboxSchema<IdentityDbContext>();
 app.Services.EnsureNotificationOutboxSchema<IdentityDbContext>();
 app.Services.EnsureRoleAccessSchema();
 app.Services.EnsureNotificationSchema();
+app.Services.EnsureAuditLogSchema();
 
 await app.Services.SeedBootstrapAdminAsync(builder.Configuration);
 

@@ -15,7 +15,7 @@ public static class PermissionCatalog
         Feature("payroll"), Feature("teacher-attendance"), Feature("organogram"),
         Feature("expense-heads"), Feature("expenses"), Feature("ledger", "view", "edit"),
         Feature("devices", "view", "create"), Feature("user-accounts"), Feature("access-control"),
-        Feature("student-portal", "view"),
+        Feature("student-portal", "view"), Feature("audit-log", "view"),
     });
 
     public static IReadOnlyList<string> AllPermissions { get; } = Array.AsReadOnly(

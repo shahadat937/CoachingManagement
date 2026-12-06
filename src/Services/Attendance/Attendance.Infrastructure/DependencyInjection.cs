@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.Attendance.Application;
 using Coaching.Attendance.Infrastructure.Messaging;
 using Coaching.BuildingBlocks.Messaging;
@@ -11,7 +12,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
-        services.AddDbContext<AttendanceDbContext>(o => o.UseNpgsql(config.GetConnectionString("Default")));
+        services.AddAuditOutbox<AttendanceDbContext>("attendance");
+        services.AddDbContext<AttendanceDbContext>((provider, options) => options.UseNpgsql(config.GetConnectionString("Default"))
+            .AddInterceptors(provider.GetRequiredService<AuditOutboxInterceptor<AttendanceDbContext>>()));
         services.AddScoped<IAttendanceStore, AttendanceStore>();
         services.AddRabbitMqMessaging(config, x =>
         {

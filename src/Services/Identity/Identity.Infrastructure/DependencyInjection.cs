@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using Coaching.BuildingBlocks.Security;
 using Coaching.BuildingBlocks.Messaging.Notifications;
 using Coaching.Identity.Infrastructure.Messaging;
+using Coaching.BuildingBlocks.Messaging.Auditing;
 
 namespace Coaching.Identity.Infrastructure;
 
@@ -18,9 +19,11 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
+        services.AddAuditOutbox<IdentityDbContext>("identity");
         services.AddNotificationOutbox<IdentityDbContext, IdentityNotificationEventFactory>();
         services.AddDbContext<IdentityDbContext>((provider, options) => options.UseNpgsql(config.GetConnectionString("Default"))
-            .AddInterceptors(provider.GetRequiredService<NotificationOutboxInterceptor<IdentityDbContext>>()));
+            .AddInterceptors(provider.GetRequiredService<AuditOutboxInterceptor<IdentityDbContext>>(),
+                provider.GetRequiredService<NotificationOutboxInterceptor<IdentityDbContext>>()));
         var refreshTokenOptions = new RefreshTokenOptions();
         config.GetSection(RefreshTokenOptions.SectionName).Bind(refreshTokenOptions);
         refreshTokenOptions.Validate();
@@ -31,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IUserAccessStore, UserAccessStore>();
         services.AddScoped<IRoleAccessStore, RoleAccessStore>();
         services.AddScoped<INotificationStore, NotificationStore>();
+        services.AddScoped<IAuditLogStore, AuditLogStore>();
         services.AddScoped<IAccessTokenSessionValidator, LocalAccessTokenSessionValidator>();
         services.AddScoped<IAccountProfileDirectory, HttpAccountProfileDirectory>();
         services.AddHttpContextAccessor();
@@ -40,7 +44,11 @@ public static class DependencyInjection
         services.AddScoped<ITokenIssuer, JwtTokenIssuer>();
         services.AddSingleton<IRefreshTokenFactory, RefreshTokenFactory>();
         services.AddScoped<IWorkspaceSearchStore, WorkspaceSearchStore>();
-        services.AddRabbitMqMessaging(config, bus => bus.AddConsumer<NotificationRaisedConsumer>(), queuePrefix: "identity");
+        services.AddRabbitMqMessaging(config, bus =>
+        {
+            bus.AddConsumer<NotificationRaisedConsumer>();
+            bus.AddConsumer<AuditRecordedConsumer>();
+        }, queuePrefix: "identity");
         return services;
     }
 

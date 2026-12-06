@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.Academic.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +13,7 @@ public class AcademicDbContext(DbContextOptions<AcademicDbContext> options) : Db
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        builder.ConfigureAuditOutbox();
         builder.Entity<AcademicClass>(entity =>
         {
             entity.HasKey(academicClass => academicClass.ClassLevel);

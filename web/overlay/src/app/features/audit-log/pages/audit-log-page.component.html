@@ -1,0 +1,54 @@
+<header class="page-head">
+  <div><p class="eyebrow">{{ i18n.t('audit.eyebrow') }}</p><h1>{{ i18n.t('audit.title') }}</h1><p class="hint">{{ i18n.t('audit.intro') }}</p></div>
+  <button class="secondary" type="button" (click)="audit.refresh()" [disabled]="audit.loading() || !audit.allowed()">{{ i18n.t('audit.refresh') }}</button>
+</header>
+@if (!audit.allowed()) {
+  <section class="panel message" role="alert">{{ i18n.t('audit.denied') }}</section>
+} @else {
+  <section class="panel filters" aria-labelledby="audit-filter-title">
+    <h2 id="audit-filter-title">{{ i18n.t('audit.filters') }}</h2>
+    <form (ngSubmit)="audit.apply()">
+      <div class="filter-grid">
+        <div class="field"><label for="audit-from">{{ i18n.t('audit.from') }}</label><input id="audit-from" name="from" type="date" max="9999-12-30" [ngModel]="audit.filters().from" (ngModelChange)="setFilter('from', $event)" /></div>
+        <div class="field"><label for="audit-to">{{ i18n.t('audit.to') }}</label><input id="audit-to" name="to" type="date" max="9999-12-30" [ngModel]="audit.filters().to" (ngModelChange)="setFilter('to', $event)" /></div>
+        <div class="field"><label for="audit-module">{{ i18n.t('audit.module') }}</label><select id="audit-module" name="module" [ngModel]="audit.filters().module" (ngModelChange)="setFilter('module', $event)"><option value="">{{ i18n.t('audit.allModules') }}</option>@for (module of modules; track module) { <option [value]="module">{{ moduleLabel(module) }}</option> }</select></div>
+        <div class="field"><label for="audit-action">{{ i18n.t('audit.action') }}</label><select id="audit-action" name="action" [ngModel]="audit.filters().action" (ngModelChange)="setFilter('action', $event)"><option value="">{{ i18n.t('audit.allActions') }}</option>@for (action of actions; track action) { <option [value]="action">{{ i18n.t('audit.action.' + action) }}</option> }</select></div>
+        <div class="field search"><label for="audit-search">{{ i18n.t('audit.search') }}</label><input id="audit-search" name="search" type="search" maxlength="200" [placeholder]="i18n.t('audit.searchHint')" [ngModel]="audit.filters().search" (ngModelChange)="setFilter('search', $event)" /></div>
+        <div class="field"><label for="audit-page-size">{{ i18n.t('audit.pageSize') }}</label><select id="audit-page-size" name="pageSize" [ngModel]="audit.filters().pageSize" (ngModelChange)="setFilter('pageSize', $event)">@for (size of [20, 50, 100]; track size) { <option [ngValue]="size">{{ i18n.formatNumber(size) }}</option> }</select></div>
+      </div>
+      <div class="filter-footer"><p class="hint">{{ i18n.t('audit.timezone') }}</p><div class="actions"><button class="secondary" type="button" (click)="audit.clear()" [disabled]="audit.loading()">{{ i18n.t('audit.clear') }}</button><button class="primary" type="submit" [disabled]="audit.loading()">{{ i18n.t('audit.apply') }}</button></div></div>
+      @if (audit.filterInvalid()) { <p class="error" role="alert">{{ i18n.t('audit.invalidFilters') }}</p> }
+    </form>
+  </section>
+  <section class="panel records" aria-labelledby="audit-records-title" [attr.aria-busy]="audit.loading()">
+    <div class="records-head"><h2 id="audit-records-title">{{ i18n.t('audit.records') }}</h2><span class="hint">{{ i18n.t('audit.readOnly') }}</span></div>
+    @if (audit.loading()) { <p class="message" role="status">{{ i18n.t('audit.loading') }}</p> }
+    @else if (audit.failed()) { <div class="message error" role="alert"><p>{{ i18n.t('audit.loadError') }}</p><button class="secondary" type="button" (click)="audit.refresh()">{{ i18n.t('audit.retry') }}</button></div> }
+    @else { @if (audit.page(); as page) {
+      @if (!page.items.length) { <div class="message"><h3>{{ i18n.t('audit.empty') }}</h3><p class="hint">{{ i18n.t('audit.emptyHint') }}</p></div> }
+      @else {
+        <div class="table-scroll"><table><caption class="sr-only">{{ i18n.t('audit.tableCaption') }}</caption><thead><tr><th scope="col">{{ i18n.t('audit.when') }}</th><th scope="col">{{ i18n.t('audit.who') }}</th><th scope="col">{{ i18n.t('audit.module') }}</th><th scope="col">{{ i18n.t('audit.record') }}</th><th scope="col">{{ i18n.t('audit.action') }}</th><th scope="col"><span class="sr-only">{{ i18n.t('audit.details') }}</span></th></tr></thead><tbody>
+          @for (row of page.items; track row.id) {
+            <tr [class.selected]="audit.selected()?.id === row.id"><td class="date">{{ date(row.occurredAt) }}</td><td><strong>{{ row.actorName }}</strong>@if (row.actorRole) { <small>{{ row.actorRole }}</small> }</td><td>{{ moduleLabel(row.module) }}</td><td><strong>{{ row.reference || row.entityType }}</strong><small class="identifier">{{ row.recordId }}</small></td><td><span class="badge" [attr.data-action]="row.action">{{ i18n.t('audit.action.' + row.action) }}</span></td><td><button type="button" class="secondary compact" (click)="open(row)" aria-controls="audit-detail" [attr.aria-expanded]="audit.selected()?.id === row.id">{{ i18n.t('audit.details') }}</button></td></tr>
+          }
+        </tbody></table></div>
+      }
+      <footer class="pagination"><span>{{ i18n.t('audit.total', { total: i18n.formatNumber(page.totalCount) }) }}</span><div class="actions"><button type="button" class="secondary" (click)="audit.go(page.page - 1)" [disabled]="page.page <= 1">{{ i18n.t('audit.previous') }}</button><span>{{ i18n.t('audit.page', { page: i18n.formatNumber(page.page), pages: i18n.formatNumber(page.totalPages || 1) }) }}</span><button type="button" class="secondary" (click)="audit.go(page.page + 1)" [disabled]="page.page >= page.totalPages">{{ i18n.t('audit.next') }}</button></div></footer>
+    } }
+  </section>
+  @if (audit.selected(); as selected) {
+    <section class="panel detail" id="audit-detail" tabindex="-1" aria-labelledby="audit-detail-title" [attr.aria-busy]="audit.detailLoading()">
+      <header class="records-head"><div><p class="eyebrow">{{ i18n.t('audit.details') }}</p><h2 id="audit-detail-title">{{ selected.reference || selected.entityType }}</h2></div><button class="secondary" type="button" (click)="audit.close()">{{ i18n.t('audit.close') }}</button></header>
+      @if (audit.detailLoading()) { <p class="message" role="status">{{ i18n.t('audit.loadingDetail') }}</p> }
+      @else if (audit.detailFailed()) { <div class="message error" role="alert"><p>{{ i18n.t('audit.detailError') }}</p><button class="secondary" type="button" (click)="audit.open(selected)">{{ i18n.t('audit.retry') }}</button></div> }
+      @else { @if (audit.detail(); as detail) {
+        <dl class="metadata"><div><dt>{{ i18n.t('audit.who') }}</dt><dd>{{ detail.actorName }}@if (detail.actorRole) { <span class="hint"> · {{ detail.actorRole }}</span> }@if (detail.actorId) { <small class="identifier">{{ detail.actorId }}</small> }</dd></div><div><dt>{{ i18n.t('audit.when') }}</dt><dd>{{ date(detail.occurredAt) }}</dd></div><div><dt>{{ i18n.t('audit.module') }}</dt><dd>{{ moduleLabel(detail.module) }} · {{ detail.service }}</dd></div><div><dt>{{ i18n.t('audit.action') }}</dt><dd>{{ i18n.t('audit.action.' + detail.action) }}</dd></div><div><dt>{{ i18n.t('audit.record') }}</dt><dd>{{ detail.entityType }}<small class="identifier">{{ detail.recordId }}</small></dd></div><div><dt>{{ i18n.t('audit.correlation') }}</dt><dd class="identifier">{{ detail.correlationId || i18n.t('audit.noValue') }}</dd></div></dl>
+        <h3>{{ i18n.t('audit.changes') }}</h3><p class="hint">{{ i18n.t('audit.redactionHint') }}</p>
+        <div class="table-scroll"><table class="changes"><caption class="sr-only">{{ i18n.t('audit.changes') }}</caption><thead><tr><th scope="col">{{ i18n.t('audit.field') }}</th><th scope="col">{{ i18n.t('audit.before') }}</th><th scope="col">{{ i18n.t('audit.after') }}</th></tr></thead><tbody>
+          @for (change of detail.changes; track $index) { <tr><th scope="row">{{ fieldLabel(change.field) }}</th><td [class.redacted]="change.redacted">{{ change.redacted ? i18n.t('audit.redacted') : change.before === null ? i18n.t('audit.noValue') : change.before }}</td><td [class.redacted]="change.redacted">{{ change.redacted ? i18n.t('audit.redacted') : change.after === null ? i18n.t('audit.noValue') : change.after }}</td></tr> }
+        </tbody></table></div>
+        @if (!detail.changes.length) { <p class="hint">{{ i18n.t('audit.noChanges') }}</p> }
+      } }
+    </section>
+  }
+}

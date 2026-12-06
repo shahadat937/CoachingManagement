@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.Exams.Domain;
 using Microsoft.EntityFrameworkCore;
 using Coaching.BuildingBlocks.Messaging.Notifications;
@@ -11,6 +12,7 @@ public class ExamsDbContext(DbContextOptions<ExamsDbContext> options) : DbContex
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        builder.ConfigureAuditOutbox();
         builder.ConfigureNotificationOutbox();
         builder.Entity<Exam>(entity =>
         {

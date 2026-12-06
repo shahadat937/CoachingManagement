@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.Academic.Application;
 using Coaching.Academic.Infrastructure;
 using Coaching.BuildingBlocks.Security;
@@ -48,6 +49,8 @@ app.MapHealthChecks("/health");
 // Temporary schema bootstrap until EF Core migrations replace EnsureCreated.
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<AcademicDbContext>().Database.EnsureCreated();
+
+app.Services.EnsureAuditOutboxSchema<AcademicDbContext>();
 
 app.Services.EnsureAcademicSetupSchema();
 

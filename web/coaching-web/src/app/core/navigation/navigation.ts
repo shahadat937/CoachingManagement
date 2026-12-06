@@ -75,6 +75,7 @@ export const APP_NAVIGATION: NavigationItem[] = [
   { labelKey: 'ledger.nav.report', path: '/finance/ledger', permission: 'ledger.view', icon: 'finance', roles: ['Admin', 'Accountant'] },
   { labelKey: 'organogram.nav', path: '/staff/organogram', permission: 'organogram.view', icon: 'users', roles: ['Admin', 'Teacher', 'Accountant', 'Staff'] },
   { labelKey: 'accessControl.nav', path: '/access-control', permission: 'access-control.view', icon: 'users', roles: ['Admin'] },
+  { labelKey: 'audit.nav', path: '/audit-logs', permission: 'audit-log.view', icon: 'attendance', roles: ['Admin'] },
   { labelKey: 'studentPortal.nav', path: '/portal', permission: 'student-portal.view', icon: 'students', roles: ['Student'] },
 ];
 
@@ -89,7 +90,7 @@ export const APP_NAVIGATION_GROUPS: NavigationGroup[] = [
   { id: 'attendance', labelKey: 'nav.group.attendance', icon: 'attendance', items: [groupedItem('/attendance', 'nav.studentAttendance'), groupedItem('/attendance/history')] },
   { id: 'staff', labelKey: 'nav.group.staff', icon: 'users', items: [groupedItem('/staff', 'nav.staffDirectory'), groupedItem('/staff/organogram'), groupedItem('/staff/attendance')] },
   { id: 'finance', labelKey: 'nav.group.finance', icon: 'finance', items: [groupedItem('/finance'), groupedItem('/finance/expense-heads'), groupedItem('/finance/expenses'), groupedItem('/finance/ledger')] },
-  { id: 'administration', labelKey: 'nav.group.administration', icon: 'devices', items: [groupedItem('/devices'), groupedItem('/users'), groupedItem('/access-control')] },
+  { id: 'administration', labelKey: 'nav.group.administration', icon: 'devices', items: [groupedItem('/devices'), groupedItem('/users'), groupedItem('/access-control'), groupedItem('/audit-logs')] },
 ];
 
 const metric = (

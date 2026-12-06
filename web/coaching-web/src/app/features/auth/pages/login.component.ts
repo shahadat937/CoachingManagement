@@ -86,8 +86,7 @@ export class LoginComponent {
 
   private returnUrl(): string {
     const candidate = this.route.snapshot.queryParamMap.get('returnUrl');
-    return candidate?.startsWith('/') && !candidate.startsWith('//') ? candidate : '/dashboard';
-  }
+    return candidate?.startsWith('/') && !candidate.startsWith('//') ? candidate : '/dashboard';  }
 }
 
 export function accountNoticeKey(notice: string | null): string | null {

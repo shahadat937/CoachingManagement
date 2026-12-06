@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.Students.Domain;
 using Microsoft.EntityFrameworkCore;
 using Coaching.BuildingBlocks.Messaging.Notifications;
@@ -12,6 +13,7 @@ public class StudentsDbContext(DbContextOptions<StudentsDbContext> options) : Db
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.ConfigureAuditOutbox();
         b.ConfigureNotificationOutbox();
         b.Entity<Student>(e =>
         {

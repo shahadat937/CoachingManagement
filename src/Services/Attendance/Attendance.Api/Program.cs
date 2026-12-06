@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.Attendance.Application;
 using Coaching.Attendance.Infrastructure;
 using Coaching.BuildingBlocks.Security;
@@ -50,6 +51,8 @@ app.MapHealthChecks("/health");
 // Dev convenience. Replace with EF Core migrations before production.
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<AttendanceDbContext>().Database.EnsureCreated();
+
+app.Services.EnsureAuditOutboxSchema<AttendanceDbContext>();
 
 app.Services.EnsureAttendanceStudentRefSchema();
 await app.Services.SeedAttendanceDemoDataAsync(app.Environment, app.Configuration);

@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.BuildingBlocks.Security;
 using Coaching.BuildingBlocks.Messaging.Notifications;
 using Coaching.Students.Application;
@@ -50,6 +51,8 @@ app.MapHealthChecks("/health");
 // Dev convenience. Replace with EF Core migrations before production.
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<StudentsDbContext>().Database.EnsureCreated();
+
+app.Services.EnsureAuditOutboxSchema<StudentsDbContext>();
 
 app.Services.EnsureNotificationOutboxSchema<StudentsDbContext>();
 app.Services.EnsureStudentOutboxSchema();

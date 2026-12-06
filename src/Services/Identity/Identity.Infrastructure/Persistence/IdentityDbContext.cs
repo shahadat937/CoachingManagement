@@ -1,6 +1,7 @@
 using Coaching.Identity.Domain;
 using Microsoft.EntityFrameworkCore;
 using Coaching.BuildingBlocks.Messaging.Notifications;
+using Coaching.BuildingBlocks.Messaging.Auditing;
 
 namespace Coaching.Identity.Infrastructure;
 
@@ -11,11 +12,33 @@ public class IdentityDbContext(DbContextOptions<IdentityDbContext> options) : Db
     public DbSet<UserAdministrationState> UserAdministrationStates => Set<UserAdministrationState>();
     public DbSet<AccessRole> AccessRoles => Set<AccessRole>();
     public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.ConfigureAuditOutbox();
         modelBuilder.ConfigureNotificationOutbox();
+
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Service).HasMaxLength(32).IsRequired();
+            entity.Property(row => row.Module).HasMaxLength(64).IsRequired();
+            entity.Property(row => row.EntityType).HasMaxLength(128).IsRequired();
+            entity.Property(row => row.RecordId).HasMaxLength(128).IsRequired();
+            entity.Property(row => row.Reference).HasMaxLength(256);
+            entity.Property(row => row.Action).HasMaxLength(16).IsRequired();
+            entity.Property(row => row.ActorName).HasMaxLength(200).IsRequired();
+            entity.Property(row => row.ActorRole).HasMaxLength(32);
+            entity.Property(row => row.CorrelationId).HasMaxLength(128).IsRequired();
+            entity.Property(row => row.ChangesJson).IsRequired();
+            entity.HasIndex(row => new { row.OccurredAt, row.Id });
+            entity.HasIndex(row => new { row.Module, row.OccurredAt });
+            entity.HasIndex(row => new { row.Action, row.OccurredAt });
+            entity.HasIndex(row => new { row.ActorId, row.OccurredAt });
+            entity.HasIndex(row => new { row.Service, row.EntityType, row.RecordId });
+        });
 
         modelBuilder.Entity<UserNotification>(entity =>
         {

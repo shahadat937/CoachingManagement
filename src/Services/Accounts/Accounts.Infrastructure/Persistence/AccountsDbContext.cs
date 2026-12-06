@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.Accounts.Domain;
 using Coaching.BuildingBlocks.Messaging.Notifications;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,7 @@ public partial class AccountsDbContext(DbContextOptions<AccountsDbContext> optio
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        builder.ConfigureAuditOutbox();
         builder.ConfigureNotificationOutbox();
         ConfigureStaff(builder);
         ConfigureTeacherAssignments(builder);

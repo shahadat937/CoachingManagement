@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.Students.Application.Features;
 using Coaching.BuildingBlocks;
 using Coaching.BuildingBlocks.Messaging;
@@ -18,8 +19,10 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
         services.AddNotificationOutbox<StudentsDbContext, StudentNotificationEventFactory>();
+        services.AddAuditOutbox<StudentsDbContext>("students");
         services.AddDbContext<StudentsDbContext>((provider, options) => options.UseNpgsql(config.GetConnectionString("Default"))
-            .AddInterceptors(provider.GetRequiredService<NotificationOutboxInterceptor<StudentsDbContext>>()));
+            .AddInterceptors(provider.GetRequiredService<NotificationOutboxInterceptor<StudentsDbContext>>(),
+                provider.GetRequiredService<AuditOutboxInterceptor<StudentsDbContext>>()));
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<StudentsDbContext>());
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IStudentStore, StudentStore>();

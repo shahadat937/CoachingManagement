@@ -1,3 +1,4 @@
+using Coaching.BuildingBlocks.Messaging.Auditing;
 using Coaching.Attendance.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +12,7 @@ public class AttendanceDbContext(DbContextOptions<AttendanceDbContext> options) 
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.ConfigureAuditOutbox();
         b.Entity<ClassSession>(e =>
         {
             e.HasIndex(x => new { x.ClassLevel, x.RoomCode, x.StartsAt });
