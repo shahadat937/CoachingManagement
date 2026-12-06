@@ -1,7 +1,8 @@
 import { AccessFacade } from '../../../core/access/access.facade';
 import { createAccessStub } from '../../../core/access/access.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, Subject } from 'rxjs';
+import { of, Subject, BehaviorSubject } from 'rxjs';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { AcademicApi } from '../../academic/data/academic.api';
 import { AcademicClassSummary } from '../../academic/data/academic.models';
@@ -14,6 +15,7 @@ describe('Exams workflow', () => {
   let component: ExamsPageComponent;
   let api: jasmine.SpyObj<ExamsApi>;
   let academic: jasmine.SpyObj<AcademicApi>;
+  let searchParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   const classes: AcademicClassSummary[] = [{ classLevel: 13, name: 'Nursery', subjectCount: 1, batchCount: 1 }];
 
   function register(id = 'exam-1'): ExamRegister {
@@ -32,6 +34,7 @@ describe('Exams workflow', () => {
   }
 
   beforeEach(async () => {
+    searchParams = new BehaviorSubject(convertToParamMap({}));
     api = jasmine.createSpyObj<ExamsApi>('ExamsApi', ['list', 'register', 'create', 'saveMarks', 'publish', 'reopen']);
     academic = jasmine.createSpyObj<AcademicApi>('AcademicApi', ['classes', 'subjects', 'batches']);
     academic.classes.and.returnValue(of(classes));
@@ -44,12 +47,21 @@ describe('Exams workflow', () => {
     api.reopen.and.returnValue(of(register()));
     await TestBed.configureTestingModule({
       imports: [ExamsPageComponent],
-      providers: [{ provide: AccessFacade, useValue: createAccessStub() }, { provide: ExamsApi, useValue: api }, { provide: AcademicApi, useValue: academic }],
+      providers: [{ provide: AccessFacade, useValue: createAccessStub() }, { provide: ExamsApi, useValue: api }, { provide: AcademicApi, useValue: academic }, { provide: ActivatedRoute, useValue: { queryParamMap: searchParams.asObservable() } }],
     }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(ExamsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('keeps a directly selected search register while the class directory reloads', () => {
+    const id = 'a2000000-0000-4000-8000-000000000001';
+    searchParams.next(convertToParamMap({ examId: id }));
+    expect(api.register).toHaveBeenCalledWith(id);
+    expect(component.selectedExamId()).toBe(id);
+    expect(component.register()?.exam.id).toBe(id);
+    expect(component.selectedClassLevel()).toBe(13);
   });
 
   it('loads exams for a custom class and renders the saved class name', () => {

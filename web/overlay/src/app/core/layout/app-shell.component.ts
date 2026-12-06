@@ -4,12 +4,13 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { AuthFacade } from '../auth/auth.facade';
 import { AccessFacade } from '../access/access.facade';
 import { I18nService } from '../i18n/i18n.service';
+import { GlobalSearchComponent } from '../search/global-search.component';
 import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, NavigationItem, NavigationGroup, NavigationIcon } from '../navigation/navigation';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterLink, RouterOutlet, forwardRef(() => NavIconComponent)],
+  imports: [RouterLink, RouterOutlet, GlobalSearchComponent, forwardRef(() => NavIconComponent)],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { --ink: #10223e; --ink-soft: #233a5e; --accent: #6058ef; --line: #e6ebf4; --canvas: #f5f7fb; display: block; min-height: 100dvh; color: #1d2b44; }
@@ -50,9 +51,6 @@ import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, NavigationItem, NavigationGroup,
     .menu-toggle { background: #eef1fb; border: 0; border-radius: .65rem; color: var(--ink); cursor: pointer; display: none; height: 2.5rem; padding: .55rem; width: 2.5rem; }
     .menu-toggle svg, .icon-button svg { fill: none; height: 1.25rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 1.25rem; }
     .today { color: #62728e; font-size: .82rem; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
-    .search { align-items: center; background: #f4f6fb; border: 1px solid transparent; border-radius: .7rem; color: #8a99b4; display: flex; gap: .55rem; max-width: 20rem; padding: .58rem .75rem; width: min(28vw, 20rem); }
-    .search svg { fill: none; height: 1rem; stroke: currentColor; stroke-width: 2; width: 1rem; }
-    .search input { background: transparent; border: 0; color: #253753; font: inherit; font-size: .82rem; min-width: 0; outline: 0; width: 100%; }
     .topbar-right { align-items: center; display: flex; gap: .7rem; }
     .language-switcher { align-items: center; background: #f3f5fa; border-radius: .65rem; display: inline-flex; gap: .12rem; padding: .18rem; }
     .language-button { background: transparent; border: 0; border-radius: .48rem; color: #60708b; cursor: pointer; font: inherit; font-size: .68rem; font-weight: 800; min-width: 2rem; padding: .38rem .42rem; }
@@ -70,7 +68,7 @@ import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, NavigationItem, NavigationGroup,
     .profile-menu button:hover { background: #f2f4fb; }
     .view { padding: clamp(1rem, 2.8vw, 2.5rem); }
     .backdrop { display: none; }
-    @media (max-width: 880px) { .sidebar { box-shadow: 18px 0 40px rgba(10, 25, 52, .28); transform: translateX(-105%); transition: transform .22s ease; visibility: hidden; width: min(18rem, 82vw); } .sidebar.open { transform: translateX(0); visibility: visible; } .content { margin-left: 0; } .menu-toggle { display: inline-flex; align-items: center; justify-content: center; } .backdrop.visible { background: rgba(12, 26, 51, .42); display: block; inset: 0; position: fixed; z-index: 25; } .search { display: none; } }
+    @media (max-width: 880px) { .sidebar { box-shadow: 18px 0 40px rgba(10, 25, 52, .28); transform: translateX(-105%); transition: transform .22s ease; visibility: hidden; width: min(18rem, 82vw); } .sidebar.open { transform: translateX(0); visibility: visible; } .content { margin-left: 0; } .menu-toggle { display: inline-flex; align-items: center; justify-content: center; } .backdrop.visible { background: rgba(12, 26, 51, .42); display: block; inset: 0; position: fixed; z-index: 25; } }
     @media (max-width: 520px) { .topbar { height: 4.25rem; padding: 0 .9rem; } .today, .profile-copy { display: none; } .view { padding: 1rem .85rem 2rem; } }
   `,
   template: `
@@ -123,10 +121,7 @@ import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, NavigationItem, NavigationGroup,
             </button>
             <span class="today">{{ today() }}</span>
           </div>
-          <label class="search" [attr.aria-label]="i18n.t('shell.searchWorkspace')">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg>
-            <input type="search" [placeholder]="i18n.t('shell.searchPlaceholder')" />
-          </label>
+          <app-global-search />
           <div class="topbar-right">
             <div class="language-switcher" [attr.aria-label]="i18n.t('language.switcher')">
               <button class="language-button" [class.active]="i18n.language() === 'en'" type="button" [attr.aria-pressed]="i18n.language() === 'en'" [attr.aria-label]="i18n.t('language.english')" (click)="i18n.setLanguage('en')">{{ i18n.t('language.englishShort') }}</button>

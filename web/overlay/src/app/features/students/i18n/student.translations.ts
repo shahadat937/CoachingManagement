@@ -1,5 +1,8 @@
 export const STUDENT_TRANSLATIONS = {
   en: {
+    'students.searchResult': 'Student from global search',
+    'students.closeSearchResult': 'Close search result',
+    'students.searchResultUnavailable': 'This student record is unavailable or you no longer have access. Search again or refresh your access.',
     'students.classType': 'Class type',
     'students.numberedClass': 'Numbered class',
     'students.customClass': 'Custom class name',
@@ -168,6 +171,9 @@ export const STUDENT_TRANSLATIONS = {
     'students.requestFailed': 'Unable to complete the student request. Please try again.',
   },
   bn: {
+    'students.searchResult': 'গ্লোবাল সার্চ থেকে শিক্ষার্থী',
+    'students.closeSearchResult': 'সার্চের ফলাফল বন্ধ করুন',
+    'students.searchResultUnavailable': 'শিক্ষার্থীর রেকর্ড পাওয়া যাচ্ছে না অথবা আপনার অনুমতি নেই। আবার খুঁজুন বা অনুমতি হালনাগাদ করুন।',
     'students.classType': 'শ্রেণির ধরন',
     'students.numberedClass': 'সংখ্যাযুক্ত শ্রেণি',
     'students.customClass': 'নিজস্ব শ্রেণির নাম',

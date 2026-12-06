@@ -89,6 +89,16 @@ Permissions cover academics, students, student attendance, exams, fee collection
 
 `GET /api/access/me` supplies the signed-in account's current grants. `GET /api/access/roles`, `POST /api/access/roles`, and `PUT /api/access/roles/{name}` serve the management module. Updates use revision checks so concurrent edits cannot silently overwrite each other. The frontend filters routes, menus, and action controls using these grants. Every service resolves the current grants through Identity after validating the session, so permission revocation applies to existing access tokens without waiting for expiry. Deactivating a role also revokes its users' refresh sessions. Permission claims supplied in an old token are replaced with the current saved grants.
 
+## Global search
+
+Use the top-bar search or press Ctrl+K (Cmd+K on macOS). Enter at least two characters to search students, teachers and office staff, invoices, academic classes/batches/subjects, exams, and login accounts. Results are grouped by module and limited to five per group. Names can contain English or Bangla text; student, staff, invoice, and subject numbers/codes are searchable. Exact identifiers are ranked first where applicable. On mobile, the search icon opens the same search field.
+
+Selecting a result opens its record directly, including records outside the current list page. Student selection opens a read-only detail card; it does not require Edit access. Academic results select their class and highlight the matching batch or subject. Use Arrow Up/Down and Enter to select results, and Escape to dismiss them.
+
+`GET /api/search?q=...&limit=5` is an authenticated gateway aggregator. It validates the current session, selects sources using the current feature View permissions, forwards the caller's Bearer token, and lets each service enforce its own access rules. Each source executes a bounded database query and returns only record identifiers and display summaries. Student account types search only their own linked student profile and open their personal portal. Broader record-management searches remain unavailable to Student account types. Search responses are not cached, and the UI clears results on account or permission changes.
+
+The gateway uses the same `Jwt` settings as the services; Docker Compose forwards the shared JWT environment to it. Search destinations use `ServiceUrls:{ServiceName}` when configured, otherwise the existing YARP cluster destination. A source timeout or outage preserves results from the remaining permitted sources and is shown in the search panel. Per-service search endpoints validate 2–100 characters, escape SQL wildcard characters, and cap results at five; the gateway never queries service databases directly.
+
 ## Finance
 
 Open `/finance` as an Admin, Accountant, or Office staff user. Search for an active learner by name or student number, select the learner, and create an invoice with an amount in BDT and a due date. The Accounts service verifies the learner with the Students service and keeps a billing identity snapshot. Accountant access to this lookup does not grant access to student contact details, photos, or student management.

@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { AcademicApi } from '../../academic/data/academic.api';
@@ -27,6 +28,8 @@ export class ExamsPageComponent implements OnInit {
   private readonly api = inject(ExamsApi);
   private readonly academicApi = inject(AcademicApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private searchExamId: string | null = null;
 
   readonly classes = signal<AcademicClassSummary[]>([]);
   readonly subjects = signal<AcademicSubject[]>([]);
@@ -68,7 +71,17 @@ export class ExamsPageComponent implements OnInit {
   private selectionVersion = 0;
   private draftExamId: string | null = null;
 
-  ngOnInit(): void { this.loadClasses(); }
+  ngOnInit(): void {
+    this.loadClasses();
+    this.route?.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const id = params.get('examId');
+      if (!id) return;
+      if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) || !this.access.can('exams.view')) { this.showError('exams.error.register'); return; }
+      if (this.busy() || !this.canLeaveRegister()) return;
+      this.searchExamId = id;
+      this.selectExam(id);
+    });
+  }
 
   loadClasses(): void {
     if (this.classesLoading() || this.busy() || !this.canLeaveRegister()) return;
@@ -358,7 +371,7 @@ export class ExamsPageComponent implements OnInit {
     if (level) { this.loadClassContext(); this.loadExams(); }
   }
 
-  private loadExams(selectId: string | null = null): void {
+  private loadExams(selectId: string | null = null, retainRegister = false): void {
     const level = this.selectedClassLevel();
     if (!level) return;
     const version = ++this.examsVersion;
@@ -371,13 +384,13 @@ export class ExamsPageComponent implements OnInit {
         this.exams.set(exams);
         this.examsLoading.set(false);
         if (selectionVersion !== this.selectionVersion || this.draftCount() || this.busy()) return;
-        const candidate = selectId && exams.some((exam) => exam.id === selectId) ? selectId : exams[0]?.id ?? null;
+        const candidate = retainRegister ? selectId : selectId && exams.some((exam) => exam.id === selectId) ? selectId : exams[0]?.id ?? null;
         if (candidate && candidate !== this.selectedExamId()) {
           this.selectedExamId.set(candidate);
           this.loadRegister(candidate);
-        } else if (candidate) {
+        } else if (candidate && !retainRegister) {
           this.loadRegister(candidate);
-        } else {
+        } else if (!candidate) {
           this.clearSelectedExam();
         }
       },
@@ -441,6 +454,13 @@ export class ExamsPageComponent implements OnInit {
   }
 
   private updateRegister(register: ExamRegister): void {
+    if (this.searchExamId === register.exam.id) {
+      this.searchExamId = null;
+      this.selectedClassLevel.set(register.exam.classLevel);
+      this.batchFilter = register.exam.batchId ?? '';
+      this.loadClassContext();
+      this.loadExams(register.exam.id, true);
+    }
     this.register.set(register);
     this.exams.update((items) => items.map((exam) => exam.id === register.exam.id ? register.exam : exam));
   }

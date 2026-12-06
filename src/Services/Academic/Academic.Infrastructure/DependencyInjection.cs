@@ -1,3 +1,4 @@
+using Coaching.Academic.Application.Features;
 using Coaching.BuildingBlocks;
 using Coaching.BuildingBlocks.Messaging;
 using Coaching.BuildingBlocks.Persistence;
@@ -16,6 +17,7 @@ public static class DependencyInjection
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<AcademicDbContext>());
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IAcademicStore, AcademicStore>();
+        services.AddScoped<IWorkspaceSearchStore, WorkspaceSearchStore>();
         services.AddRabbitMqMessaging(config, queuePrefix: "academic");
         return services;
     }

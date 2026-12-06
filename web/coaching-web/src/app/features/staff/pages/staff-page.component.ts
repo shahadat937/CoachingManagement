@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { StaffApi } from '../data/staff.api';
 import { TeacherAssignmentsComponent } from './teacher-assignments.component';
@@ -27,6 +27,7 @@ export class StaffPageComponent implements OnInit {
   readonly i18n = inject(I18nService);
   private readonly api = inject(StaffApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   readonly page = signal<StaffPage | null>(null);
   readonly staffDetail = signal<StaffDetail | null>(null);
   readonly payrollDetail = signal<PayrollDetail | null>(null);
@@ -91,7 +92,16 @@ export class StaffPageComponent implements OnInit {
   private prepareAttempt: { staffId: string; fingerprint: string; request: PreparePayrollRequest } | null = null;
   private paymentAttempt: { payrollId: string; fingerprint: string; request: PayPayrollRequest } | null = null;
 
-  ngOnInit(): void { this.loadStaff(); }
+  ngOnInit(): void {
+    this.loadStaff();
+    this.route?.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const id = params.get('staffId');
+      if (!id) return;
+      if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)
+        || !this.access.can(['employees.view', 'payroll.view'])) { this.showError('staff.error.detail'); return; }
+      this.selectStaff(id);
+    });
+  }
 
   loadStaff(page = this.page()?.page ?? 1): void {
     const version = ++this.listVersion;

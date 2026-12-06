@@ -5,6 +5,7 @@ import { AccountProfile, CreateUserRequest, ResetUserPasswordRequest, SystemRole
 @Injectable({ providedIn: 'root' })
 export class SystemAccessApi {
   private readonly http = inject(HttpClient);
+  get(id: string) { return this.http.get<SystemUser>('/api/users/' + encodeURIComponent(id)); }
   list(filters: UserFilters = {}) {
     let params = new HttpParams();
     if (filters.search) params = params.set('search', filters.search);

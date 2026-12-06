@@ -25,6 +25,8 @@ services:
     ports: ["6379:6379"]
   gateway:
     build: { context: .., dockerfile: src/ApiGateway/Dockerfile }
+    environment:
+      <<: *jwt-environment
     ports: ["5000:8080"]
     depends_on: [identity-api, academic-api, students-api, attendance-api, devices-api, accounts-api, exams-api]
   identity-api:

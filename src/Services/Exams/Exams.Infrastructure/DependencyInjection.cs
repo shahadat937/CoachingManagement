@@ -32,6 +32,7 @@ public static class DependencyInjection
             client.BaseAddress = ServiceAddress(config, "Students", environment.IsDevelopment() ? "http://localhost:5003/" : "http://students-api:8080/");
             client.Timeout = TimeSpan.FromSeconds(15);
         });
+        services.AddScoped<IWorkspaceSearchStore, WorkspaceSearchStore>();
         services.AddRabbitMqMessaging(config, queuePrefix: "exams");
         return services;
     }

@@ -1,3 +1,4 @@
+using Coaching.Students.Application.Features;
 using Coaching.BuildingBlocks;
 using Coaching.BuildingBlocks.Messaging;
 using Coaching.BuildingBlocks.Persistence;
@@ -21,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<IStudentFinanceLookupStore, StudentStore>();
         services.AddScoped<IStudentEventOutbox, StudentEventOutbox>();
         services.AddHostedService<StudentEventOutboxDispatcher>();
+        services.AddScoped<IWorkspaceSearchStore, WorkspaceSearchStore>();
         services.AddRabbitMqMessaging(config, queuePrefix: "students");
         return services;
     }

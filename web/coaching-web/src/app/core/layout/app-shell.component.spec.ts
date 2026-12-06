@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { AccessFacade } from '../access/access.facade';
 import { createAccessStub } from '../access/access.testing';
 import { Component, signal } from '@angular/core';
@@ -24,7 +26,7 @@ describe('Module navigation', () => {
     });
     await TestBed.configureTestingModule({
       imports: [AppShellComponent],
-      providers: [{ provide: AccessFacade, useValue: createAccessStub(() => session()?.user.role ?? 'Admin') },
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AccessFacade, useValue: createAccessStub(() => session()?.user.role ?? 'Admin') },
         provideRouter([{ path: '**', component: NavigationTargetComponent }]),
         { provide: AuthFacade, useValue: { session, logout: jasmine.createSpy('logout') } },
       ],

@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthFacade } from '../../../core/auth/auth.facade';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { SystemAccessApi } from '../data/system-access.api';
@@ -26,6 +26,8 @@ export class UsersPageComponent {
   private readonly auth = inject(AuthFacade);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private searchSelectionVersion = 0;
   readonly roleOptions = signal<AccessRoleOption[]>([]);
   readonly roles = computed(() => {
     const names = this.roleOptions().filter((role) => role.isActive).map((role) => role.name);
@@ -71,6 +73,22 @@ export class UsersPageComponent {
     this.access.roleOptions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (roles) => this.roleOptions.set(roles),
       error: (error: unknown) => this.fail(error),
+    });
+    this.route?.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const id = params.get('userId'), version = ++this.searchSelectionVersion;
+      if (!id) return;
+      if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) || !this.access.can('user-accounts.view')) { this.showError('systemAccess.error.request'); return; }
+      if (this.locked() || !this.mayDiscard()) return;
+      const owner = this.auth.session()?.user.id;
+      const draftBeforeLoad = JSON.stringify(this.draft()) + this.newPassword();
+      this.api.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (user) => {
+          if (version !== this.searchSelectionVersion || owner !== this.auth.session()?.user.id || !this.access.can('user-accounts.view') || this.locked()
+            || draftBeforeLoad !== JSON.stringify(this.draft()) + this.newPassword()) return;
+          this.setSelection(user); this.clearFeedback();
+        },
+        error: (error: unknown) => { if (version === this.searchSelectionVersion) this.fail(error); },
+      });
     });
   }
   baseRole(role: string): string { return this.roleOptions().find((option) => option.name === role)?.baseRole ?? (this.selected()?.role === role ? this.selected()?.baseRole : undefined) ?? role; }

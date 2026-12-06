@@ -1,0 +1,25 @@
+<button #mobileTrigger class="mobile-trigger" type="button" (click)="openSearch()" [disabled]="!canSearch()" [attr.aria-label]="i18n.t('globalSearch.open')" [attr.aria-expanded]="opened()" [attr.aria-controls]="id + '-results'"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></button>
+<div class="field" [class.is-open]="opened()" (focusout)="blur($event)">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
+  <input #searchInput [id]="id" type="search" role="combobox" autocomplete="off" spellcheck="false" aria-autocomplete="list" [attr.aria-label]="i18n.t('globalSearch.label')" [attr.aria-expanded]="opened()" [attr.aria-controls]="id + '-results'" [attr.aria-activedescendant]="activeId()" [value]="query()" (input)="changeQuery($any($event.target).value)" (focus)="focus()" (keydown)="keydown($event)" maxlength="100" [disabled]="!canSearch()" [placeholder]="i18n.t(canSearch() ? 'globalSearch.placeholder' : 'globalSearch.noAccess')" />
+  @if (query()) { <button class="clear" type="button" (click)="clear()" [attr.aria-label]="i18n.t('globalSearch.clear')">×</button> } @else { <kbd aria-hidden="true">Ctrl K</kbd> }
+  <button class="mobile-close" type="button" (click)="close(true)" [attr.aria-label]="i18n.t('globalSearch.close')">×</button>
+</div>
+@if (opened()) {
+  <section class="results" [id]="id + '-results'" [attr.aria-label]="i18n.t('globalSearch.label')" (keydown.escape)="close(true)" (focusout)="blur($event)">
+    @if (loading()) { <p class="message" role="status">{{ i18n.t('globalSearch.loading') }}</p> }
+    @else if (failed()) { <div class="message error" role="alert"><p>{{ i18n.t('globalSearch.failed') }}</p><button type="button" (click)="retry()">{{ i18n.t('globalSearch.retry') }}</button></div> }
+    @else if (tooLong()) { <p class="message" role="status">{{ i18n.t('globalSearch.tooLong') }}</p> }
+    @else if (query().trim().length < 2) { <p class="message" role="status">{{ i18n.t(canSearch() ? 'globalSearch.hint' : 'globalSearch.noAccess') }}</p> }
+    @else if (completed() && !items().length && !unavailable().length) { <p class="message" role="status">{{ i18n.t('globalSearch.empty') }}</p> }
+    @if (unavailable().length) { <p class="partial" role="status">{{ i18n.t('globalSearch.partial', { sources: unavailableLabel() }) }}</p> }
+    <div class="result-list" role="listbox" [attr.aria-label]="i18n.t('globalSearch.label')">
+      @for (group of groups(); track group.key) {
+        <div class="result-group" role="group" [attr.aria-labelledby]="id + '-group-' + group.key"><h2 [id]="id + '-group-' + group.key">{{ i18n.t('globalSearch.group.' + group.key) }}</h2>
+          @for (item of group.items; track item.type + ':' + item.id) { <button type="button" class="result" role="option" [id]="id + '-option-' + indexOf(item)" [class.highlighted]="active() === indexOf(item)" [attr.aria-selected]="active() === indexOf(item)" (click)="choose(item)"><span><strong>{{ item.title }}</strong>@if (item.subtitle) { <small>{{ item.subtitle }}</small> }</span><span class="open-arrow" aria-hidden="true">↗</span></button> }
+        </div>
+      }
+    </div>
+    @if (items().length) { <p class="keyboard-hint">{{ i18n.t('globalSearch.keyboard') }}</p> }
+  </section>
+}

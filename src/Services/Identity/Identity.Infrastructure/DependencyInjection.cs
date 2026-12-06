@@ -1,3 +1,4 @@
+using Coaching.Identity.Application.Features;
 using Coaching.BuildingBlocks;
 using Coaching.BuildingBlocks.Messaging;
 using Coaching.BuildingBlocks.Persistence;
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.AddScoped<ITokenIssuer, JwtTokenIssuer>();
         services.AddSingleton<IRefreshTokenFactory, RefreshTokenFactory>();
+        services.AddScoped<IWorkspaceSearchStore, WorkspaceSearchStore>();
         services.AddRabbitMqMessaging(config, queuePrefix: "identity");
         return services;
     }

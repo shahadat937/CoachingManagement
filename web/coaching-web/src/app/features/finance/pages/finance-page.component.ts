@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { AuthFacade } from '../../../core/auth/auth.facade';
@@ -28,6 +28,7 @@ export class FinancePageComponent implements OnInit {
   readonly i18n = inject(I18nService);
   private readonly api = inject(FinanceApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   readonly page = signal<InvoicePage | null>(null);
   readonly detail = signal<InvoiceDetail | null>(null);
   readonly selectedId = signal<string | null>(null);
@@ -76,6 +77,14 @@ export class FinancePageComponent implements OnInit {
     this.studentSearches.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
       .subscribe((query) => this.loadStudents(query));
     this.loadInvoices();
+    this.route?.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const id = params.get('invoiceId');
+      if (!id) return;
+      if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) || !this.access.can('fee-collections.view')) {
+        this.showError('finance.error.detail'); return;
+      }
+      this.selectInvoice(id);
+    });
   }
 
   onStudentQuery(value: string): void {

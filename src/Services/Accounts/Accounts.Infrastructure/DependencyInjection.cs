@@ -55,6 +55,7 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(15);
         });
         services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IWorkspaceSearchStore, WorkspaceSearchStore>();
         services.AddRabbitMqMessaging(config, queuePrefix: "accounts");
         return services;
     }

@@ -2,7 +2,8 @@ import { AccessFacade } from '../../../core/access/access.facade';
 import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Actions, ofType } from '@ngrx/effects';
@@ -13,6 +14,7 @@ import { AcademicApi } from '../../academic/data/academic.api';
 import { AcademicBatch, AcademicClassSummary } from '../../academic/data/academic.models';
 import { StudentPhotoUrls } from '../data/student-photo-urls.service';
 import { Student } from '../data/student.models';
+import { StudentsApi } from '../data/students.api';
 import { StudentsActions } from '../store/students.actions';
 import {
   selectCurrentPage,
@@ -35,6 +37,11 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; }
+    .search-result { background: #fff; border: 2px solid #c8c3fa; border-radius: 1rem; margin-bottom: 1rem; padding: 1rem 1.2rem; }
+    .search-result header { align-items: start; display: flex; gap: 1rem; justify-content: space-between; }
+    .search-result h2 { color: #263954; font-size: 1.05rem; margin: .3rem 0; }
+    .search-result dl { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); margin-bottom: .2rem; }
+    .search-result dt { color: #7b88a0; font-size: .7rem; } .search-result dd { color: #30435f; font-size: .85rem; margin: .3rem 0 0; }
     .page-head { align-items: end; display: flex; gap: 1.5rem; justify-content: space-between; margin: .3rem 0 1.6rem; }
     .eyebrow { color: #7169eb; font-size: .72rem; font-weight: 800; letter-spacing: .09em; margin: 0 0 .48rem; text-transform: uppercase; }
     h1 { color: #162945; font-size: clamp(1.55rem, 3vw, 2.1rem); letter-spacing: -.045em; line-height: 1.08; margin: 0; }
@@ -75,6 +82,17 @@ import {
 
     @if (success(); as message) { <div class="notice success" role="status"><span>{{ feedbackMessage(message) }}</span><button type="button" (click)="clearFeedback()" [attr.aria-label]="i18n.t('students.dismissConfirmation')">×</button></div> }
     @if (error(); as message) { <div class="notice error" role="alert"><span>{{ feedbackMessage(message) }}</span><button type="button" (click)="clearFeedback()" [attr.aria-label]="i18n.t('students.dismissError')">×</button></div> }
+
+    @if (linkedStudentLoading() || linkedStudentError() || linkedStudent()) {
+      <section class="search-result" aria-labelledby="student-search-result-title">
+        <header><div><p class="eyebrow">{{ i18n.t('students.searchResult') }}</p><h2 id="student-search-result-title">{{ linkedStudent()?.fullName || i18n.t('students.fullName') }}</h2></div><button class="close" type="button" (click)="closeSearchResult()" [attr.aria-label]="i18n.t('students.closeSearchResult')">×</button></header>
+        @if (linkedStudentLoading()) { <p role="status">{{ i18n.t('students.loading') }}</p> }
+        @else if (linkedStudentError()) { <p class="form-error" role="alert">{{ i18n.t(linkedStudentError()!) }}</p> }
+        @else { @if (linkedStudent(); as record) {
+          <dl><div><dt>{{ i18n.t('students.studentNumber') }}</dt><dd>{{ record.studentNo }}</dd></div><div><dt>{{ i18n.t('students.class') }}</dt><dd>{{ classLabel(record.classLevel) }}</dd></div><div><dt>{{ i18n.t('students.batch') }}</dt><dd>{{ record.batchName || i18n.t('common.notAvailable') }}</dd></div><div><dt>{{ i18n.t('students.guardianPhone') }}</dt><dd>{{ record.guardianPhone }}</dd></div><div><dt>{{ i18n.t('students.recordStatus') }}</dt><dd>{{ i18n.t(record.isActive ? 'students.active' : 'students.inactive') }}</dd></div></dl>
+        } }
+      </section>
+    }
 
     <section class="workspace" aria-labelledby="directory-heading">
       <div class="workspace-top">
@@ -355,6 +373,13 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   private readonly photoUrlService = inject(StudentPhotoUrls);
   private readonly academicApi = inject(AcademicApi);
   private readonly auth = inject(AuthFacade);
+  private readonly injector = inject(Injector);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
+  readonly linkedStudent = signal<Student | null>(null);
+  readonly linkedStudentLoading = signal(false);
+  readonly linkedStudentError = signal<string | null>(null);
+  private linkedStudentVersion = 0;
 
   readonly students = this.store.selectSignal(selectStudents);
   readonly loading = this.store.selectSignal(selectLoading);
@@ -545,6 +570,31 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.store.dispatch(StudentsActions.load({ isActive: true, page: 1, pageSize: this.pageSize() }));
     this.loadClassLevels();
+    this.route?.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => this.openSearchResult(params.get('studentId')));
+  }
+
+  openSearchResult(id: string | null): void {
+    const version = ++this.linkedStudentVersion;
+    this.linkedStudent.set(null); this.linkedStudentLoading.set(false); this.linkedStudentError.set(null);
+    if (!id) return;
+    if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) || !this.access.can('students.view')) {
+      this.linkedStudentError.set('students.searchResultUnavailable'); return;
+    }
+    const owner = this.auth.session()?.user.id;
+    this.linkedStudentLoading.set(true);
+    this.injector.get(StudentsApi).get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (student) => {
+        if (version !== this.linkedStudentVersion || owner !== this.auth.session()?.user.id || !this.access.can('students.view')) return;
+        this.linkedStudentLoading.set(false);
+        if (student.id !== id) { this.linkedStudentError.set('students.searchResultUnavailable'); return; }
+        this.linkedStudent.set(student);
+      },
+      error: () => { if (version === this.linkedStudentVersion) { this.linkedStudentLoading.set(false); this.linkedStudentError.set('students.searchResultUnavailable'); } },
+    });
+  }
+  closeSearchResult(): void {
+    ++this.linkedStudentVersion; this.linkedStudent.set(null); this.linkedStudentLoading.set(false); this.linkedStudentError.set(null);
+    if (this.route) void this.router?.navigate([], { relativeTo: this.route, queryParams: { studentId: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   openCreateForm(): void {

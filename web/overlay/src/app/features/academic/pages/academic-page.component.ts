@@ -1,7 +1,9 @@
 import { AccessFacade } from '../../../core/access/access.facade';
 import { AccessDirective } from '../../../core/access/access.directive';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin, of, switchMap } from 'rxjs';
 import { AuthFacade } from '../../../core/auth/auth.facade';
@@ -23,7 +25,7 @@ import {
   imports: [AccessDirective, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
-    :host { display: block; } * { box-sizing: border-box; } .academic-workspace { border: 0; margin: 0; min-width: 0; padding: 0; }
+    :host { display: block; } .record.search-selected { background: #f2f0ff; box-shadow: inset 3px 0 #655be9; } * { box-sizing: border-box; } .academic-workspace { border: 0; margin: 0; min-width: 0; padding: 0; }
     .page-head { align-items: end; display: flex; gap: 1.5rem; justify-content: space-between; margin: .3rem 0 1.45rem; } .eyebrow { color: #7169eb; font-size: .72rem; font-weight: 800; letter-spacing: .09em; margin: 0 0 .48rem; text-transform: uppercase; } h1 { color: #162945; font-size: clamp(1.55rem, 3vw, 2.1rem); letter-spacing: -.045em; line-height: 1.08; margin: 0; } .description { color: #708099; font-size: .9rem; line-height: 1.55; margin: .55rem 0 0; max-width: 44rem; } .class-caption { background: #eeecff; border-radius: .75rem; color: #5650c5; font-size: .78rem; font-weight: 800; padding: .75rem .9rem; text-align: center; white-space: nowrap; }
     .notice { align-items: center; border-radius: .72rem; display: flex; font-size: .78rem; gap: .7rem; justify-content: space-between; margin: 0 0 1rem; padding: .75rem .9rem; } .notice.success { background: #effbf6; border: 1px solid #ccefe1; color: #197451; } .notice.error { background: #fff4f4; border: 1px solid #ffd8dc; color: #a74753; } .notice button { background: transparent; border: 0; color: inherit; cursor: pointer; font: inherit; font-weight: 800; padding: .15rem; }
     .class-picker { background: #fff; border: 1px solid #e8edf6; border-radius: 1rem; margin-bottom: 1rem; padding: 1rem; } .class-picker-head { align-items: center; display: flex; gap: 1rem; justify-content: space-between; margin: 0 0 .8rem; } .class-picker-head h2 { color: #31445f; font-size: .95rem; margin: 0; } .class-picker-head p { color: #8391a5; font-size: .72rem; margin: .2rem 0 0; } .class-grid { display: grid; gap: .55rem; grid-template-columns: repeat(6, minmax(0, 1fr)); } .class-choice { background: #fafbfe; border: 1px solid #e5eaf4; border-radius: .72rem; color: #51627b; cursor: pointer; display: grid; gap: .2rem; padding: .7rem .45rem; text-align: left; transition: border-color .16s ease, background .16s ease, transform .16s ease; } .class-choice:hover { border-color: #bdb8f8; transform: translateY(-1px); } .class-choice.selected { background: linear-gradient(135deg, #655de8, #746bea); border-color: #655de8; box-shadow: 0 8px 17px rgba(91, 80, 224, .2); color: #fff; } .class-choice strong { font-size: .78rem; } .class-choice small { color: #8391a5; font-size: .64rem; line-height: 1.25; } .class-choice.selected small { color: #eeedff; }
@@ -51,6 +53,7 @@ import {
 
     @if (success(); as message) { <div class="notice success" role="status"><span>{{ message }}</span><button type="button" (click)="clearFeedback()" [attr.aria-label]="i18n.t('academic.dismissSuccess')">{{ i18n.t('academic.close') }}</button></div> }
     @if (error(); as message) { <div class="notice error" role="alert"><span>{{ message }}</span><button type="button" (click)="clearFeedback()" [attr.aria-label]="i18n.t('academic.dismissError')">{{ i18n.t('academic.close') }}</button></div> }
+    @if (searchSelectionLabel(); as name) { <p class="notice success" role="status">{{ i18n.t('academic.searchSelection', { name }) }}</p> }
 
     <section class="class-picker" aria-labelledby="class-picker-title">
       <div class="class-picker-head">
@@ -167,7 +170,7 @@ import {
         <header class="panel-head"><div><h2 id="subjects-title">{{ i18n.t('academic.subjectsTitle', { classLabel: classLabel(selectedClassLevel()) }) }}</h2><p>{{ i18n.t('academic.subjectsDescription') }}</p></div><span class="count">{{ i18n.t('academic.savedCount', { count: subjects().length }) }}</span></header>
         @if (subjects().length) {
           <ul class="records">
-            @for (subject of subjects(); track subject.id) { <li class="record"><span><strong class="record-title">{{ subject.name }}</strong><small class="record-code">{{ subject.code }}</small></span><span class="tag">{{ classLabel(subject.classLevel) }}</span></li> }
+            @for (subject of subjects(); track subject.id) { <li class="record" [class.search-selected]="searchSubjectId() === subject.id" [attr.aria-current]="searchSubjectId() === subject.id ? 'true' : null"><span><strong class="record-title">{{ subject.name }}</strong><small class="record-code">{{ subject.code }}</small></span><span class="tag">{{ classLabel(subject.classLevel) }}</span></li> }
           </ul>
         } @else { <p class="empty">{{ i18n.t('academic.noSubjects') }}</p> }
         @if (pendingSubjects().length) {
@@ -195,7 +198,7 @@ import {
         @if (batches().length) {
           <ul class="records">
             @for (batch of batches(); track batch.id) {
-              <li class="record batch-record">
+              <li class="record batch-record" [class.search-selected]="searchBatchId() === batch.id" [attr.aria-current]="searchBatchId() === batch.id ? 'true' : null">
                 <span>
                   <strong class="record-title">{{ batch.name }}</strong>
                   <small class="record-code">{{ batch.code || i18n.t('academic.noBatchCode') }}</small>
@@ -270,6 +273,13 @@ export class AcademicPageComponent implements OnInit {
   private readonly api = inject(AcademicApi);
   private readonly auth = inject(AuthFacade);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+  private searchContext: { level: number; batchId: string | null; subjectId: string | null } | null = null;
+  readonly searchSubjectId = signal<string | null>(null);
+  readonly searchBatchId = signal<string | null>(null);
+  readonly searchSelectionLabel = computed(() => this.subjects().find((subject) => subject.id === this.searchSubjectId())?.name
+    ?? this.batches().find((batch) => batch.id === this.searchBatchId())?.name ?? null);
   readonly i18n = inject(I18nService);
   private loadVersion = 0;
   private routineLoadVersion = 0;
@@ -357,6 +367,23 @@ export class AcademicPageComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.route?.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const value = params.get('classLevel');
+      if (!value) { this.searchContext = null; this.searchSubjectId.set(null); this.searchBatchId.set(null); return; }
+      const level = Number(value), batchId = params.get('batchId'), subjectId = params.get('subjectId');
+      const validId = (id: string | null) => !id || /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id);
+      if (!Number.isSafeInteger(level) || level < 1 || !validId(batchId) || !validId(subjectId) || !this.access.can('academics.view')) {
+        this.error.set(this.i18n.t('academic.error.searchResult')); return;
+      }
+      if (this.saving() || this.routineSaving() || this.classSaving() || this.pendingItemCount() || this.editingRoutineId() || this.routineForm.dirty) {
+        this.error.set(this.i18n.t('academic.error.saveOrCancelBeforeClass')); return;
+      }
+      this.searchContext = { level, batchId, subjectId };
+      if (!this.classesLoaded()) this.selectedClassLevel.set(level);
+      else if (!this.classLevels().includes(level)) this.error.set(this.i18n.t('academic.error.searchResult'));
+      else if (level !== this.selectedClassLevel()) this.selectClass(level);
+      else this.applySearchContext();
+    });
     this.refresh();
     if (this.canManage()) {
       this.loadCoordinators();
@@ -483,6 +510,7 @@ export class AcademicPageComponent implements OnInit {
           this.routineLoading.set(false);
         }
         this.loading.set(false);
+        this.applySearchContext();
       },
       error: (error: unknown) => {
         if (version !== this.loadVersion) {
@@ -493,6 +521,19 @@ export class AcademicPageComponent implements OnInit {
         this.error.set(this.apiError(error, 'academic.error.unableLoadSetup'));
       },
     });
+  }
+
+  private applySearchContext(): void {
+    const context = this.searchContext;
+    if (!context) return;
+    if (context.level !== this.selectedClassLevel()
+      || (context.subjectId && !this.subjects().some((subject) => subject.id === context.subjectId))
+      || (context.batchId && !this.batches().some((batch) => batch.id === context.batchId))) {
+      this.error.set(this.i18n.t('academic.error.searchResult')); return;
+    }
+    this.searchSubjectId.set(context.subjectId); this.searchBatchId.set(context.batchId);
+    if (context.batchId) this.selectRoutineBatch(context.batchId);
+    this.searchContext = null;
   }
 
   queueSubject(): void {

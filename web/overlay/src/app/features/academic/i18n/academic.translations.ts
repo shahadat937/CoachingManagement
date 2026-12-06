@@ -1,5 +1,7 @@
 export const ACADEMIC_TRANSLATIONS = {
   en: {
+    'academic.searchSelection': 'Search result selected: {name}',
+    'academic.error.searchResult': 'This academic search result is unavailable. Refresh the class setup or search again.',
     'academic.eyebrow': 'Curriculum workspace',
     'academic.title': 'Academic setup',
     'academic.description': 'Configure subjects by class, then create as many teaching batches as each class needs.',
@@ -163,6 +165,8 @@ export const ACADEMIC_TRANSLATIONS = {
     'academic.confirmRemoveRoutine': 'Remove {{subjectName}} from this batch routine?',
   },
   bn: {
+    'academic.searchSelection': 'সার্চের ফলাফল নির্বাচিত: {name}',
+    'academic.error.searchResult': 'একাডেমিক সার্চের ফলাফল পাওয়া যাচ্ছে না। শ্রেণির সেটআপ হালনাগাদ করুন অথবা আবার খুঁজুন।',
     'academic.eyebrow': 'পাঠ্যক্রম কর্মক্ষেত্র',
     'academic.title': 'একাডেমিক সেটআপ',
     'academic.description': 'শ্রেণিভিত্তিক বিষয় সাজান, তারপর প্রতিটি শ্রেণির জন্য প্রয়োজনমতো একাধিক শিক্ষণ ব্যাচ তৈরি করুন।',

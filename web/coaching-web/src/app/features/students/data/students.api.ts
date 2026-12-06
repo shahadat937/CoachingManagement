@@ -8,6 +8,10 @@ export class StudentsApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/students';
 
+  get(studentId: string): Observable<Student> {
+    return this.http.get<Student>(`${this.baseUrl}/${encodeURIComponent(studentId)}`);
+  }
+
   list(isActive = true, page = 1, pageSize = 10): Observable<StudentPage> {
     return this.http.get<StudentPage>(this.baseUrl, {
       params: {
