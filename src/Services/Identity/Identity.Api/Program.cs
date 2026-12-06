@@ -51,6 +51,7 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.EnsureCreated();
 
 app.Services.EnsureRefreshTokenSchema();
+app.Services.EnsureUserAccessSchema();
 
 await app.Services.SeedBootstrapAdminAsync(builder.Configuration);
 

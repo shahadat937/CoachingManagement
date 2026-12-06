@@ -1,2 +1,3 @@
 import { CanDeactivateFn } from '@angular/router';
-export const ledgerUnsavedGuard: CanDeactivateFn<{ canLeavePage(): boolean }> = (component) => component.canLeavePage();
+import { allowSessionExit } from '../../core/auth/session-exit.guard';
+export const ledgerUnsavedGuard: CanDeactivateFn<{ canLeavePage(): boolean }> = (component) => allowSessionExit(component);

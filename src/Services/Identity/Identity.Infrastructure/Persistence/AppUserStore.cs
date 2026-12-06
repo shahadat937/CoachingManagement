@@ -1,6 +1,7 @@
 using Coaching.Identity.Application;
 using Coaching.Identity.Domain;
 using Microsoft.EntityFrameworkCore;
+using Coaching.Identity.Application.Features;
 
 namespace Coaching.Identity.Infrastructure.Persistence;
 
@@ -11,7 +12,7 @@ public sealed class AppUserStore(IdentityDbContext db) : IAppUserStore
             .FirstOrDefaultAsync(user => user.Email.ToLower() == normalizedEmail, ct);
 
     public Task<AppUser?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-        db.AppUsers.FirstOrDefaultAsync(user => user.Id == id, ct);
+        db.AppUsers.AsNoTracking().FirstOrDefaultAsync(user => user.Id == id, ct);
 
     public Task<bool> HasRoleAsync(string role, CancellationToken ct = default) =>
         db.AppUsers.AnyAsync(user => user.Role == role, ct);
@@ -21,5 +22,10 @@ public sealed class AppUserStore(IdentityDbContext db) : IAppUserStore
 
     public Task AddAsync(AppUser user, CancellationToken ct = default) => db.AppUsers.AddAsync(user, ct).AsTask();
 
-    public Task<int> SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
+    public async Task<int> SaveChangesAsync(CancellationToken ct = default)
+    {
+        try { return await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException)
+        { throw new UserConflictException("This account changed during sign-in. Sign in again."); }
+    }
 }

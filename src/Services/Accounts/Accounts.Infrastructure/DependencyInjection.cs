@@ -1,5 +1,6 @@
 using Coaching.BuildingBlocks;
 using Coaching.Accounts.Application;
+using Coaching.Accounts.Application.Features;
 using Coaching.Accounts.Infrastructure.Integration;
 using Coaching.BuildingBlocks.Messaging;
 using Coaching.BuildingBlocks.Persistence;
@@ -18,11 +19,13 @@ public static class DependencyInjection
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<AccountsDbContext>());
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IFinanceStore, FinanceStore>();
+        services.AddScoped<IStudentFinanceStore, StudentFinanceStore>();
         services.AddScoped<IStaffStore, StaffStore>();
         services.AddScoped<ITeacherAssignmentStore, TeacherAssignmentStore>();
         services.AddScoped<ITeacherClassStore, TeacherClassStore>();
         services.AddScoped<IOrganizationLedgerStore, OrganizationLedgerStore>();
         services.AddScoped<IOrganogramStore, OrganogramStore>();
+        services.AddScoped<IStaffAccountLookupStore, StaffAccountLookupStore>();
         services.AddHttpContextAccessor();
         services.AddScoped<IFinanceStudentDirectory, HttpFinanceStudentDirectory>();
         services.AddScoped<ITeacherAcademicDirectory, HttpTeacherAcademicDirectory>();

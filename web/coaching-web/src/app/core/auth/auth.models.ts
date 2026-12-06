@@ -3,6 +3,10 @@ export interface AuthenticatedUser {
   email: string;
   fullName: string;
   role: string;
+  isActive?: boolean;
+  revision?: number;
+  studentId?: string | null;
+  staffId?: string | null;
 }
 
 export interface LoginRequest {
@@ -34,4 +38,8 @@ export function isAuthSession(value: unknown): value is AuthSession {
 export function isSessionExpired(session: AuthSession): boolean {
   const expiresAt = Date.parse(session.expiresAt);
   return Number.isNaN(expiresAt) || expiresAt <= Date.now();
+}
+
+export function homePathForRole(role: string | undefined): string {
+  return role === 'Student' ? '/portal' : '/dashboard';
 }

@@ -29,6 +29,9 @@ public static class RefreshTokenSchemaInitializer
             );
             """);
         db.Database.ExecuteSqlRaw("""
+            ALTER TABLE "RefreshTokens" ADD COLUMN IF NOT EXISTS "SecurityVersion" integer NOT NULL DEFAULT 0;
+            """);
+        db.Database.ExecuteSqlRaw("""
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_RefreshTokens_TokenHash"
             ON "RefreshTokens" ("TokenHash");
             """);

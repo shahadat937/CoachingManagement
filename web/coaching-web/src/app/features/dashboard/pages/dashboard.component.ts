@@ -74,6 +74,7 @@ interface ScheduleItem {
     </section>
     @if (accessRestricted) { <p class="restriction">{{ i18n.t('dashboard.restriction') }}</p> }
 
+    @if (role() !== 'Staff') {
     <section class="metrics" [attr.aria-label]="i18n.t('dashboard.overviewAria')">
       @for (metric of metrics(); track metric.labelKey) {
         <article class="metric" [class]="metric.tone">
@@ -107,6 +108,7 @@ interface ScheduleItem {
       </article>
     </section>
 
+    }
     <section class="lower">
       <article class="panel">
         <div class="panel-head"><h2>{{ i18n.t('dashboard.quickWorkspace') }}</h2><span class="text-link">{{ i18n.t('dashboard.roleAware') }}</span></div>
@@ -146,6 +148,7 @@ export class DashboardComponent {
 }
 
 function dashboardMetrics(role: string): ModuleCard[] {
+  if (role === 'Staff') return [];
   if (role === 'Accountant') {
     return [
       dashboardMetric('metric.collectedToday', '৳ 42,600', 'metric.collectedTodayDetail', 'indigo'),

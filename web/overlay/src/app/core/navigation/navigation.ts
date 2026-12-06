@@ -1,4 +1,4 @@
-export type CoachingRole = 'Admin' | 'Teacher' | 'Accountant' | 'Student' | 'Guardian';
+export type CoachingRole = 'Admin' | 'Teacher' | 'Staff' | 'Accountant' | 'Student' | 'Guardian';
 
 export type NavigationIcon =
   | 'dashboard'
@@ -57,13 +57,13 @@ export interface ModuleRouteData {
 }
 
 export const APP_NAVIGATION: NavigationItem[] = [
-  { labelKey: 'nav.overview', path: '/dashboard', icon: 'dashboard', roles: ['Admin', 'Teacher', 'Accountant', 'Student', 'Guardian'] },
-  { labelKey: 'nav.students', path: '/students', icon: 'students', roles: ['Admin', 'Teacher'], captionKey: 'nav.studentsCaption' },
+  { labelKey: 'nav.overview', path: '/dashboard', icon: 'dashboard', roles: ['Admin', 'Teacher', 'Staff', 'Accountant', 'Guardian'] },
+  { labelKey: 'nav.students', path: '/students', icon: 'students', roles: ['Admin', 'Teacher', 'Staff'], captionKey: 'nav.studentsCaption' },
   { labelKey: 'nav.academic', path: '/academic', icon: 'academic', roles: ['Admin', 'Teacher'], captionKey: 'nav.academicCaption' },
-  { labelKey: 'nav.attendance', path: '/attendance', icon: 'attendance', roles: ['Admin', 'Teacher'], captionKey: 'nav.attendanceCaption' },
-  { labelKey: 'nav.monthlyHistory', path: '/attendance/history', icon: 'attendance', roles: ['Admin', 'Teacher'], captionKey: 'nav.monthlyHistoryCaption' },
+  { labelKey: 'nav.attendance', path: '/attendance', icon: 'attendance', roles: ['Admin', 'Teacher', 'Staff'], captionKey: 'nav.attendanceCaption' },
+  { labelKey: 'nav.monthlyHistory', path: '/attendance/history', icon: 'attendance', roles: ['Admin', 'Teacher', 'Staff'], captionKey: 'nav.monthlyHistoryCaption' },
   { labelKey: 'nav.exams', path: '/exams', icon: 'exams', roles: ['Admin', 'Teacher'], captionKey: 'nav.examsCaption' },
-  { labelKey: 'nav.finance', path: '/finance', icon: 'finance', roles: ['Admin', 'Accountant'], captionKey: 'nav.financeCaption' },
+  { labelKey: 'nav.finance', path: '/finance', icon: 'finance', roles: ['Admin', 'Accountant', 'Staff'], captionKey: 'nav.financeCaption' },
   { labelKey: 'nav.staff', path: '/staff', icon: 'users', roles: ['Admin', 'Accountant'], captionKey: 'nav.staffCaption' },
   { labelKey: 'nav.teacherAttendance', path: '/staff/attendance', icon: 'attendance', roles: ['Admin', 'Teacher', 'Accountant'], captionKey: 'nav.teacherAttendanceCaption' },
   { labelKey: 'nav.devices', path: '/devices', icon: 'devices', roles: ['Admin'], captionKey: 'nav.devicesCaption' },
@@ -71,7 +71,8 @@ export const APP_NAVIGATION: NavigationItem[] = [
   { labelKey: 'ledger.nav.heads', path: '/finance/expense-heads', icon: 'finance', roles: ['Admin', 'Accountant'] },
   { labelKey: 'ledger.nav.expenses', path: '/finance/expenses', icon: 'finance', roles: ['Admin', 'Accountant'] },
   { labelKey: 'ledger.nav.report', path: '/finance/ledger', icon: 'finance', roles: ['Admin', 'Accountant'] },
-  { labelKey: 'organogram.nav', path: '/staff/organogram', icon: 'users', roles: ['Admin', 'Teacher', 'Accountant'] },
+  { labelKey: 'organogram.nav', path: '/staff/organogram', icon: 'users', roles: ['Admin', 'Teacher', 'Accountant', 'Staff'] },
+  { labelKey: 'studentPortal.nav', path: '/portal', icon: 'students', roles: ['Student'] },
 ];
 
 function groupedItem(path: string, labelKey?: string): NavigationItem {
@@ -129,7 +130,7 @@ export const MODULE_DATA: Record<string, ModuleRouteData> = {
     'students',
     'GET /api/students',
     '/api/students',
-    ['Admin', 'Teacher'],
+    ['Admin', 'Teacher', 'Staff'],
     [
       metric('students', 'activeLearners', '1,248', 'indigo'),
       metric('students', 'newThisMonth', '36', 'cyan'),
@@ -177,7 +178,7 @@ export const MODULE_DATA: Record<string, ModuleRouteData> = {
     'attendance',
     'GET /api/attendance/sessions/{sessionId}/records',
     undefined,
-    ['Admin', 'Teacher'],
+    ['Admin', 'Teacher', 'Staff'],
     [
       metric('attendance', 'presentToday', '93.4%', 'indigo'),
       metric('attendance', 'openSessions', '6', 'cyan'),
@@ -225,7 +226,7 @@ export const MODULE_DATA: Record<string, ModuleRouteData> = {
     'finance',
     'GET /api/fee-invoices',
     '/api/fee-invoices',
-    ['Admin', 'Accountant'],
+    ['Admin', 'Accountant', 'Staff'],
     [
       metric('finance', 'collected', '৳ 8.4L', 'indigo'),
       metric('finance', 'outstanding', '৳ 1.8L', 'orange'),

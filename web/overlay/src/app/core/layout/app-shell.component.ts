@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthFacade } from '../auth/auth.facade';
+import { homePathForRole } from '../auth/auth.models';
 import { I18nService } from '../i18n/i18n.service';
 import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, hasRole, NavigationGroup, NavigationIcon } from '../navigation/navigation';
 
@@ -76,7 +77,7 @@ import { APP_NAVIGATION, APP_NAVIGATION_GROUPS, hasRole, NavigationGroup, Naviga
     <div class="shell">
       <button class="backdrop" [class.visible]="mobileOpen()" type="button" [attr.aria-label]="i18n.t('shell.closeNavigation')" (click)="closeMobile()"></button>
       <aside id="workspace-sidebar" class="sidebar" [class.open]="mobileOpen()" (keydown.escape)="closeMobile()">
-        <a class="brand" routerLink="/dashboard" (click)="closeMobile()">
+        <a class="brand" [routerLink]="homePath()" (click)="closeMobile()">
           <span class="brand-mark"><img src="/care-academy-logo.jpg" alt=""></span>
           <span class="brand-copy"><strong>{{ i18n.t('app.name') }}</strong><small>{{ i18n.t('app.portal') }}</small></span>
         </a>
@@ -164,7 +165,8 @@ export class AppShellComponent {
   readonly session = this.auth.session;
   readonly navigation = computed(() => APP_NAVIGATION.filter((item) =>
     hasRole(this.session()?.user.role, item.roles)));
-  readonly overview = computed(() => this.navigation().find((item) => item.path === '/dashboard'));
+  readonly homePath = computed(() => homePathForRole(this.session()?.user.role));
+  readonly overview = computed(() => this.navigation().find((item) => item.path === this.homePath()));
   readonly navigationGroups = computed(() => APP_NAVIGATION_GROUPS
     .map((group) => ({ ...group, items: group.items.filter((item) => hasRole(this.session()?.user.role, item.roles)) }))
     .filter((group) => group.items.length > 0));

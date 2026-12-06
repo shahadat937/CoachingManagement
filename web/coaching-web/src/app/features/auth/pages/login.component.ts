@@ -49,6 +49,7 @@ import { I18nService } from '../../../core/i18n/i18n.service';
           <div class="mobile-brand"><span><img src="/care-academy-logo.jpg" alt=""></span>{{ i18n.t('app.name') }}</div>
           <h2>{{ i18n.t('login.welcome') }}</h2>
           <p class="intro">{{ i18n.t('login.description') }}</p>
+          @if (noticeKey) { <p class="security" role="status">{{ i18n.t(noticeKey) }}</p> }
           <form (ngSubmit)="submit()" #loginForm="ngForm" novalidate>
             <label>{{ i18n.t('login.email') }}
               <span class="field"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg><input name="email" type="email" autocomplete="email" [placeholder]="i18n.t('login.emailPlaceholder')" required [(ngModel)]="email" [disabled]="loading()" /></span>
@@ -69,6 +70,7 @@ export class LoginComponent {
   readonly auth = inject(AuthFacade);
   readonly i18n = inject(I18nService);
   private readonly route = inject(ActivatedRoute);
+  readonly noticeKey = accountNoticeKey(this.route.snapshot.queryParamMap.get('notice'));
 
   email = '';
   password = '';
@@ -86,4 +88,9 @@ export class LoginComponent {
     const candidate = this.route.snapshot.queryParamMap.get('returnUrl');
     return candidate?.startsWith('/') && !candidate.startsWith('//') ? candidate : '/dashboard';
   }
+}
+
+export function accountNoticeKey(notice: string | null): string | null {
+  return notice === 'account-updated' ? 'login.accountUpdated'
+    : notice === 'account-change-unconfirmed' ? 'login.accountChangeUnconfirmed' : null;
 }

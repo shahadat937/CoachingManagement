@@ -1,0 +1,62 @@
+<header class="page-head"><p class="eyebrow">{{ i18n.t('studentPortal.eyebrow') }}</p><h1>{{ i18n.t('studentPortal.title') }}</h1><p>{{ i18n.t('studentPortal.intro') }}</p></header>
+
+<section class="panel" aria-labelledby="student-profile-heading">
+  <header class="panel-head"><h2 id="student-profile-heading">{{ i18n.t('studentPortal.profile') }}</h2><button class="secondary" type="button" (click)="loadProfile()" [disabled]="profileLoading()">{{ i18n.t('studentPortal.refresh') }}</button></header>
+  @if (profileLoading()) { <p class="empty" role="status">{{ i18n.t('studentPortal.loading') }}</p> }
+  @else if (profileError()) { <p class="notice" role="alert">{{ i18n.t(profileError()!) }}</p> }
+  @else {
+    @if (profile(); as student) {
+      <div class="profile-content"><div class="photo">@if (photoUrl(); as image) { <img [src]="image" [alt]="i18n.t('studentPortal.photoAlt', { name: student.fullName })" /> } @else { <span aria-hidden="true">{{ initials() }}</span> }</div><div><h3>{{ student.fullName }}</h3><p class="student-no">{{ student.studentNo }}</p><span class="badge" [class.inactive]="!student.isActive">{{ i18n.t(student.isActive ? 'studentPortal.active' : 'studentPortal.inactive') }}</span></div><dl><div><dt>{{ i18n.t('studentPortal.class') }}</dt><dd>{{ i18n.formatClassLevel(student.classLevel) }}</dd></div><div><dt>{{ i18n.t('studentPortal.batch') }}</dt><dd>{{ student.batchName || i18n.t('common.notAvailable') }}</dd></div><div><dt>{{ i18n.t('studentPortal.guardianPhone') }}</dt><dd>{{ student.guardianPhone || i18n.t('common.notAvailable') }}</dd></div></dl></div>
+      @if (photoFailed()) { <p class="hint">{{ i18n.t('studentPortal.error.photo') }}</p> }
+    }
+  }
+</section>
+
+<section class="panel" aria-labelledby="student-attendance-heading">
+  <header class="panel-head"><div><h2 id="student-attendance-heading">{{ i18n.t('studentPortal.attendance') }}</h2><p class="hint">{{ i18n.t('studentPortal.attendanceHint') }}</p></div><form class="filters" (ngSubmit)="loadAttendance()"><label for="own-attendance-month">{{ i18n.t('studentPortal.month') }}<input id="own-attendance-month" name="month" type="month" [(ngModel)]="month" min="2000-01" max="2100-12" /></label><button class="secondary" type="submit" [disabled]="attendanceLoading()">{{ i18n.t('studentPortal.apply') }}</button></form></header>
+  @if (attendanceLoading()) { <p class="empty" role="status">{{ i18n.t('studentPortal.loading') }}</p> }
+  @else if (attendanceError()) { <div class="error-box" role="alert"><p>{{ i18n.t(attendanceError()!) }}</p><button class="secondary" type="button" (click)="loadAttendance()">{{ i18n.t('studentPortal.retry') }}</button></div> }
+  @else {
+    @if (attendance(); as history) {
+      <div class="metrics"><article><span>{{ i18n.t('studentPortal.totalSessions') }}</span><strong>{{ number(history.totalSessions) }}</strong></article><article><span>{{ label('Present') }}</span><strong>{{ number(history.presentCount) }}</strong></article><article><span>{{ label('Late') }}</span><strong>{{ number(history.lateCount) }}</strong></article><article><span>{{ label('Absent') }}</span><strong>{{ number(history.absentCount) }}</strong></article><article><span>{{ label('Excused') }}</span><strong>{{ number(history.excusedCount) }}</strong></article><article><span>{{ label('Unmarked') }}</span><strong>{{ number(history.unmarkedCount) }}</strong></article><article><span>{{ i18n.t('studentPortal.attendanceRate') }}</span><strong>{{ number(history.attendancePercentage) }}%</strong></article></div>
+      <p class="hint scope">{{ i18n.t('studentPortal.attendanceMonth', { month: history.month }) }}</p>
+      @if (history.entries.length) { <div class="table-wrap"><table><thead><tr><th>{{ i18n.t('studentPortal.dateTime') }}</th><th>{{ i18n.t('studentPortal.session') }}</th><th>{{ i18n.t('studentPortal.room') }}</th><th>{{ i18n.t('studentPortal.status') }}</th></tr></thead><tbody>@for (entry of history.entries; track entry.sessionId) { <tr><td>{{ timestamp(entry.startsAt) }}</td><td>{{ entry.sessionKind === 'Batch' ? i18n.t('studentPortal.batchAttendance') : entry.subjectName || i18n.t('common.notAvailable') }}</td><td>{{ entry.roomCode }}</td><td><span class="badge" [class]="entry.status || 'Unmarked'">{{ label(entry.status) }}</span></td></tr> }</tbody></table></div> } @else { <p class="empty">{{ i18n.t('studentPortal.noAttendance') }}</p> }
+    }
+  }
+</section>
+
+<section class="panel" aria-labelledby="student-exams-heading">
+  <header class="panel-head"><div><h2 id="student-exams-heading">{{ i18n.t('studentPortal.exams') }}</h2><p class="hint">{{ i18n.t('studentPortal.examsHint') }}</p></div><form class="filters" (ngSubmit)="loadExams()"><label for="own-exam-year">{{ i18n.t('studentPortal.year') }}<input id="own-exam-year" name="year" type="number" min="2000" max="2100" step="1" [(ngModel)]="year" /></label><button class="secondary" type="submit" [disabled]="examsLoading()">{{ i18n.t('studentPortal.apply') }}</button></form></header>
+  @if (examsLoading()) { <p class="empty" role="status">{{ i18n.t('studentPortal.loading') }}</p> }
+  @else if (examsError()) { <div class="error-box" role="alert"><p>{{ i18n.t(examsError()!) }}</p><button class="secondary" type="button" (click)="loadExams()">{{ i18n.t('studentPortal.retry') }}</button></div> }
+  @else {
+    @if (exams(); as current) {
+      @if (current.items.length) { <div class="table-wrap"><table><thead><tr><th>{{ i18n.t('studentPortal.exam') }}</th><th>{{ i18n.t('studentPortal.subject') }}</th><th>{{ i18n.t('studentPortal.marks') }}</th><th>{{ i18n.t('studentPortal.result') }}</th></tr></thead><tbody>@for (exam of current.items; track exam.examId) { <tr><td><strong>{{ exam.title }}</strong><small>{{ date(exam.examDate) }} · {{ exam.className }} @if (exam.batchName) { · {{ exam.batchName }} }</small></td><td>{{ exam.subjectName }}</td><td>{{ exam.score === null || exam.isAbsent ? i18n.t('common.notAvailable') : number(exam.score) }} / {{ number(exam.totalMarks) }}<small>{{ i18n.t('studentPortal.passMark') }}: {{ number(exam.passMarks) }} @if (exam.percentage !== null) { · {{ number(exam.percentage) }}% }</small></td><td><span class="badge" [class]="exam.result">{{ label(exam.result) }}</span></td></tr> }</tbody></table></div> } @else { <p class="empty">{{ i18n.t('studentPortal.noExams', { year: shownExamYear() }) }}</p> }
+      <footer class="pagination"><span>{{ i18n.t('studentPortal.pageInfo', { page: current.page, pages: current.totalPages || 1, total: current.totalCount }) }}</span><button class="secondary" type="button" (click)="loadExams(current.page - 1, false)" [disabled]="examsLoading() || current.page <= 1">{{ i18n.t('studentPortal.previous') }}</button><button class="secondary" type="button" (click)="loadExams(current.page + 1, false)" [disabled]="examsLoading() || current.page >= current.totalPages">{{ i18n.t('studentPortal.next') }}</button></footer>
+    }
+  }
+</section>
+
+<section class="panel" aria-labelledby="student-fees-heading">
+  <header class="panel-head"><div><h2 id="student-fees-heading">{{ i18n.t('studentPortal.fees') }}</h2><p class="hint">{{ i18n.t('studentPortal.feesHint') }}</p></div><form class="filters" (ngSubmit)="loadFees()"><label for="own-fee-status">{{ i18n.t('studentPortal.status') }}<select id="own-fee-status" name="status" [(ngModel)]="status"><option value="">{{ i18n.t('studentPortal.allStatuses') }}</option>@for (value of statuses; track value) { <option [value]="value">{{ label(value) }}</option> }</select></label><button class="secondary" type="submit" [disabled]="feesLoading()">{{ i18n.t('studentPortal.apply') }}</button></form></header>
+  @if (feesLoading()) { <p class="empty" role="status">{{ i18n.t('studentPortal.loading') }}</p> }
+  @else if (feesError()) { <div class="error-box" role="alert"><p>{{ i18n.t(feesError()!) }}</p><button class="secondary" type="button" (click)="loadFees()">{{ i18n.t('studentPortal.retry') }}</button></div> }
+  @else {
+    @if (fees(); as current) {
+      <p class="hint scope">{{ i18n.t('studentPortal.filteredTotals') }}</p><div class="metrics fees-metrics"><article><span>{{ i18n.t('studentPortal.billed') }}</span><strong>{{ money(current.summary.totalAmount) }}</strong></article><article><span>{{ i18n.t('studentPortal.paid') }}</span><strong>{{ money(current.summary.paidAmount) }}</strong></article><article><span>{{ i18n.t('studentPortal.outstanding') }}</span><strong>{{ money(current.summary.outstandingAmount) }}</strong></article><article><span>{{ i18n.t('studentPortal.overdue') }}</span><strong>{{ money(current.summary.overdueAmount) }}</strong></article></div>
+      @if (current.items.length) { <div class="table-wrap"><table><thead><tr><th>{{ i18n.t('studentPortal.invoice') }}</th><th>{{ i18n.t('studentPortal.dueDate') }}</th><th>{{ i18n.t('studentPortal.balance') }}</th><th>{{ i18n.t('studentPortal.status') }}</th></tr></thead><tbody>@for (invoice of current.items; track invoice.id) { <tr [class.selected]="selectedInvoiceId() === invoice.id"><td><button class="invoice-link" type="button" (click)="selectInvoice(invoice.id)" [attr.aria-pressed]="selectedInvoiceId() === invoice.id"><strong>{{ invoice.invoiceNo }}</strong><span>{{ invoice.title }}</span></button></td><td>{{ date(invoice.dueDate) }}</td><td>{{ money(invoice.balance) }}<small>{{ i18n.t('studentPortal.of') }} {{ money(invoice.amount) }}</small></td><td><span class="badge" [class]="invoice.status">{{ label(invoice.status) }}</span></td></tr> }</tbody></table></div> } @else { <p class="empty">{{ i18n.t('studentPortal.noFees') }}</p> }
+      <footer class="pagination"><span>{{ i18n.t('studentPortal.pageInfo', { page: current.page, pages: current.totalPages || 1, total: current.totalCount }) }}</span><button class="secondary" type="button" (click)="loadFees(current.page - 1, false)" [disabled]="feesLoading() || current.page <= 1">{{ i18n.t('studentPortal.previous') }}</button><button class="secondary" type="button" (click)="loadFees(current.page + 1, false)" [disabled]="feesLoading() || current.page >= current.totalPages">{{ i18n.t('studentPortal.next') }}</button></footer>
+    }
+  }
+</section>
+
+@if (detailLoading()) { <section class="panel empty" role="status">{{ i18n.t('studentPortal.loadingDetail') }}</section> }
+@else if (detailError()) { <section class="panel error-box" role="alert"><p>{{ i18n.t(detailError()!) }}</p>@if (selectedInvoiceId(); as id) { <button class="secondary" type="button" (click)="selectInvoice(id)">{{ i18n.t('studentPortal.retry') }}</button> }</section> }
+@else {
+  @if (detail(); as current) {
+    <section class="panel" aria-labelledby="student-receipts-heading"><header class="panel-head"><div><h2 id="student-receipts-heading">{{ i18n.t('studentPortal.payments') }} · {{ current.invoice.invoiceNo }}</h2><p class="hint">{{ current.invoice.title }}</p></div><button class="secondary" type="button" (click)="clearInvoice()">{{ i18n.t('studentPortal.close') }}</button></header><div class="metrics fees-metrics"><article><span>{{ i18n.t('studentPortal.billed') }}</span><strong>{{ money(current.invoice.amount) }}</strong></article><article><span>{{ i18n.t('studentPortal.paid') }}</span><strong>{{ money(current.invoice.paidAmount) }}</strong></article><article><span>{{ i18n.t('studentPortal.balance') }}</span><strong>{{ money(current.invoice.balance) }}</strong></article></div>
+      @if (previousCollections() > 0) { <p class="hint scope">{{ i18n.t('studentPortal.previousCollections') }}: {{ money(previousCollections()) }}</p> }
+      @if (current.payments.length) { <div class="table-wrap"><table><thead><tr><th>{{ i18n.t('studentPortal.receipt') }}</th><th>{{ i18n.t('studentPortal.paidOn') }}</th><th>{{ i18n.t('studentPortal.method') }}</th><th>{{ i18n.t('studentPortal.amount') }}</th></tr></thead><tbody>@for (payment of current.payments; track payment.id) { <tr><td>{{ payment.receiptNo }}<small>{{ payment.reference }}</small></td><td>{{ date(payment.paidOn) }}</td><td>{{ method(payment.method) }}</td><td>{{ money(payment.amount) }}</td></tr> }</tbody></table></div> } @else { <p class="empty">{{ i18n.t('studentPortal.noPayments') }}</p> }
+    </section>
+  }
+}

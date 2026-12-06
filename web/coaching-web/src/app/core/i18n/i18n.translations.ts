@@ -8,6 +8,8 @@ import { STAFF_TRANSLATIONS } from '../../features/staff/i18n/staff.translations
 import { TEACHER_ATTENDANCE_TRANSLATIONS } from '../../features/teacher-attendance/i18n/teacher-attendance.translations';
 import { LEDGER_TRANSLATIONS } from '../../features/ledger/i18n/ledger.translations';
 import { ORGANOGRAM_TRANSLATIONS } from '../../features/organogram/i18n/organogram.translations';
+import { SYSTEM_ACCESS_TRANSLATIONS } from '../../features/system-access/i18n/system-access.translations';
+import { STUDENT_PORTAL_TRANSLATIONS } from '../../features/student-portal/i18n/student-portal.translations';
 
 export type TranslationCatalogue = Record<AppLanguage, Record<string, string>>;
 
@@ -26,6 +28,8 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     ...TEACHER_ATTENDANCE_TRANSLATIONS.en,
     ...LEDGER_TRANSLATIONS.en,
     ...ORGANOGRAM_TRANSLATIONS.en,
+    ...SYSTEM_ACCESS_TRANSLATIONS.en,
+    ...STUDENT_PORTAL_TRANSLATIONS.en,
     'metric.collectedTodayDetail': '+12% · 18 payments',
     'metric.outstandingFeesDetail': '114 · learner accounts',
     'metric.dueThisWeekDetail': '74 · invoices',
@@ -106,6 +110,7 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     'nav.usersCaption': 'People & roles',
     'roles.Admin': 'Admin',
     'roles.Teacher': 'Teacher',
+    'roles.Staff': 'Office staff',
     'roles.Accountant': 'Accountant',
     'roles.Student': 'Student',
     'roles.Guardian': 'Guardian',
@@ -121,6 +126,8 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     'login.quoteSource': 'Care Academy operations',
     'login.welcome': 'Welcome back',
     'login.description': 'Sign in to open your secure, role-aware coaching workspace.',
+    'login.accountUpdated': 'Your account was updated. Sign in again with your current password.',
+    'login.accountChangeUnconfirmed': 'Your account change could not be confirmed. Sign in again to check it; use the new password if your reset completed.',
     'login.email': 'Email address',
     'login.password': 'Password',
     'login.emailPlaceholder': 'you@coaching.local',
@@ -302,6 +309,8 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     ...TEACHER_ATTENDANCE_TRANSLATIONS.bn,
     ...LEDGER_TRANSLATIONS.bn,
     ...ORGANOGRAM_TRANSLATIONS.bn,
+    ...SYSTEM_ACCESS_TRANSLATIONS.bn,
+    ...STUDENT_PORTAL_TRANSLATIONS.bn,
     'metric.collectedTodayDetail': '+১২% · ১৮টি পেমেন্ট',
     'metric.outstandingFeesDetail': '১১৪টি শিক্ষার্থী অ্যাকাউন্ট',
     'metric.dueThisWeekDetail': '৭৪টি চালান',
@@ -382,6 +391,7 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     'nav.usersCaption': 'মানুষ ও ভূমিকা',
     'roles.Admin': 'অ্যাডমিন',
     'roles.Teacher': 'শিক্ষক',
+    'roles.Staff': 'অফিস কর্মী',
     'roles.Accountant': 'হিসাবরক্ষক',
     'roles.Student': 'শিক্ষার্থী',
     'roles.Guardian': 'অভিভাবক',
@@ -397,6 +407,8 @@ export const APP_TRANSLATIONS: TranslationCatalogue = {
     'login.quoteSource': 'কেয়ার একাডেমি অপারেশনস',
     'login.welcome': 'আবার স্বাগতম',
     'login.description': 'আপনার সুরক্ষিত, ভূমিকা-ভিত্তিক কোচিং ওয়ার্কস্পেস খুলতে সাইন ইন করুন।',
+    'login.accountUpdated': 'আপনার অ্যাকাউন্ট আপডেট হয়েছে। বর্তমান পাসওয়ার্ড দিয়ে আবার সাইন ইন করুন।',
+    'login.accountChangeUnconfirmed': 'অ্যাকাউন্টের পরিবর্তন নিশ্চিত করা যায়নি। যাচাই করতে আবার সাইন ইন করুন। পাসওয়ার্ড রিসেট হয়ে থাকলে নতুন পাসওয়ার্ড ব্যবহার করুন।',
     'login.email': 'ইমেইল ঠিকানা',
     'login.password': 'পাসওয়ার্ড',
     'login.emailPlaceholder': 'you@coaching.local',

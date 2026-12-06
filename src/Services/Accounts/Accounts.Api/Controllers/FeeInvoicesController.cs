@@ -8,7 +8,7 @@ namespace Coaching.Accounts.Api.Controllers;
 
 [ApiController]
 [Route("api/fee-invoices")]
-[Authorize(Policy = AuthorizationPolicies.FinanceManagement)]
+[Authorize(Policy = AuthorizationPolicies.FeeManagement)]
 public class FeeInvoicesController(ISender sender) : ControllerBase
 {
     [HttpGet]

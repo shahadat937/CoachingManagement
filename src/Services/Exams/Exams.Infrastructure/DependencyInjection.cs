@@ -1,5 +1,6 @@
 using Coaching.BuildingBlocks.Messaging;
 using Coaching.Exams.Application;
+using Coaching.Exams.Application.Features;
 using Coaching.Exams.Infrastructure.Integration;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,8 @@ public static class DependencyInjection
     {
         services.AddDbContext<ExamsDbContext>(o => o.UseNpgsql(config.GetConnectionString("Default")));
         services.AddScoped<IExamStore, ExamStore>();
+        services.AddScoped<IStudentExamStore, StudentExamStore>();
+        services.AddSingleton(TimeProvider.System);
         services.AddHttpContextAccessor();
         services.AddScoped<IExamSetupDirectory, HttpExamSetupDirectory>();
         services.AddHttpClient(HttpExamSetupDirectory.AcademicClient, (provider, client) =>

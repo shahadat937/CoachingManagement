@@ -122,7 +122,18 @@ describe('Module navigation', () => {
       session.update((value) => ({ ...value!, user: { ...value!.user, role } }));
       fixture.detectChanges();
       expect(root.querySelectorAll('.module-toggle').length).toBe(0);
-      expect(root.querySelector('nav a[href="/dashboard"]')).not.toBeNull();
+      expect(root.querySelector(`nav a[href="${role === 'Student' ? '/portal' : '/dashboard'}"]`)).not.toBeNull();
+    }
+  });
+
+  it('limits office staff navigation to student operations and fee collection', () => {
+    session.update((value) => ({ ...value!, user: { ...value!.user, role: 'Staff' } }));
+    fixture.detectChanges();
+    for (const path of ['/students', '/attendance', '/attendance/history', '/finance', '/staff/organogram']) {
+      expect(root.querySelector(`nav a[href="${path}"]`)).not.toBeNull();
+    }
+    for (const path of ['/staff', '/finance/ledger', '/finance/expenses', '/users', '/exams', '/academic']) {
+      expect(root.querySelector(`nav a[href="${path}"]`)).toBeNull();
     }
   });
 

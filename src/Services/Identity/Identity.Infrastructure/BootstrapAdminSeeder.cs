@@ -49,12 +49,12 @@ public static class BootstrapAdminSeeder
             return;
 
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-        var user = await sender.Send(
+        await sender.Send(
             new CreateAppUserCommand(bootstrap.Email, bootstrap.FullName, AppRoles.Admin, bootstrap.Password),
             ct);
 
         scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
             .CreateLogger("BootstrapAdminSeeder")
-            .LogInformation("Created configured bootstrap administrator {Email}.", user.Email);
+            .LogInformation("Created configured bootstrap administrator.");
     }
 }

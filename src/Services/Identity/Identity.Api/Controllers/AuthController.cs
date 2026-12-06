@@ -12,6 +12,10 @@ public sealed record LoginRequest(string? Email, string? Password);
 [Route("api/auth")]
 public class AuthController(ISender sender, IHostEnvironment environment) : ControllerBase
 {
+    [Authorize]
+    [HttpGet("session-state")]
+    public IActionResult SessionState() => Ok(new { active = true });
+
     [AllowAnonymous]
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken ct)

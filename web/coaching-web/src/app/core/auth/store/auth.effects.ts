@@ -6,6 +6,7 @@ import { catchError, exhaustMap, map, of, takeUntil, tap } from 'rxjs';
 import { AuthSessionStorage } from '../auth-session-storage.service';
 import { AuthService } from '../auth.service';
 import { AuthActions as A } from './auth.actions';
+import { homePathForRole } from '../auth.models';
 
 export const hydrate$ = createEffect(
   (actions$ = inject(Actions), storage = inject(AuthSessionStorage)) =>
@@ -83,7 +84,8 @@ export const redirectAfterLogin$ = createEffect(
   (actions$ = inject(Actions), router = inject(Router)) =>
     actions$.pipe(
       ofType(A.loginSuccess),
-      tap(({ returnUrl }) => void router.navigateByUrl(returnUrl)),
+      tap(({ session, returnUrl }) => void router.navigateByUrl(
+        returnUrl === '/' || returnUrl === '/dashboard' ? homePathForRole(session.user.role) : returnUrl)),
     ),
   { functional: true, dispatch: false },
 );

@@ -6,7 +6,7 @@
 | Service | Port | DB | Responsibility |
 |---|---|---|---|
 | ApiGateway (YARP) | 5000 | - | Single entry point for the Angular app |
-| Identity | 5001 | PostgreSQL | Users, roles, JWT (skeleton) |
+| Identity | 5001 | PostgreSQL | Login accounts, linked profiles, roles, JWT and refresh sessions |
 | Academic | 5002 | PostgreSQL | Classes 1-12, subjects (routine/timetable next) |
 | Students | 5003 | PostgreSQL | Students, guardians, device user id; publishes `StudentEnrolled` |
 | Attendance | 5004 | PostgreSQL | Class sessions, subject-wise attendance; consumes punches |
@@ -44,25 +44,42 @@ All APIs validate the same signed JWT. The checked-in key is development-only; n
 | API area | Authorized roles |
 |---|---|
 | `/api/users` | Admin |
-| `GET /api/subjects` | Admin, Teacher |
+| `GET /api/subjects` | Admin, Teacher, Staff |
 | `POST /api/subjects` | Admin |
-| `/api/students`, `/api/attendance`, `/api/exams` | Admin, Teacher |
+| `/api/students`, `/api/attendance` management | Admin, Teacher, Staff |
+| `/api/exams` management | Admin, Teacher |
+| `/api/students/me`, `/api/attendance/me`, `/api/exams/me`, `/api/fee-invoices/me` | Student; ownership comes from the signed, validated student profile link |
 | `/api/devices` management | Admin |
-| `/api/fee-invoices` | Admin, Accountant |
+| `/api/fee-invoices` management | Admin, Accountant, Staff |
 | `/api/ledger` | Admin, Accountant |
-| `/api/staff` | Admin, Accountant |
-| `/api/staff/organogram` | Admin and Accountant manage; Teacher views the organization chart without financial/contact fields |
+| `/api/staff` management | Admin, Accountant |
+| `/api/staff/account-lookup` | Admin (minimal employee identity for linking login accounts) |
+| `/api/staff/organogram` | Admin and Accountant manage; Teacher and Staff view the organization chart without financial/contact fields |
 | `/api/staff/class-register` | Admin, Accountant, and Teachers for batches they coordinate; no salary/contact data |
 | `/api/academic/teaching-options` | Admin, Accountant (class and batch identities only) |
 | `/api/academic/teacher-class-options` | Admin, Teacher, Accountant (class, batch/coordinator and subject identities) |
-| `/api/students/finance-lookup` | Admin, Accountant (minimal active-student billing identity only) |
+| `/api/students/finance-lookup` | Admin, Accountant, Staff (minimal active-student billing identity only) |
 | `/api/devices/{serial}/punches` | Device key (`X-Device-Key`), not JWT |
 
-Student and Guardian tokens intentionally do not receive broad read access yet: the current model has no user-to-student/guardian ownership relation to enforce safely.
+Student accounts use a validated, unique link to an existing student profile. The personal endpoints derive the owner from the signed token and never accept a student ID chosen by the browser. Students cannot use the broad management APIs. Guardian accounts retain their existing limited workspace; guardian-to-learner ownership is not configured by this module.
+
+## System users and role access
+
+Open Administration → Team access (`/users`) as an Admin to create and manage login accounts. Student and employee records describe people and contracts; login accounts control access to the software. Create the student or employee profile first, then select it when creating the login. Student accounts link to student profiles, Teacher accounts to teacher profiles, and Office staff accounts (role code `Staff`) to office-staff profiles. One profile can be linked to only one account. Existing unlinked legacy accounts remain manageable; an unlinked Student must be linked before the personal portal can load records.
+
+Admins can update names, roles and profile links, activate or deactivate accounts, and reset passwords. Email addresses remain the login identifier. Passwords require 12–128 characters, are stored as hashes, and are never returned by the user directory. Account updates use revisions, and access changes revoke refresh sessions in the same transaction. An administrator cannot deactivate or demote their own account; a shared administration revision protects against concurrent changes removing all active administrators.
+
+Student users land at My student portal (`/portal`). They can read their own profile and photo, monthly attendance, published exam results, and invoices with payment history. Results exclude unpublished exams and other learners' marks. Fee summaries are calculated only from the signed-in learner's invoices. Student pages do not offer enrollment, mark entry, invoice collection, cancellation, or profile editing actions.
+
+Office staff can manage student records and student attendance, and create student invoices and record collections. They can read academic lookup data needed by these forms and the organization chart. They do not receive payroll, salary, organization-ledger, general-expense, exam-management, or user-administration permissions. Teachers retain the existing academic, student, attendance and examination tools, with coordinator-scoped teacher class attendance. Finance and payroll access remains restricted to the appropriate finance roles.
+
+Each protected API validates the token signature locally and checks the account's current role, active status, security version and exact profile links with Identity. Identity performs its own local validation, avoiding recursive HTTP calls. Deactivation, password resets, role changes and profile-link changes reject older access tokens on subsequent requests; refresh tokens also carry a security version. Own-account updates require signing in again. Legacy version-zero sessions remain compatible until their account access changes, and known legacy role spellings are normalized without changing their meaning.
+
+Keep Identity available while other APIs serve authenticated traffic. Set `ServiceUrls:Identity` when it is not at `http://localhost:5001/` in Development or `http://identity-api:8080/` in Docker. Account-profile lookups use `ServiceUrls:Students` and `ServiceUrls:Accounts`. Startup adds user-access and refresh-token columns without resetting existing users or profiles. For isolated environments, messaging supports `RabbitMq:VirtualHost`, defaulting to `/`.
 
 ## Finance
 
-Open `/finance` as an Admin or Accountant. Search for an active learner by name or student number, select the learner, and create an invoice with an amount in BDT and a due date. The Accounts service verifies the learner with the Students service and keeps a billing identity snapshot. Accountant access to this lookup does not grant access to student contact details, photos, or student management.
+Open `/finance` as an Admin, Accountant, or Office staff user. Search for an active learner by name or student number, select the learner, and create an invoice with an amount in BDT and a due date. The Accounts service verifies the learner with the Students service and keeps a billing identity snapshot. Accountant access to this lookup does not grant access to student contact details, photos, or student management.
 
 Invoices support partial collections by Cash, bKash, Nagad, or Bank. Each payment creates an immutable receipt; resubmitting the same payment request ID and values returns the existing receipt. Overpayments are rejected, and concurrent collections are checked against the invoice revision. Unpaid invoices can be cancelled with a reason; invoices that already have payments retain their payment history and cannot be cancelled.
 
@@ -102,7 +119,7 @@ Assignment changes are validated against Academic and saved atomically with the 
 
 ## Organization organogram
 
-Open Teachers & staff → Organization organogram (`/staff/organogram`) to view reporting positions and their assigned employees. Admin and Accountant users can add positions, choose departments and managers, assign existing staff, and save all structure changes together. Teacher users have a read-only view with position information, staff names and staff numbers, without salaries, phone numbers, or payroll data.
+Open Teachers & staff → Organization organogram (`/staff/organogram`) to view reporting positions and their assigned employees. Admin and Accountant users can add positions, choose departments and managers, assign existing staff, and save all structure changes together. Teacher and Office staff users have a read-only view with position information, staff names and staff numbers, without salaries, phone numbers, or payroll data.
 
 Add positions manually or load the editable starting template. The template is a draft until Save all changes is used; it does not create employees or assume the organization's real reporting relationships. A position can be vacant, and an employee may hold more than one position. Search and branch controls help navigate the chart. Printing includes the complete saved active hierarchy, regardless of collapsed branches.
 
@@ -122,7 +139,7 @@ For a per-class teacher, payroll preview shows verified completed classes and pe
 
 Before payroll preparation, a confirmed entry can be reopened with a reason for correction. Teacher profiles with register history keep their teacher type and joining date so that earned classes remain attributable to the same employment record. Staff, attendance and payroll revisions protect simultaneous editing and preparation. All business dates and class times use `Asia/Dhaka`.
 
-> The development database lifecycle uses `EnsureCreated`, not EF migrations. Startup includes a compatibility step that creates the refresh-token table in an existing local `identity_db`, but it will not add other schema changes such as the unique email index. Reset a disposable local database or apply proper EF migrations before upgrading a persistent deployment.
+> The development database lifecycle uses `EnsureCreated`, not EF migrations. Startup compatibility steps add user-access columns, linked-profile indexes, administration revisions and refresh-token schema to an existing local `identity_db`; they do not replace managed schema migrations or add unrelated changes such as the unique email index. Reset a disposable local database or apply proper EF migrations before upgrading a persistent deployment.
 
 ## Status / next steps
 Fully worked: Attendance, Devices, Students->Attendance event sync, gateway, compose, Angular attendance feature.

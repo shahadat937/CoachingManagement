@@ -19,7 +19,7 @@ public static class MessagingExtensions
             configure?.Invoke(x);
             x.UsingRabbitMq((ctx, cfg) =>
             {
-                cfg.Host(config["RabbitMq:Host"] ?? "localhost", "/", h =>
+                cfg.Host(config["RabbitMq:Host"] ?? "localhost", config["RabbitMq:VirtualHost"] ?? "/", h =>
                 {
                     h.Username(config["RabbitMq:User"] ?? "guest");
                     h.Password(config["RabbitMq:Password"] ?? "guest");

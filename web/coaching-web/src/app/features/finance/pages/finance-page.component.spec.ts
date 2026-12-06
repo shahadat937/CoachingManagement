@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { I18nService } from '../../../core/i18n/i18n.service';
+import { AuthFacade } from '../../../core/auth/auth.facade';
 import { FinanceApi } from '../data/finance.api';
 import { FeePayment, FinanceStudent, InvoiceDetail, InvoicePage } from '../data/finance.models';
 import { FinancePageComponent } from './finance-page.component';
@@ -35,12 +37,24 @@ describe('Finance workflow', () => {
     api.create.and.returnValue(of(detail('new-invoice')));
     api.recordPayment.and.returnValue(of(detail()));
     api.cancel.and.returnValue(of({ ...detail(), invoice: { ...detail().invoice, isCancelled: true, status: 'Cancelled', balance: 0, cancelReason: 'Issued by mistake' } }));
-    await TestBed.configureTestingModule({ imports: [FinancePageComponent], providers: [provideRouter([]), { provide: FinanceApi, useValue: api }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [FinancePageComponent], providers: [provideRouter([]), { provide: FinanceApi, useValue: api }, { provide: AuthFacade, useValue: { session: signal({ user: { role: 'Admin' } }) } }] }).compileComponents();
     TestBed.inject(I18nService).setLanguage('en');
     fixture = TestBed.createComponent(FinancePageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
     component.selectInvoice('invoice-1');
+  });
+
+  it('keeps fee collections available for Staff while hiding organization finance links', () => {
+    const session = TestBed.inject(AuthFacade).session as unknown as { set(value: { user: { role: string } }): void };
+    session.set({ user: { role: 'Staff' } });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(component.canManageExpenses()).toBeFalse();
+    expect(root.querySelector('a[href="/finance/expense-heads"]')).toBeNull();
+    expect(root.querySelector('a[href="/finance/expenses"]')).toBeNull();
+    expect(root.querySelector('a[href="/finance/ledger"]')).toBeNull();
+    expect(root.querySelector('#payment-amount')).not.toBeNull();
   });
 
   it('uses the server totals for all matching invoices and preserves currency cents', () => {

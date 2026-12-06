@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, CanActivateFn, Router } from '@angular/router';
 import { CoachingRole, hasRole } from '../navigation/navigation';
 import { AuthFacade } from './auth.facade';
+import { homePathForRole } from './auth.models';
 
 export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const auth = inject(AuthFacade);
@@ -16,5 +17,5 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
     return true;
   }
 
-  return router.createUrlTree(['/dashboard'], { queryParams: { notice: 'access-restricted' } });
+  return router.createUrlTree([homePathForRole(auth.session()?.user.role)], { queryParams: { notice: 'access-restricted' } });
 };

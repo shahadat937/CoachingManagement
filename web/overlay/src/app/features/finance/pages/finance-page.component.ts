@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
 import { I18nService } from '../../../core/i18n/i18n.service';
+import { AuthFacade } from '../../../core/auth/auth.facade';
 import { FinanceApi } from '../data/finance.api';
 import { FeePayment, FinanceStudent, InvoiceDetail, InvoicePage, InvoiceStatus, PaymentMethod, RecordPaymentRequest } from '../data/finance.models';
 
@@ -19,6 +20,8 @@ interface PaymentDraft { amount: string; paidOn: string; method: PaymentMethod; 
   styleUrl: './finance-page.component.scss',
 })
 export class FinancePageComponent implements OnInit {
+  private readonly auth = inject(AuthFacade);
+  readonly canManageExpenses = computed(() => ['Admin', 'Accountant'].includes(this.auth.session()?.user.role ?? ''));
   readonly i18n = inject(I18nService);
   private readonly api = inject(FinanceApi);
   private readonly destroyRef = inject(DestroyRef);

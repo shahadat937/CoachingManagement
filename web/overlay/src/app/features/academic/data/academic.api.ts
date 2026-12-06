@@ -53,7 +53,7 @@ export class AcademicApi {
     return this.http.get<IdentityUserSummary[]>('/api/users').pipe(
       map((users) => users
         .filter((user): user is IdentityUserSummary & { role: AcademicCoordinator['role'] } =>
-          user.role === 'Admin' || user.role === 'Teacher')
+          user.isActive !== false && (user.role === 'Admin' || user.role === 'Teacher'))
         .map((user) => ({
           id: user.id,
           fullName: user.fullName,
@@ -100,4 +100,5 @@ interface IdentityUserSummary {
   id: string;
   fullName: string;
   role: string;
+  isActive?: boolean;
 }

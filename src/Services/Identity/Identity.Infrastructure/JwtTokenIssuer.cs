@@ -19,15 +19,18 @@ public sealed class JwtTokenIssuer(IOptions<JwtOptions> options) : ITokenIssuer
 
         var issuedAt = DateTimeOffset.UtcNow;
         var expiresAt = issuedAt.AddMinutes(jwt.AccessTokenLifetimeMinutes);
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new Claim(JwtRegisteredClaimNames.Email, user.Email),
             new Claim(JwtRegisteredClaimNames.Name, user.FullName),
             new Claim(JwtClaimTypes.Role, role),
+            new Claim(JwtClaimTypes.SecurityVersion, user.SecurityVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
             new Claim(JwtRegisteredClaimNames.Iat, issuedAt.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),
         };
+        if (user.StudentId is { } studentId) claims.Add(new Claim(JwtClaimTypes.StudentId, studentId.ToString()));
+        if (user.StaffId is { } staffId) claims.Add(new Claim(JwtClaimTypes.StaffId, staffId.ToString()));
 
         var credentials = new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),

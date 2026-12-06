@@ -14,8 +14,9 @@ public static class AppRoles
     public const string Teacher = "Teacher";
     public const string Student = "Student";
     public const string Guardian = "Guardian";
+    public const string Staff = "Staff";
 
-    private static readonly string[] KnownRoles = [Admin, Accountant, Teacher, Student, Guardian];
+    private static readonly string[] KnownRoles = [Admin, Accountant, Teacher, Student, Guardian, Staff];
 
     public static IReadOnlyList<string> All => KnownRoles;
 
@@ -41,12 +42,17 @@ public static class AuthorizationPolicies
     public const string OrganizationRead = nameof(OrganizationRead);
     public const string DeviceManagement = nameof(DeviceManagement);
     public const string FinanceManagement = nameof(FinanceManagement);
+    public const string FeeManagement = nameof(FeeManagement);
+    public const string StudentSelfService = nameof(StudentSelfService);
     public const string ExamManagement = nameof(ExamManagement);
 }
 
 public static class JwtClaimTypes
 {
     public const string Role = "role";
+    public const string StudentId = "student_id";
+    public const string StaffId = "staff_id";
+    public const string SecurityVersion = "security_version";
 }
 
 public sealed class JwtOptions
@@ -93,12 +99,36 @@ public static class JwtAuthenticationExtensions
         }
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        services.AddHttpClient(HttpAccessTokenSessionValidator.ClientName, client =>
+        {
+            var fallback = environment.IsDevelopment() ? "http://localhost:5001/" : "http://identity-api:8080/";
+            var address = configuration["ServiceUrls:Identity"] ?? fallback;
+            if (!Uri.TryCreate(address.TrimEnd('/') + "/", UriKind.Absolute, out var uri)
+                || uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo))
+                throw new InvalidOperationException("ServiceUrls:Identity must be an HTTP or HTTPS service address.");
+            client.BaseAddress = uri;
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<IAccessTokenSessionValidator, HttpAccessTokenSessionValidator>(services);
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
                 options.MapInboundClaims = false;
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        var authorization = context.Request.Headers.Authorization.ToString();
+                        var token = authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                            ? authorization[7..].Trim() : string.Empty;
+                        var validator = context.HttpContext.RequestServices.GetRequiredService<IAccessTokenSessionValidator>();
+                        if (context.Principal is null || token.Length == 0
+                            || !await validator.IsCurrentAsync(context.Principal, token, context.HttpContext.RequestAborted))
+                            context.Fail("The sign-in session is no longer active.");
+                    },
+                };
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuerSigningKey = true,
@@ -122,21 +152,26 @@ public static class JwtAuthenticationExtensions
             options.AddPolicy(AuthorizationPolicies.UserManagement,
                 policy => policy.RequireRole(AppRoles.Admin));
             options.AddPolicy(AuthorizationPolicies.AcademicRead,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher));
+                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Staff));
             options.AddPolicy(AuthorizationPolicies.AcademicWrite,
                 policy => policy.RequireRole(AppRoles.Admin));
             options.AddPolicy(AuthorizationPolicies.StudentManagement,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher));
+                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Staff));
             options.AddPolicy(AuthorizationPolicies.AttendanceManagement,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher));
+                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Staff));
             options.AddPolicy(AuthorizationPolicies.TeacherClassManagement,
                 policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Accountant));
             options.AddPolicy(AuthorizationPolicies.OrganizationRead,
-                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Accountant));
+                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher, AppRoles.Accountant, AppRoles.Staff));
             options.AddPolicy(AuthorizationPolicies.DeviceManagement,
                 policy => policy.RequireRole(AppRoles.Admin));
             options.AddPolicy(AuthorizationPolicies.FinanceManagement,
                 policy => policy.RequireRole(AppRoles.Admin, AppRoles.Accountant));
+            options.AddPolicy(AuthorizationPolicies.FeeManagement,
+                policy => policy.RequireRole(AppRoles.Admin, AppRoles.Accountant, AppRoles.Staff));
+            options.AddPolicy(AuthorizationPolicies.StudentSelfService,
+                policy => policy.RequireRole(AppRoles.Student).RequireAssertion(context =>
+                    Guid.TryParse(context.User.FindFirst(JwtClaimTypes.StudentId)?.Value, out var id) && id != Guid.Empty));
             options.AddPolicy(AuthorizationPolicies.ExamManagement,
                 policy => policy.RequireRole(AppRoles.Admin, AppRoles.Teacher));
         });
