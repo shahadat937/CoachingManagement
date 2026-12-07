@@ -11,3 +11,5 @@ deploy/.env
 .artifacts/iis/
 .artifacts/iis-local/
 .artifacts/iis-local*.zip
+.artifacts/data-transfer/
+.artifacts/PgImport.Validation/

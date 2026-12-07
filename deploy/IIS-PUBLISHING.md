@@ -34,6 +34,40 @@ Before applying, install the required IIS components manually or stage the verif
 
 Deployment results and phase logs are written to `.artifacts/iis-local/deployments/<name>/result.json` and `deployment.log`. The installer validates ownership before stopping known native backends, attempts to restart them after a failed cutover, and adopts the existing `IdentityService` site only when its physical path belongs to this project's published artifacts. Unrelated IIS sites are retained.
 
+## Deploy a copied release on another server
+
+Use the portable [Deploy-CareAcademyServer.ps1](Deploy-CareAcademyServer.ps1) wrapper on the target server. Keep it beside [Prepare-ServerPrerequisites.ps1](Prepare-ServerPrerequisites.ps1) and [Install-ServerIis.ps1](Install-ServerIis.ps1). Unlike the local deployment plan, these scripts accept the copied release's actual server path.
+
+For the prepared server `118.179.158.165`, the copied input is `D:\iis-local\releases\local-20261206-01`. Its PostgreSQL instance has the six empty application databases. Run this command **inside the remote server's Administrator PowerShell**:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\CareAcademy-Setup-20261207-01\Deploy-CareAcademyServer.ps1 -ReleasePath D:\iis-local\releases\local-20261206-01
+```
+
+The wrapper asks whether the databases are new or already restored, then requests the PostgreSQL password and administrator credentials through hidden console input. `NEW` requests Identity's first-administrator bootstrap; `RESTORED` uses an existing administrator for verification. It never restores, clears, or overwrites database records. To retain records from another computer, restore the complete database backups before selecting `RESTORED`.
+
+The prerequisite helper downloads pinned vendor packages and verifies their SHA256 hashes or publisher signature. With the wrapper's explicit installation mode, it provisions a fresh MongoDB 7 installation and a fresh Erlang/RabbitMQ installation, authenticates both, and restricts their listeners to loopback. Existing infrastructure that is not owned by this setup requires separate review; the helper refuses to replace it. MongoDB 7 supports Windows Server 2019. [MongoDB Windows installation](https://www.mongodb.com/docs/v7.0/tutorial/install-mongodb-on-windows/), [RabbitMQ/Erlang compatibility](https://www.rabbitmq.com/docs/which-erlang).
+
+The IIS helper stages a new release without changing the copied input. It uses separate `CareAcademy-Services-*` sites and pools, backend ports `5000` through `5007` on IPv4 loopback, and frontend port `8180`. It checks port ownership, backs up IIS, generates a fresh shared JWT signing key, disables demo seeding, and clears temporary administrator bootstrap settings after Identity starts. Other sites, including the existing `CareAcademy:8555` and applications on ports `443` and `8111`, keep their own paths and bindings.
+
+By default, the frontend uses **`http://127.0.0.1:8180` inside the remote desktop session**. Public IP access requires an existing trusted certificate valid for the server IP, with a private key in `LocalMachine\My`. Once that certificate is installed, add these arguments to the wrapper command:
+
+```powershell
+-PublicIp 118.179.158.165 -FrontendPort 8180 -SslThumbprint YOUR_CERTIFICATE_THUMBPRINT
+```
+
+This selects `https://118.179.158.165:8180`. It does not reuse an expired certificate or bypass certificate validation. A domain-based deployment can use the earlier production release workflow and IIS binding instructions.
+
+The wrapper checks startup for all nine applications, administrator sign-in, nine protected API endpoints, and the four required RabbitMQ consumers. Review `verification-result.json` in the newly staged release. The IIS helper also writes `deployment-result.json`, including the IIS backup name. Infrastructure settings and service credentials stay under the protected `C:\ProgramData\CareAcademy\prerequisites` directory; do not include that directory in source control or a distributable release ZIP.
+
+Preview validation without prompts, installation, or IIS changes:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\CareAcademy-Setup-20261207-01\Deploy-CareAcademyServer.ps1 -ReleasePath D:\iis-local\releases\local-20261206-01 -WhatIf
+```
+
+If a prerequisite installation fails, keep its protected logs and owned data for inspection. The helper does not reset a partially installed database on a rerun. IIS deployment failures attempt to restore the previously owned site and pool settings; they never reset application databases.
+
 ## Prepare the runtime
 
 The repository currently targets **.NET 9**. Its support ended on **November 10, 2026**. Upgrade the projects and compatible dependencies to a supported release, such as **.NET 10 LTS**, and validate the application before a public launch. Installing a newer runtime alone does not retarget the existing `net9.0` applications. [Microsoft support notice](https://devblogs.microsoft.com/dotnet/dotnet-8-9-end-of-support/)
@@ -285,10 +319,19 @@ For an application rollback, repoint the sites to the previous release only if i
 
 ## Troubleshoot publishing problems
 
+If the isolated prerequisite setup failed after installing MongoDB, Erlang, and RabbitMQ, preserve `C:\ProgramData\CareAcademy\prerequisites`, including its ownership marker, credentials, configuration, and database directories. Do not rerun installers or reset credentials. With both dedicated services stopped, inspect the recovery preflight in Administrator PowerShell:
+
+```powershell
+.\deploy\Repair-ServerPrerequisites.ps1 -ReleasePath D:\iis-local\releases\local-20261206-01 -WhatIf
+```
+
+The recovery helper requires the original failed installation on the same machine and release. It rejects unrelated services, occupied ports, unexpected configuration, and incompatible installed versions. Run the same command without `-WhatIf` to start the owned loopback helper and verify MongoDB and RabbitMQ using their saved credentials. After it reports `Ready`, rerun `Deploy-CareAcademyServer.ps1`. Choose `NEW` only if the application databases still need their first administrator; enter passwords directly in the server's hidden prompts.
+
 | Symptom | Check |
 |---|---|
 | IIS 500.19 | Hosting Bundle, URL Rewrite/ARR installation, configuration section permissions, and XML syntax |
 | IIS 500.30 or 500.31 | Matching Hosting Bundle, Windows Application Event Log, application startup errors, and database/schema permissions |
+| `Unrecognized configuration path 'MACHINE/WEBROOT/APPHOST/...'` during IIS setup | Use the updated installer: it saves stopped sites and pools, reloads IIS configuration, then applies authentication settings |
 | 502 on `/api` | Gateway site/pool, ARR proxy enabled, and loopback port 5000 |
 | Gateway 502 for one module | That service's site/pool and YARP destination; replace Docker hostnames with the IIS addresses |
 | Sign-in works but session refresh fails | Public HTTPS, refresh cookie presence, preserved `/api/auth` path, and one public origin |
