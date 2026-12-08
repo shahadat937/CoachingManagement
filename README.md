@@ -33,6 +33,12 @@ Swagger: http://localhost:500X/swagger. Frontend: see `web/README.md`.
 
 For Windows Server hosting, follow the [IIS publishing guide](deploy/IIS-PUBLISHING.md). Build a release folder and ZIP with [Publish-Iis.ps1](deploy/Publish-Iis.ps1). The guide covers all eight backend applications, the Angular frontend, production settings, databases, HTTPS, and deployment verification.
 
+## Student details
+
+The Students page includes optional Bangla student name, education session (for example, `2026-2027`), present address, and permanent address fields in both Add Student and Edit Student. Addresses support multiple lines. Limits are 256 characters for the Bangla name, 64 for the session, and 1,000 for each address; surrounding whitespace is trimmed and blank values are stored as `null`.
+
+The student management create/update requests and responses use `fullNameBangla`, `educationSession`, `presentAddress`, and `permanentAddress`. Existing callers can omit them. On startup, the Students service adds the nullable database columns when missing, preserving existing records. Deploy the updated Students service together with the frontend to use these fields.
+
 ## Authentication and authorization
 
 `POST /api/auth/login` authenticates an email/password pair and returns an access token, expiry, and safe user profile. It also sets an HttpOnly, `SameSite=Strict` refresh-token cookie; the raw refresh token is never returned in JSON or stored in the browser's web storage. Send the access token to protected endpoints as `Authorization: Bearer <accessToken>` (Swagger's **Authorize** dialog accepts the raw access token and adds the prefix automatically). Passwords are PBKDF2-hashed server-side and are never returned by the user APIs.

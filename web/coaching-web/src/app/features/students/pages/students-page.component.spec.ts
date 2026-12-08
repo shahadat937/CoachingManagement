@@ -3,13 +3,14 @@ import { createAccessStub } from '../../../core/access/access.testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Actions } from '@ngrx/effects';
-import { Action, provideStore } from '@ngrx/store';
+import { Action, provideStore, Store } from '@ngrx/store';
 import { of, Subject } from 'rxjs';
 import { AuthFacade } from '../../../core/auth/auth.facade';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { AcademicApi } from '../../academic/data/academic.api';
 import { AcademicBatch } from '../../academic/data/academic.models';
 import { Student } from '../data/student.models';
+import { StudentsActions } from '../store/students.actions';
 import { studentsFeature } from '../store/students.reducer';
 import { StudentsPageComponent } from './students-page.component';
 
@@ -17,6 +18,7 @@ describe('Student academic dropdowns', () => {
   let fixture: ComponentFixture<StudentsPageComponent>;
   let component: StudentsPageComponent;
   let api: jasmine.SpyObj<AcademicApi>;
+  let actions: Subject<Action>;
   const role = signal('Admin');
 
   const batch = (classLevel: number, id = 'morning'): AcademicBatch => ({
@@ -31,6 +33,7 @@ describe('Student academic dropdowns', () => {
 
   beforeEach(async () => {
     role.set('Admin');
+    actions = new Subject<Action>();
     api = jasmine.createSpyObj<AcademicApi>('AcademicApi', ['classes', 'batches', 'createClass', 'createBatch']);
     api.classes.and.returnValue(of([
       { classLevel: 2, name: 'Class 2', subjectCount: 0, batchCount: 0 },
@@ -43,7 +46,7 @@ describe('Student academic dropdowns', () => {
       imports: [StudentsPageComponent],
       providers: [{ provide: AccessFacade, useValue: createAccessStub(() => role()) },
         provideStore({ students: studentsFeature.reducer }),
-        { provide: Actions, useValue: new Actions(new Subject<Action>()) },
+        { provide: Actions, useValue: new Actions(actions) },
         { provide: AcademicApi, useValue: api },
         { provide: AuthFacade, useValue: { session: () => ({ user: { role: role() } }) } },
       ],
@@ -174,5 +177,139 @@ describe('Student academic dropdowns', () => {
     component.openAcademicSetup('create', 'class');
     expect(component.academicEditor()).toBeNull();
     expect(api.createClass).not.toHaveBeenCalled();
+  });
+
+  function enterValue(selector: string, value: string): void {
+    const field = fixture.nativeElement.querySelector(selector) as HTMLInputElement | HTMLTextAreaElement;
+    expect(field).withContext(selector).not.toBeNull();
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+  }
+
+  function fillRequiredCreateFields(): void {
+    component.studentForm.patchValue({ studentNo: learner.studentNo, fullName: learner.fullName,
+      classLevel: learner.classLevel, guardianPhone: learner.guardianPhone });
+    component.studentForm.controls.batchId.setValue('morning');
+  }
+
+  it('saves Bangla name, a free-text session and multiline addresses from the add form', () => {
+    component.openCreateForm();
+    fillRequiredCreateFields();
+    fixture.detectChanges();
+    enterValue('#fullNameBangla', '  আমিনা রহমান  ');
+    enterValue('#educationSession', '  2026-2027  ');
+    enterValue('#presentAddress', '  বাড়ি ১০\nঢাকা  ');
+    enterValue('#permanentAddress', '  গ্রাম: ফুলপুর\nময়মনসিংহ  ');
+    const dispatch = spyOn(TestBed.inject(Store), 'dispatch');
+
+    component.createStudent();
+
+    expect(dispatch).toHaveBeenCalledOnceWith(StudentsActions.create({ request: {
+      studentNo: learner.studentNo, fullName: learner.fullName, classLevel: 8,
+      batchId: 'morning', batchName: 'Morning', guardianPhone: learner.guardianPhone, deviceUserId: null,
+      fullNameBangla: 'আমিনা রহমান', educationSession: '2026-2027',
+      presentAddress: 'বাড়ি ১০\nঢাকা', permanentAddress: 'গ্রাম: ফুলপুর\nময়মনসিংহ',
+    } }));
+  });
+
+  it('prefills saved details on edit and submits changes while preserving class and batch', () => {
+    component.openEditForm({ ...learner, fullNameBangla: 'আমিনা রহমান', educationSession: '2025-2026',
+      presentAddress: 'পুরোনো বাসা\nঢাকা', permanentAddress: 'ফুলপুর\nময়মনসিংহ' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('#edit-fullNameBangla') as HTMLInputElement).value).toBe('আমিনা রহমান');
+    expect((fixture.nativeElement.querySelector('#edit-educationSession') as HTMLInputElement).value).toBe('2025-2026');
+    expect((fixture.nativeElement.querySelector('#edit-presentAddress') as HTMLTextAreaElement).value).toBe('পুরোনো বাসা\nঢাকা');
+    expect((fixture.nativeElement.querySelector('#edit-permanentAddress') as HTMLTextAreaElement).value).toBe('ফুলপুর\nময়মনসিংহ');
+    enterValue('#edit-fullNameBangla', '  আমিনা আক্তার  ');
+    enterValue('#edit-educationSession', '  HSC 2027  ');
+    enterValue('#edit-presentAddress', '  নতুন বাসা\nঢাকা  ');
+    enterValue('#edit-permanentAddress', ' \n ');
+    const dispatch = spyOn(TestBed.inject(Store), 'dispatch');
+
+    component.updateStudent();
+
+    expect(dispatch).toHaveBeenCalledOnceWith(StudentsActions.update({ studentId: learner.id, request: {
+      studentNo: learner.studentNo, fullName: learner.fullName, classLevel: 8,
+      batchId: 'morning', batchName: 'Morning', guardianPhone: learner.guardianPhone, deviceUserId: null,
+      fullNameBangla: 'আমিনা আক্তার', educationSession: 'HSC 2027', presentAddress: 'নতুন বাসা\nঢাকা', permanentAddress: null,
+    } }));
+  });
+
+  it('keeps the added details optional, sends whitespace as null, and clears the next draft', () => {
+    component.openCreateForm();
+    fillRequiredCreateFields();
+    component.studentForm.patchValue({ fullNameBangla: '  ', educationSession: '', presentAddress: '\n ', permanentAddress: '' });
+    expect(component.studentForm.valid).toBeTrue();
+    const dispatch = spyOn(TestBed.inject(Store), 'dispatch');
+    component.createStudent();
+    expect(dispatch).toHaveBeenCalledWith(StudentsActions.create({ request: {
+      studentNo: learner.studentNo, fullName: learner.fullName, classLevel: 8,
+      batchId: 'morning', batchName: 'Morning', guardianPhone: learner.guardianPhone, deviceUserId: null,
+      fullNameBangla: null, educationSession: null, presentAddress: null, permanentAddress: null,
+    } }));
+
+    component.studentForm.patchValue({ fullNameBangla: 'আমিনা', educationSession: '2026', presentAddress: 'ঢাকা', permanentAddress: 'খুলনা' });
+    component.closeCreateForm();
+    component.openCreateForm();
+    for (const name of ['fullNameBangla', 'educationSession', 'presentAddress', 'permanentAddress'] as const) {
+      expect(component.studentForm.controls[name].value).toBe('');
+    }
+    component.closeCreateForm();
+    component.openEditForm(learner);
+    for (const name of ['fullNameBangla', 'educationSession', 'presentAddress', 'permanentAddress'] as const) {
+      expect(component.editStudentForm.controls[name].value).toBe('');
+      expect(component.editStudentForm.controls[name].valid).toBeTrue();
+    }
+    expect(component.editStudentForm.valid).toBeTrue();
+  });
+
+  it('checks optional-field length boundaries and displays Bangla validation in both forms', () => {
+    TestBed.inject(I18nService).setLanguage('bn');
+    component.openCreateForm();
+    fillRequiredCreateFields();
+    component.openEditForm(learner);
+    const limits = { fullNameBangla: 256, educationSession: 64, presentAddress: 1000, permanentAddress: 1000 };
+    for (const name of Object.keys(limits) as (keyof typeof limits)[]) {
+      for (const form of [component.studentForm, component.editStudentForm]) {
+        const control = form.controls[name];
+        control.setValue('ক'.repeat(limits[name]));
+        expect(control.valid).withContext(`${name} accepts its maximum length`).toBeTrue();
+        control.setValue('ক'.repeat(limits[name] + 1));
+        control.markAsTouched();
+        expect(control.hasError('maxlength')).withContext(name).toBeTrue();
+      }
+    }
+    const dispatch = spyOn(TestBed.inject(Store), 'dispatch');
+    component.createStudent();
+    component.updateStudent();
+    expect(dispatch).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    const errors = Array.from(fixture.nativeElement.querySelectorAll('.field-error') as NodeListOf<HTMLElement>)
+      .map((element) => element.textContent?.trim());
+    expect(errors).toContain('বাংলা নাম সর্বোচ্চ ২৫৬ অক্ষরের হতে পারে।');
+    expect(errors).toContain('শিক্ষাবর্ষ সর্বোচ্চ ৬৪ অক্ষরের হতে পারে।');
+    expect(errors).toContain('বর্তমান ঠিকানা সর্বোচ্চ ১০০০ অক্ষরের হতে পারে।');
+    expect(errors).toContain('স্থায়ী ঠিকানা সর্বোচ্চ ১০০০ অক্ষরের হতে পারে।');
+    expect(component.feedbackMessage('Student name in Bangla must be 256 characters or fewer.'))
+      .toBe('বাংলা নাম সর্বোচ্চ ২৫৬ অক্ষরের হতে পারে।');
+  });
+
+  it('retains returned details while retrying a replacement photo after an edit', () => {
+    component.openEditForm(learner);
+    const photo = new File(['photo'], 'student.png', { type: 'image/png' });
+    component.editSelectedPhoto.set(photo);
+    const dispatch = spyOn(TestBed.inject(Store), 'dispatch');
+    const updated = { ...learner, fullNameBangla: 'আমিনা রহমান', educationSession: '2026-2027',
+      presentAddress: 'বাড়ি ১০\nঢাকা', permanentAddress: 'ফুলপুর' };
+
+    actions.next(StudentsActions.updateSuccess({ student: updated }));
+
+    expect(component.editStudentForm.getRawValue()).toEqual(jasmine.objectContaining({
+      fullNameBangla: updated.fullNameBangla, educationSession: updated.educationSession,
+      presentAddress: updated.presentAddress, permanentAddress: updated.permanentAddress,
+      classLevel: 8, batchId: 'morning',
+    }));
+    expect(dispatch).toHaveBeenCalledOnceWith(StudentsActions.uploadPhoto({ studentId: learner.id, photo }));
+    expect(component.editStudentForm.pristine).toBeTrue();
   });
 });

@@ -9,6 +9,137 @@ namespace Coaching.Students.Tests;
 public class StudentCreationTests
 {
     [Fact]
+    public async Task Optional_student_details_roundtrip_through_create_get_list_and_update()
+    {
+        var store = new InMemoryStudentStore();
+        var outbox = new RecordingStudentOutbox();
+        var created = await new CreateStudentHandler(store, outbox).Handle(new CreateStudentCommand(
+            "ST-DETAILS", "Amina Rahman", 8, "+8801712345678", null,
+            FullNameBangla: "  আমিনা রহমান  ", EducationSession: "  ২০২৬–২০২৭  ",
+            PresentAddress: "  বাড়ি ১২, ঢাকা\nবাংলাদেশ  ",
+            PermanentAddress: "  গ্রাম: সবুজপুর\r\nজেলা: কুমিল্লা  "), CancellationToken.None);
+
+        AssertDetails(created, "আমিনা রহমান", "২০২৬–২০২৭", "বাড়ি ১২, ঢাকা\nবাংলাদেশ", "গ্রাম: সবুজপুর\r\nজেলা: কুমিল্লা");
+        var persisted = Assert.Single(store.Students);
+        Assert.Equal(created.FullNameBangla, persisted.FullNameBangla);
+        Assert.Equal(created.EducationSession, persisted.EducationSession);
+        Assert.Equal(created.PresentAddress, persisted.PresentAddress);
+        Assert.Equal(created.PermanentAddress, persisted.PermanentAddress);
+        Assert.Equal(created, await new GetStudentHandler(store).Handle(new GetStudentQuery(created.Id), CancellationToken.None));
+        var listed = await new ListStudentsHandler(store).Handle(new ListStudentsQuery(), CancellationToken.None);
+        Assert.Equal(created, Assert.Single(listed.Items));
+
+        var updated = await new UpdateStudentHandler(store, outbox).Handle(new UpdateStudentCommand(
+            created.Id, created.StudentNo, created.FullName, created.ClassLevel, created.GuardianPhone, null,
+            FullNameBangla: "  আমিনা আক্তার  ", EducationSession: "  ২০২৭–২০২৮  ",
+            PresentAddress: "  ঠিকানা এক\nঢাকা  ", PermanentAddress: "  ঠিকানা দুই\r\nসিলেট  "), CancellationToken.None);
+
+        Assert.NotNull(updated);
+        AssertDetails(updated, "আমিনা আক্তার", "২০২৭–২০২৮", "ঠিকানা এক\nঢাকা", "ঠিকানা দুই\r\nসিলেট");
+        Assert.Equal(updated, await new GetStudentHandler(store).Handle(new GetStudentQuery(created.Id), CancellationToken.None));
+        listed = await new ListStudentsHandler(store).Handle(new ListStudentsQuery(), CancellationToken.None);
+        Assert.Equal(updated, Assert.Single(listed.Items));
+        Assert.Equal(2, outbox.Events.Count);
+    }
+
+    [Fact]
+    public async Task Existing_callers_can_omit_all_optional_student_details()
+    {
+        var store = new InMemoryStudentStore();
+        var outbox = new RecordingStudentOutbox();
+        var created = await new CreateStudentHandler(store, outbox).Handle(
+            new CreateStudentCommand("ST-LEGACY", "Amina Rahman", 8, "+8801712345678", null), CancellationToken.None);
+        AssertDetails(created, null, null, null, null);
+
+        var updated = await new UpdateStudentHandler(store, outbox).Handle(
+            new UpdateStudentCommand(created.Id, created.StudentNo, "Updated name", 9, created.GuardianPhone, null),
+            CancellationToken.None);
+        Assert.NotNull(updated);
+        AssertDetails(updated, null, null, null, null);
+    }
+
+    [Fact]
+    public async Task Blank_optional_details_are_null_on_create_and_clear_existing_details_on_update()
+    {
+        var store = new InMemoryStudentStore();
+        var outbox = new RecordingStudentOutbox();
+        var created = await new CreateStudentHandler(store, outbox).Handle(new CreateStudentCommand(
+            "ST-CLEAR", "Amina Rahman", 8, "+8801712345678", null,
+            FullNameBangla: " \t ", EducationSession: "\r\n", PresentAddress: "  ", PermanentAddress: "\t"), CancellationToken.None);
+        AssertDetails(created, null, null, null, null);
+        var student = Assert.Single(store.Students);
+        student.FullNameBangla = "আমিনা";
+        student.EducationSession = "2026";
+        student.PresentAddress = "ঢাকা";
+        student.PermanentAddress = "সিলেট";
+
+        var updated = await new UpdateStudentHandler(store, outbox).Handle(new UpdateStudentCommand(
+            student.Id, student.StudentNo, student.FullName, student.ClassLevel, student.GuardianPhone, null,
+            FullNameBangla: " \t ", EducationSession: "\r\n", PresentAddress: "  ", PermanentAddress: "\t"), CancellationToken.None);
+
+        Assert.NotNull(updated);
+        AssertDetails(updated, null, null, null, null);
+        Assert.Null(student.FullNameBangla);
+        Assert.Null(student.EducationSession);
+        Assert.Null(student.PresentAddress);
+        Assert.Null(student.PermanentAddress);
+    }
+
+    [Theory]
+    [InlineData("fullNameBangla", 256)]
+    [InlineData("educationSession", 64)]
+    [InlineData("presentAddress", 1000)]
+    [InlineData("permanentAddress", 1000)]
+    public async Task Optional_details_accept_their_limit_after_trimming_and_reject_excess_without_saving(string field, int maximumLength)
+    {
+        var store = new InMemoryStudentStore();
+        var outbox = new RecordingStudentOutbox();
+        var handler = new CreateStudentHandler(store, outbox);
+        CreateStudentCommand Command(string value) => new(
+            "ST-LIMIT", "Amina Rahman", 8, "+8801712345678", null,
+            FullNameBangla: field == "fullNameBangla" ? value : null,
+            EducationSession: field == "educationSession" ? value : null,
+            PresentAddress: field == "presentAddress" ? value : null,
+            PermanentAddress: field == "permanentAddress" ? value : null);
+        var createError = await Assert.ThrowsAsync<StudentInputException>(() => handler.Handle(
+            Command(new string('ক', maximumLength + 1)), CancellationToken.None));
+        Assert.Equal(field, createError.Field);
+        Assert.Empty(store.Students);
+        Assert.Empty(outbox.Events);
+        Assert.Equal(0, store.SaveChangesCalls);
+
+        var accepted = await handler.Handle(Command("  " + new string('ক', maximumLength) + "  "), CancellationToken.None);
+        var beforeUpdate = Assert.Single(store.Students);
+        var updateError = await Assert.ThrowsAsync<StudentInputException>(() =>
+            new UpdateStudentHandler(store, outbox).Handle(new UpdateStudentCommand(
+                accepted.Id, accepted.StudentNo, "Name must not change", accepted.ClassLevel, accepted.GuardianPhone, null,
+                FullNameBangla: field == "fullNameBangla" ? new string('ক', maximumLength + 1) : null,
+                EducationSession: field == "educationSession" ? new string('ক', maximumLength + 1) : null,
+                PresentAddress: field == "presentAddress" ? new string('ক', maximumLength + 1) : null,
+                PermanentAddress: field == "permanentAddress" ? new string('ক', maximumLength + 1) : null), CancellationToken.None));
+        Assert.Equal(field, updateError.Field);
+        Assert.Equal("Amina Rahman", beforeUpdate.FullName);
+        Assert.Single(outbox.Events);
+        Assert.Equal(1, store.SaveChangesCalls);
+        var acceptedValue = field switch
+        {
+            "fullNameBangla" => accepted.FullNameBangla,
+            "educationSession" => accepted.EducationSession,
+            "presentAddress" => accepted.PresentAddress,
+            _ => accepted.PermanentAddress,
+        };
+        Assert.Equal(new string('ক', maximumLength), acceptedValue);
+    }
+
+    private static void AssertDetails(StudentResponse response, string? banglaName, string? session, string? presentAddress, string? permanentAddress)
+    {
+        Assert.Equal(banglaName, response.FullNameBangla);
+        Assert.Equal(session, response.EducationSession);
+        Assert.Equal(presentAddress, response.PresentAddress);
+        Assert.Equal(permanentAddress, response.PermanentAddress);
+    }
+
+    [Fact]
     public async Task Create_normalizes_values_persists_the_student_and_stages_the_event()
     {
         var store = new InMemoryStudentStore();

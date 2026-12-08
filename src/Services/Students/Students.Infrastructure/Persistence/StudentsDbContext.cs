@@ -22,6 +22,10 @@ public class StudentsDbContext(DbContextOptions<StudentsDbContext> options) : Db
             e.HasIndex(x => x.BatchId);
             e.Property(x => x.IsActive).HasDefaultValue(true);
             e.Property(x => x.BatchName).HasMaxLength(100);
+            e.Property(x => x.FullNameBangla).HasMaxLength(256);
+            e.Property(x => x.EducationSession).HasMaxLength(64);
+            e.Property(x => x.PresentAddress).HasMaxLength(1000);
+            e.Property(x => x.PermanentAddress).HasMaxLength(1000);
         });
         b.Entity<StudentPhoto>(e =>
         {

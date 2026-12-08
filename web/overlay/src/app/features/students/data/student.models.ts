@@ -3,6 +3,10 @@ export interface Student {
   createdAt: string;
   studentNo: string;
   fullName: string;
+  fullNameBangla?: string | null;
+  educationSession?: string | null;
+  presentAddress?: string | null;
+  permanentAddress?: string | null;
   classLevel: number;
   batchId: string | null;
   batchName: string | null;
@@ -25,6 +29,10 @@ export interface StudentPage {
 export interface CreateStudentRequest {
   studentNo: string;
   fullName: string;
+  fullNameBangla?: string | null;
+  educationSession?: string | null;
+  presentAddress?: string | null;
+  permanentAddress?: string | null;
   classLevel: number;
   batchId: string | null;
   batchName: string | null;
@@ -35,6 +43,10 @@ export interface CreateStudentRequest {
 export interface UpdateStudentRequest {
   studentNo: string;
   fullName: string;
+  fullNameBangla?: string | null;
+  educationSession?: string | null;
+  presentAddress?: string | null;
+  permanentAddress?: string | null;
   classLevel: number;
   batchId: string | null;
   batchName: string | null;

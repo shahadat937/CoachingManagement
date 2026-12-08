@@ -32,6 +32,27 @@ public sealed class AuditCaptureTests
     }
 
     [Fact]
+    public void Student_address_changes_are_redacted_before_audit_delivery()
+    {
+        using var db = Context();
+        var student = Student();
+        student.PresentAddress = "private-present-address";
+        student.PermanentAddress = "private-permanent-address";
+        db.Students.Add(student);
+
+        var audit = Capture(db, student)!;
+        foreach (var name in new[] { nameof(student.PresentAddress), nameof(student.PermanentAddress) })
+        {
+            var change = Assert.Single(audit.Changes, field => field.Field == name);
+            Assert.True(change.Redacted);
+            Assert.Equal(AuditValuePolicy.RedactedValue, change.After);
+        }
+        var json = JsonSerializer.Serialize(audit);
+        Assert.DoesNotContain(student.PresentAddress, json);
+        Assert.DoesNotContain(student.PermanentAddress, json);
+    }
+
+    [Fact]
     public void Edit_tracks_only_real_before_after_differences_and_ignores_noop_marked_properties()
     {
         using var db = Context();

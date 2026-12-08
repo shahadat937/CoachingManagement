@@ -37,6 +37,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; }
+    .field textarea { background: #fff; border: 1px solid #dce4f0; border-radius: .62rem; box-sizing: border-box; color: #30435f; font: inherit; font-size: .84rem; padding: .7rem .75rem; resize: vertical; width: 100%; }
+    .field textarea::placeholder { color: #a7b1bf; } .field textarea.invalid { border-color: #df7180; } textarea:focus-visible { outline: 3px solid rgba(97, 89, 233, .28); outline-offset: 2px; }
     .search-result { background: #fff; border: 2px solid #c8c3fa; border-radius: 1rem; margin-bottom: 1rem; padding: 1rem 1.2rem; }
     .search-result header { align-items: start; display: flex; gap: 1rem; justify-content: space-between; }
     .search-result h2 { color: #263954; font-size: 1.05rem; margin: .3rem 0; }
@@ -178,6 +180,11 @@ import {
               @if (isInvalid('fullName')) { <p class="field-error">{{ i18n.t('students.fullNameError') }}</p> }
             </div>
             <div class="field">
+              <label for="fullNameBangla">{{ i18n.t('students.fullNameBangla') }} <span class="optional">{{ i18n.t('students.optional') }}</span></label>
+              <input id="fullNameBangla" formControlName="fullNameBangla" lang="bn" maxlength="256" autocomplete="off" [placeholder]="i18n.t('students.fullNameBanglaPlaceholder')" [class.invalid]="isInvalid('fullNameBangla')" />
+              @if (isInvalid('fullNameBangla')) { <p class="field-error">{{ i18n.t('students.fullNameBanglaError') }}</p> }
+            </div>
+            <div class="field">
               <div class="setup-label row-actions"><label for="classLevel">{{ i18n.t('students.classLevel') }}</label>@if (canManageAcademic()) { <button class="text-button" type="button" (click)="openAcademicSetup('create', 'class')" [disabled]="isSubmitting() || classesLoading()">{{ i18n.t('students.addClassLevel') }}</button> }</div>
               <select id="classLevel" formControlName="classLevel" [attr.disabled]="classesLoading() || isSubmitting() ? '' : null" [class.invalid]="isInvalid('classLevel')">
                 <option [ngValue]="0" disabled>{{ i18n.t(classesLoading() ? 'students.loadingClasses' : 'students.chooseClass') }}</option>
@@ -197,6 +204,11 @@ import {
             </div>
             <ng-container [ngTemplateOutlet]="academicSetupEditor" [ngTemplateOutletContext]="{ target: 'create' }" />
             <div class="field">
+              <label for="educationSession">{{ i18n.t('students.educationSession') }} <span class="optional">{{ i18n.t('students.optional') }}</span></label>
+              <input id="educationSession" formControlName="educationSession" maxlength="64" autocomplete="off" [placeholder]="i18n.t('students.educationSessionPlaceholder')" [class.invalid]="isInvalid('educationSession')" />
+              @if (isInvalid('educationSession')) { <p class="field-error">{{ i18n.t('students.educationSessionError') }}</p> }
+            </div>
+            <div class="field">
               <label for="guardianPhone">{{ i18n.t('students.guardianPhoneLabel') }}</label>
               <input id="guardianPhone" formControlName="guardianPhone" autocomplete="tel" inputmode="tel" [placeholder]="i18n.t('students.guardianPhonePlaceholder')" [class.invalid]="isInvalid('guardianPhone')" />
               @if (isInvalid('guardianPhone')) { <p class="field-error">{{ i18n.t('students.guardianPhoneError') }}</p> }
@@ -206,6 +218,16 @@ import {
               <input id="deviceUserId" formControlName="deviceUserId" autocomplete="off" [placeholder]="i18n.t('students.deviceIdentityPlaceholder')" [class.invalid]="isInvalid('deviceUserId')" />
               <p class="help">{{ i18n.t('students.deviceIdentityHelp') }}</p>
               @if (isInvalid('deviceUserId')) { <p class="field-error">{{ i18n.t('students.deviceIdentityError') }}</p> }
+            </div>
+            <div class="field">
+              <label for="presentAddress">{{ i18n.t('students.presentAddress') }} <span class="optional">{{ i18n.t('students.optional') }}</span></label>
+              <textarea id="presentAddress" formControlName="presentAddress" rows="3" maxlength="1000" autocomplete="off" [placeholder]="i18n.t('students.presentAddressPlaceholder')" [class.invalid]="isInvalid('presentAddress')"></textarea>
+              @if (isInvalid('presentAddress')) { <p class="field-error">{{ i18n.t('students.presentAddressError') }}</p> }
+            </div>
+            <div class="field">
+              <label for="permanentAddress">{{ i18n.t('students.permanentAddress') }} <span class="optional">{{ i18n.t('students.optional') }}</span></label>
+              <textarea id="permanentAddress" formControlName="permanentAddress" rows="3" maxlength="1000" autocomplete="off" [placeholder]="i18n.t('students.permanentAddressPlaceholder')" [class.invalid]="isInvalid('permanentAddress')"></textarea>
+              @if (isInvalid('permanentAddress')) { <p class="field-error">{{ i18n.t('students.permanentAddressError') }}</p> }
             </div>
             <div class="form-actions">
               <button class="secondary" type="button" (click)="closeCreateForm()" [disabled]="isSubmitting()">{{ i18n.t('students.cancel') }}</button>
@@ -260,6 +282,11 @@ import {
               @if (isEditInvalid('fullName')) { <p class="field-error">{{ i18n.t('students.fullNameError') }}</p> }
             </div>
             <div class="field">
+              <label for="edit-fullNameBangla">{{ i18n.t('students.fullNameBangla') }} <span class="optional">{{ i18n.t('students.optional') }}</span></label>
+              <input id="edit-fullNameBangla" formControlName="fullNameBangla" lang="bn" maxlength="256" autocomplete="off" [placeholder]="i18n.t('students.fullNameBanglaPlaceholder')" [class.invalid]="isEditInvalid('fullNameBangla')" />
+              @if (isEditInvalid('fullNameBangla')) { <p class="field-error">{{ i18n.t('students.fullNameBanglaError') }}</p> }
+            </div>
+            <div class="field">
               <div class="setup-label row-actions"><label for="edit-classLevel">{{ i18n.t('students.classLevel') }}</label>@if (canManageAcademic()) { <button class="text-button" type="button" (click)="openAcademicSetup('edit', 'class')" [disabled]="isSubmitting() || classesLoading()">{{ i18n.t('students.addClassLevel') }}</button> }</div>
               <select id="edit-classLevel" formControlName="classLevel" [attr.disabled]="classesLoading() || isSubmitting() ? '' : null" [class.invalid]="isEditInvalid('classLevel')">
                 <option [ngValue]="0" disabled>{{ i18n.t(classesLoading() ? 'students.loadingClasses' : 'students.chooseClass') }}</option>
@@ -279,6 +306,11 @@ import {
             </div>
             <ng-container [ngTemplateOutlet]="academicSetupEditor" [ngTemplateOutletContext]="{ target: 'edit' }" />
             <div class="field">
+              <label for="edit-educationSession">{{ i18n.t('students.educationSession') }} <span class="optional">{{ i18n.t('students.optional') }}</span></label>
+              <input id="edit-educationSession" formControlName="educationSession" maxlength="64" autocomplete="off" [placeholder]="i18n.t('students.educationSessionPlaceholder')" [class.invalid]="isEditInvalid('educationSession')" />
+              @if (isEditInvalid('educationSession')) { <p class="field-error">{{ i18n.t('students.educationSessionError') }}</p> }
+            </div>
+            <div class="field">
               <label for="edit-guardianPhone">{{ i18n.t('students.guardianPhoneLabel') }}</label>
               <input id="edit-guardianPhone" formControlName="guardianPhone" autocomplete="tel" inputmode="tel" [class.invalid]="isEditInvalid('guardianPhone')" />
               @if (isEditInvalid('guardianPhone')) { <p class="field-error">{{ i18n.t('students.guardianPhoneError') }}</p> }
@@ -288,6 +320,16 @@ import {
               <input id="edit-deviceUserId" formControlName="deviceUserId" autocomplete="off" [class.invalid]="isEditInvalid('deviceUserId')" />
               <p class="help">{{ i18n.t('students.deviceIdentityHelp') }}</p>
               @if (isEditInvalid('deviceUserId')) { <p class="field-error">{{ i18n.t('students.deviceIdentityError') }}</p> }
+            </div>
+            <div class="field">
+              <label for="edit-presentAddress">{{ i18n.t('students.presentAddress') }} <span class="optional">{{ i18n.t('students.optional') }}</span></label>
+              <textarea id="edit-presentAddress" formControlName="presentAddress" rows="3" maxlength="1000" autocomplete="off" [placeholder]="i18n.t('students.presentAddressPlaceholder')" [class.invalid]="isEditInvalid('presentAddress')"></textarea>
+              @if (isEditInvalid('presentAddress')) { <p class="field-error">{{ i18n.t('students.presentAddressError') }}</p> }
+            </div>
+            <div class="field">
+              <label for="edit-permanentAddress">{{ i18n.t('students.permanentAddress') }} <span class="optional">{{ i18n.t('students.optional') }}</span></label>
+              <textarea id="edit-permanentAddress" formControlName="permanentAddress" rows="3" maxlength="1000" autocomplete="off" [placeholder]="i18n.t('students.permanentAddressPlaceholder')" [class.invalid]="isEditInvalid('permanentAddress')"></textarea>
+              @if (isEditInvalid('permanentAddress')) { <p class="field-error">{{ i18n.t('students.permanentAddressError') }}</p> }
             </div>
             <div class="form-actions">
               <button class="secondary" type="button" (click)="closeEditForm()" [disabled]="isSubmitting()">{{ i18n.t('students.cancel') }}</button>
@@ -472,6 +514,10 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   readonly studentForm = this.formBuilder.nonNullable.group({
     studentNo: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(64), Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9 -]*$/)]],
     fullName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(256)]],
+    fullNameBangla: ['', [Validators.maxLength(256)]],
+    educationSession: ['', [Validators.maxLength(64)]],
+    presentAddress: ['', [Validators.maxLength(1000)]],
+    permanentAddress: ['', [Validators.maxLength(1000)]],
     classLevel: [0, [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]],
     batchId: ['', [Validators.required]],
     guardianPhone: ['', [Validators.required, Validators.maxLength(64), Validators.pattern(/^(?=(?:.*\d){6})\+?[0-9][0-9 ()-]*$/)]],
@@ -480,6 +526,10 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   readonly editStudentForm = this.formBuilder.nonNullable.group({
     studentNo: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(64), Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9 -]*$/)]],
     fullName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(256)]],
+    fullNameBangla: ['', [Validators.maxLength(256)]],
+    educationSession: ['', [Validators.maxLength(64)]],
+    presentAddress: ['', [Validators.maxLength(1000)]],
+    permanentAddress: ['', [Validators.maxLength(1000)]],
     classLevel: [0, [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]],
     batchId: ['', [Validators.required]],
     guardianPhone: ['', [Validators.required, Validators.maxLength(64), Validators.pattern(/^(?=(?:.*\d){6})\+?[0-9][0-9 ()-]*$/)]],
@@ -532,6 +582,10 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
         this.editStudentForm.reset({
           studentNo: student.studentNo,
           fullName: student.fullName,
+          fullNameBangla: student.fullNameBangla ?? '',
+          educationSession: student.educationSession ?? '',
+          presentAddress: student.presentAddress ?? '',
+          permanentAddress: student.permanentAddress ?? '',
           classLevel: student.classLevel,
           batchId: student.batchId ?? '',
           guardianPhone: student.guardianPhone,
@@ -621,6 +675,10 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
     this.editStudentForm.reset({
       studentNo: student.studentNo,
       fullName: student.fullName,
+      fullNameBangla: student.fullNameBangla ?? '',
+      educationSession: student.educationSession ?? '',
+      presentAddress: student.presentAddress ?? '',
+      permanentAddress: student.permanentAddress ?? '',
       classLevel: student.classLevel,
       batchId: student.batchId ?? '',
       guardianPhone: student.guardianPhone,
@@ -766,12 +824,12 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
     this.loadEditBatches(classLevel);
   }
 
-  isInvalid(name: 'studentNo' | 'fullName' | 'classLevel' | 'batchId' | 'guardianPhone' | 'deviceUserId'): boolean {
+  isInvalid(name: keyof typeof this.studentForm.controls): boolean {
     const control = this.studentForm.controls[name];
     return control.invalid && (control.touched || control.dirty);
   }
 
-  isEditInvalid(name: 'studentNo' | 'fullName' | 'classLevel' | 'batchId' | 'guardianPhone' | 'deviceUserId'): boolean {
+  isEditInvalid(name: keyof typeof this.editStudentForm.controls): boolean {
     const control = this.editStudentForm.controls[name];
     return control.invalid && (control.touched || control.dirty);
   }
@@ -812,6 +870,10 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
       request: {
         studentNo: value.studentNo.trim(),
         fullName: value.fullName.trim(),
+        fullNameBangla: value.fullNameBangla.trim() || null,
+        educationSession: value.educationSession.trim() || null,
+        presentAddress: value.presentAddress.trim() || null,
+        permanentAddress: value.permanentAddress.trim() || null,
         classLevel: value.classLevel,
         batchId: batch.id,
         batchName: batch.name,
@@ -857,6 +919,10 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
       request: {
         studentNo: value.studentNo.trim(),
         fullName: value.fullName.trim(),
+        fullNameBangla: value.fullNameBangla.trim() || null,
+        educationSession: value.educationSession.trim() || null,
+        presentAddress: value.presentAddress.trim() || null,
+        permanentAddress: value.permanentAddress.trim() || null,
         classLevel: value.classLevel,
         batchId: batch.id,
         batchName: batch.name,
@@ -1050,6 +1116,14 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
     if (this.i18n.language() === 'en') {
       return message;
     }
+
+    const fieldErrorKeys: Record<string, string> = {
+      'Student name in Bangla must be 256 characters or fewer.': 'students.fullNameBanglaError',
+      'Education session must be 64 characters or fewer.': 'students.educationSessionError',
+      'Present address must be 1000 characters or fewer.': 'students.presentAddressError',
+      'Permanent address must be 1000 characters or fewer.': 'students.permanentAddressError',
+    };
+    if (fieldErrorKeys[message]) return this.i18n.t(fieldErrorKeys[message]);
 
     const added = /^(.+) was added to the student directory\.$/.exec(message);
     if (added) return this.i18n.t('students.successAdded', { name: added[1] });
@@ -1397,7 +1471,10 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
   private completeStudentEdit(): void {
     this.resetAcademicContext();
     this.editingStudent.set(null);
-    this.editStudentForm.reset({ studentNo: '', fullName: '', classLevel: 0, batchId: '', guardianPhone: '', deviceUserId: '' }, { emitEvent: false });
+    this.editStudentForm.reset({
+      studentNo: '', fullName: '', fullNameBangla: '', educationSession: '', presentAddress: '', permanentAddress: '',
+      classLevel: 0, batchId: '', guardianPhone: '', deviceUserId: '',
+    }, { emitEvent: false });
     this.editBatches.set([]);
     this.editBatchesFailed.set(false);
     this.clearEditSelectedPhoto();
@@ -1415,7 +1492,10 @@ export class StudentsPageComponent implements OnInit, OnDestroy {
 
   private resetCreateForm(): void {
     this.resetAcademicContext();
-    this.studentForm.reset({ studentNo: '', fullName: '', classLevel: 0, batchId: '', guardianPhone: '', deviceUserId: '' }, { emitEvent: false });
+    this.studentForm.reset({
+      studentNo: '', fullName: '', fullNameBangla: '', educationSession: '', presentAddress: '', permanentAddress: '',
+      classLevel: 0, batchId: '', guardianPhone: '', deviceUserId: '',
+    }, { emitEvent: false });
     this.createBatches.set([]);
     this.createBatchesFailed.set(false);
     this.createdStudentId.set(null);

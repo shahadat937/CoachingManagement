@@ -6,6 +6,10 @@ public class Student : Entity
 {
     public string StudentNo { get; set; } = default!;
     public string FullName { get; set; } = default!;
+    public string? FullNameBangla { get; set; }
+    public string? EducationSession { get; set; }
+    public string? PresentAddress { get; set; }
+    public string? PermanentAddress { get; set; }
     public int ClassLevel { get; set; } // Stable key from the Academic class catalogue.
     public string GuardianPhone { get; set; } = default!;
     public string? DeviceUserId { get; set; } // id enrolled on the fingerprint / RFID / face device

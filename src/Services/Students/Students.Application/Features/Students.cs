@@ -17,7 +17,11 @@ public sealed record StudentResponse(
     bool HasPhoto,
     DateTimeOffset? PhotoUpdatedAt,
     Guid? BatchId,
-    string? BatchName)
+    string? BatchName,
+    string? FullNameBangla = null,
+    string? EducationSession = null,
+    string? PresentAddress = null,
+    string? PermanentAddress = null)
 {
     public static StudentResponse From(Student student, StudentPhotoMetadata? photo = null) => new(
         student.Id,
@@ -32,7 +36,11 @@ public sealed record StudentResponse(
         photo is not null,
         photo?.UpdatedAt,
         student.BatchId,
-        student.BatchName);
+        student.BatchName,
+        student.FullNameBangla,
+        student.EducationSession,
+        student.PresentAddress,
+        student.PermanentAddress);
 }
 
 public sealed class StudentInputException(string field, string message) : Exception(message)
@@ -178,7 +186,11 @@ public record CreateStudentCommand(
     string? GuardianPhone,
     string? DeviceUserId,
     Guid? BatchId = null,
-    string? BatchName = null) : IRequest<StudentResponse>;
+    string? BatchName = null,
+    string? FullNameBangla = null,
+    string? EducationSession = null,
+    string? PresentAddress = null,
+    string? PermanentAddress = null) : IRequest<StudentResponse>;
 
 public class CreateStudentHandler(IStudentStore store, IStudentEventOutbox outbox) : IRequestHandler<CreateStudentCommand, StudentResponse>
 {
@@ -191,7 +203,11 @@ public class CreateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
             command.GuardianPhone,
             command.DeviceUserId,
             command.BatchId,
-            command.BatchName);
+            command.BatchName,
+            command.FullNameBangla,
+            command.EducationSession,
+            command.PresentAddress,
+            command.PermanentAddress);
 
         if (await store.FindByStudentNoAsync(input.StudentNo, ct) is not null)
             throw new StudentConflictException("studentNo", "A student with this student number already exists.");
@@ -203,6 +219,10 @@ public class CreateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
         {
             StudentNo = input.StudentNo,
             FullName = input.FullName,
+            FullNameBangla = input.FullNameBangla,
+            EducationSession = input.EducationSession,
+            PresentAddress = input.PresentAddress,
+            PermanentAddress = input.PermanentAddress,
             ClassLevel = input.ClassLevel,
             GuardianPhone = input.GuardianPhone,
             DeviceUserId = input.DeviceUserId,
@@ -234,7 +254,11 @@ public record UpdateStudentCommand(
     string? GuardianPhone,
     string? DeviceUserId,
     Guid? BatchId = null,
-    string? BatchName = null) : IRequest<StudentResponse?>;
+    string? BatchName = null,
+    string? FullNameBangla = null,
+    string? EducationSession = null,
+    string? PresentAddress = null,
+    string? PermanentAddress = null) : IRequest<StudentResponse?>;
 
 public class UpdateStudentHandler(IStudentStore store, IStudentEventOutbox outbox) : IRequestHandler<UpdateStudentCommand, StudentResponse?>
 {
@@ -247,7 +271,11 @@ public class UpdateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
             command.GuardianPhone,
             command.DeviceUserId,
             command.BatchId,
-            command.BatchName);
+            command.BatchName,
+            command.FullNameBangla,
+            command.EducationSession,
+            command.PresentAddress,
+            command.PermanentAddress);
 
         var student = await store.GetByIdForUpdateAsync(command.Id, ct);
         if (student is null)
@@ -268,6 +296,10 @@ public class UpdateStudentHandler(IStudentStore store, IStudentEventOutbox outbo
 
         student.StudentNo = input.StudentNo;
         student.FullName = input.FullName;
+        student.FullNameBangla = input.FullNameBangla;
+        student.EducationSession = input.EducationSession;
+        student.PresentAddress = input.PresentAddress;
+        student.PermanentAddress = input.PermanentAddress;
         student.ClassLevel = input.ClassLevel;
         student.GuardianPhone = input.GuardianPhone;
         student.DeviceUserId = input.DeviceUserId;
@@ -367,7 +399,11 @@ internal sealed record ValidatedStudentInput(
     string GuardianPhone,
     string? DeviceUserId,
     Guid? BatchId,
-    string? BatchName);
+    string? BatchName,
+    string? FullNameBangla,
+    string? EducationSession,
+    string? PresentAddress,
+    string? PermanentAddress);
 
 internal static class StudentInputValidation
 {
@@ -378,7 +414,11 @@ internal static class StudentInputValidation
         string? guardianPhone,
         string? deviceUserId,
         Guid? batchId = null,
-        string? batchName = null)
+        string? batchName = null,
+        string? fullNameBangla = null,
+        string? educationSession = null,
+        string? presentAddress = null,
+        string? permanentAddress = null)
     {
         var normalizedStudentNo = NormalizeStudentNo(studentNo);
         var normalizedFullName = NormalizeRequired(fullName, "fullName", "Full name", 256);
@@ -396,7 +436,11 @@ internal static class StudentInputValidation
             normalizedGuardianPhone,
             normalizedDeviceUserId,
             batch.BatchId,
-            batch.BatchName);
+            batch.BatchName,
+            NormalizeOptional(fullNameBangla, "fullNameBangla", "Student name in Bangla", 256),
+            NormalizeOptional(educationSession, "educationSession", "Education session", 64),
+            NormalizeOptional(presentAddress, "presentAddress", "Present address", 1000),
+            NormalizeOptional(permanentAddress, "permanentAddress", "Permanent address", 1000));
     }
 
     private static string NormalizeStudentNo(string? value) =>
