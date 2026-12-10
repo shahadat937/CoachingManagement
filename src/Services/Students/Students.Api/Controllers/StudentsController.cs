@@ -178,7 +178,7 @@ public class StudentsController(ISender sender) : ControllerBase
     [RequirePermission("students", "edit")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(StudentPhotoUploadValidation.MaxRequestBytes)]
-    public async Task<IActionResult> UploadPhoto(Guid id, [FromForm] IFormFile? photo, CancellationToken ct)
+    public async Task<IActionResult> UploadPhoto(Guid id, IFormFile? photo, CancellationToken ct)
     {
         if (photo is null)
             return PhotoValidationProblem("Choose a photo to upload.");

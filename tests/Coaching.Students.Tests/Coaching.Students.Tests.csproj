@@ -18,6 +18,7 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Services\Students\Students.Api\Students.Api.csproj" />
     <ProjectReference Include="..\..\src\Services\Students\Students.Application\Students.Application.csproj" />
     <ProjectReference Include="..\..\src\Services\Students\Students.Domain\Students.Domain.csproj" />
     <ProjectReference Include="..\..\src\Services\Students\Students.Infrastructure\Students.Infrastructure.csproj" />
